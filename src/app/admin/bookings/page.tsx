@@ -9,6 +9,10 @@ import {
   Plus,
   MoreHorizontal,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Eye,
   Edit,
   X as XIcon,
@@ -352,7 +356,70 @@ const mockBookings: Booking[] = [
       { action: 'confirmed', timestamp: new Date(2025, 11, 29, 20, 16), user: 'System', details: 'Booking auto-confirmed after deposit' },
     ],
   },
+  // Additional mock bookings for pagination testing
+  ...generateAdditionalBookings(),
 ];
+
+// Generate additional bookings for pagination testing
+function generateAdditionalBookings(): Booking[] {
+  const firstNames = ['Michael', 'Sarah', 'James', 'Emily', 'Daniel', 'Jessica', 'Matthew', 'Ashley', 'Christopher', 'Brittany', 'Andrew', 'Samantha', 'Joshua', 'Lauren', 'David', 'Nicole', 'Ryan', 'Stephanie', 'Brandon', 'Megan', 'Justin', 'Rachel', 'Kevin', 'Jennifer', 'Tyler', 'Amanda', 'Nicholas', 'Elizabeth', 'Eric', 'Rebecca', 'Jacob', 'Heather', 'Anthony', 'Michelle', 'Steven', 'Amber', 'Jonathan', 'Melissa', 'Aaron', 'Kayla', 'Brian', 'Christina', 'Jason', 'Tiffany', 'Adam'];
+  const lastNames = ['Williams', 'Jones', 'Brown', 'Miller', 'Wilson', 'Moore', 'Taylor', 'Anderson', 'Thomas', 'Jackson', 'White', 'Harris', 'Martin', 'Thompson', 'Garcia', 'Martinez', 'Robinson', 'Clark', 'Rodriguez', 'Lewis', 'Lee', 'Walker', 'Hall', 'Allen', 'Young', 'King', 'Wright', 'Scott', 'Green', 'Baker', 'Adams', 'Nelson', 'Hill', 'Campbell', 'Mitchell', 'Roberts', 'Carter', 'Phillips', 'Evans', 'Turner', 'Torres', 'Parker', 'Collins', 'Edwards', 'Stewart'];
+  const statuses = ['confirmed', 'pending', 'active', 'completed', 'cancelled'];
+  const paymentStatuses = ['paid', 'deposit_paid', 'pending', 'refunded'];
+  const resourceTypes = [
+    { name: 'Site A1', typeName: 'Tent Campsite', basePrice: 35 },
+    { name: 'Site A2', typeName: 'Tent Campsite', basePrice: 30 },
+    { name: 'RV Site 1', typeName: 'RV Site', basePrice: 55 },
+    { name: 'RV Site 2', typeName: 'RV Site', basePrice: 60 },
+    { name: 'Cabin 1', typeName: 'Rustic Cabin', basePrice: 125 },
+    { name: 'Cabin 2', typeName: 'Rustic Cabin', basePrice: 150 },
+  ];
+
+  const bookings: Booking[] = [];
+
+  for (let i = 11; i <= 55; i++) {
+    const firstName = firstNames[(i - 11) % firstNames.length];
+    const lastName = lastNames[(i - 11) % lastNames.length];
+    const resource = resourceTypes[(i - 11) % resourceTypes.length];
+    const status = statuses[i % statuses.length];
+    const paymentStatus = status === 'cancelled' ? 'refunded' : paymentStatuses[i % paymentStatuses.length];
+
+    const startDay = (i % 28) + 1;
+    const month = i < 30 ? 0 : 1; // January or February 2026
+    const nights = (i % 5) + 2; // 2-6 nights
+    const startDate = new Date(2026, month, startDay);
+    const endDate = new Date(2026, month, startDay + nights);
+
+    const adults = (i % 3) + 1;
+    const children = i % 4;
+    const totalAmount = resource.basePrice * nights;
+    const amountPaid = paymentStatus === 'paid' ? totalAmount : paymentStatus === 'deposit_paid' ? totalAmount * 0.5 : 0;
+
+    bookings.push({
+      id: `b${i}`,
+      confirmationNumber: `BK-2024-0${i.toString().padStart(2, '0')}`,
+      guestFirstName: firstName,
+      guestLastName: lastName,
+      guestEmail: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@email.com`,
+      guestPhone: `(555) ${(100 + i).toString()}-${(1000 + i).toString()}`,
+      resourceId: `${(i % 6) + 1}`,
+      resourceName: resource.name,
+      resourceTypeName: resource.typeName,
+      startDate: startDate,
+      endDate: endDate,
+      status: status,
+      paymentStatus: paymentStatus,
+      totalAmount: totalAmount,
+      amountPaid: amountPaid,
+      guestCount: adults + children,
+      adults: adults,
+      children: children,
+      createdAt: new Date(2025, 11, 10 + (i % 20)),
+    });
+  }
+
+  return bookings;
+}
 
 const statusOptions = [
   { value: 'all', label: 'All Statuses' },
@@ -471,6 +538,10 @@ export default function BookingsPage() {
   const [sortDirection, _setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showAuditHistory, setShowAuditHistory] = useState(false);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(20);
 
   // New booking modal state
   const [showNewBookingModal, setShowNewBookingModal] = useState(false);
@@ -672,6 +743,40 @@ export default function BookingsPage() {
 
     return result;
   }, [bookings, searchQuery, statusFilter, resourceTypeFilter, sortField, sortDirection]);
+
+  // Calculate paginated bookings
+  const totalFilteredCount = filteredBookings.length;
+  const totalPages = Math.ceil(totalFilteredCount / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedBookings = filteredBookings.slice(startIndex, endIndex);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, resourceTypeFilter]);
+
+  // Pagination handlers
+  const handlePreviousPage = () => {
+    setCurrentPage((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage((prev) => Math.min(totalPages, prev + 1));
+  };
+
+  const handleFirstPage = () => {
+    setCurrentPage(1);
+  };
+
+  const handleLastPage = () => {
+    setCurrentPage(totalPages);
+  };
+
+  const handleItemsPerPageChange = (newItemsPerPage: number) => {
+    setItemsPerPage(newItemsPerPage);
+    setCurrentPage(1); // Reset to first page when changing items per page
+  };
 
   const toggleBookingSelection = (bookingId: string) => {
     setSelectedBookings((prev) =>
@@ -987,8 +1092,8 @@ export default function BookingsPage() {
                   <input
                     type="checkbox"
                     checked={
-                      selectedBookings.length === filteredBookings.length &&
-                      filteredBookings.length > 0
+                      selectedBookings.length === paginatedBookings.length &&
+                      paginatedBookings.length > 0
                     }
                     onChange={toggleAllSelections}
                     className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
@@ -1021,7 +1126,7 @@ export default function BookingsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredBookings.map((booking) => {
+              {paginatedBookings.map((booking) => {
                 const statusColors = bookingStatusColors[booking.status] || { bg: 'bg-gray-100', text: 'text-gray-800' };
                 const paymentColors = paymentStatusColors[booking.paymentStatus] || { bg: 'bg-gray-100', text: 'text-gray-800' };
 
@@ -1146,23 +1251,75 @@ export default function BookingsPage() {
       </div>
 
       {/* Pagination */}
-      {filteredBookings.length > 0 && (
-        <div className="mt-4 flex items-center justify-between">
-          <p className="text-sm text-gray-500">
-            Showing {filteredBookings.length} of {mockBookings.length} bookings
-          </p>
-          <div className="flex items-center gap-2">
+      {totalFilteredCount > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Showing {startIndex + 1}-{Math.min(endIndex, totalFilteredCount)} of {totalFilteredCount} bookings
+            </p>
+            {/* Items per page selector */}
+            <div className="flex items-center gap-2">
+              <label htmlFor="itemsPerPage" className="text-sm text-gray-500 dark:text-gray-400">
+                Per page:
+              </label>
+              <select
+                id="itemsPerPage"
+                value={itemsPerPage}
+                onChange={(e) => handleItemsPerPageChange(Number(e.target.value))}
+                className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm text-gray-700 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            {/* First page button */}
             <button
-              className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-              disabled
+              onClick={handleFirstPage}
+              disabled={currentPage === 1}
+              className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              title="First page"
             >
+              <ChevronsLeft className="h-4 w-4" />
+            </button>
+            {/* Previous page button */}
+            <button
+              onClick={handlePreviousPage}
+              disabled={currentPage === 1}
+              className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <ChevronLeft className="h-4 w-4" />
               Previous
             </button>
+            {/* Page indicator */}
+            <div className="flex items-center gap-1 px-2">
+              <span className="text-sm text-gray-600 dark:text-gray-300">
+                Page{' '}
+                <span className="font-medium text-gray-900 dark:text-white">{currentPage}</span>
+                {' '}of{' '}
+                <span className="font-medium text-gray-900 dark:text-white">{totalPages}</span>
+              </span>
+            </div>
+            {/* Next page button */}
             <button
-              className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
-              disabled
+              onClick={handleNextPage}
+              disabled={currentPage === totalPages}
+              className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
             >
               Next
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            {/* Last page button */}
+            <button
+              onClick={handleLastPage}
+              disabled={currentPage === totalPages}
+              className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              title="Last page"
+            >
+              <ChevronsRight className="h-4 w-4" />
             </button>
           </div>
         </div>

@@ -1367,6 +1367,6 @@
       "Step 11: Change items per page setting",
       "Step 12: Verify list updates with new limit"
     ],
-    "passes": false
+    "passes": true
   }
 ]

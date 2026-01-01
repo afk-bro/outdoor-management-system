@@ -82,7 +82,6 @@ export default function AdminDashboard() {
     subtitle: string;
     href: string;
   }[]>([]);
-
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(timer);
@@ -129,10 +128,10 @@ export default function AdminDashboard() {
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+          <h1 className="font-serif text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
             Dashboard
           </h1>
-          <p className="mt-1 text-gray-500">
+          <p className="mt-1 text-gray-500 dark:text-gray-400">
             {currentTime.toLocaleDateString('en-US', {
               weekday: 'long',
               month: 'long',
@@ -146,21 +145,21 @@ export default function AdminDashboard() {
         <div className="flex gap-2">
           <Link
             href="/admin/bookings?action=new"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#b8974a]"
           >
             <CalendarPlus className="h-4 w-4" />
             New Booking
           </Link>
           <Link
             href="/admin/blocks?action=new"
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
           >
             <Square className="h-4 w-4" />
             New Block
           </Link>
           <button
             onClick={() => setShowSearch(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
           >
             <Search className="h-4 w-4" />
             Search
@@ -171,51 +170,51 @@ export default function AdminDashboard() {
       {/* Stats Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Today Summary */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">Today Summary</h3>
+            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Today Summary</h3>
             <Calendar className="h-5 w-5 text-gray-400" />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-4">
             <Link href="/admin/bookings?filter=check-in-today" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
                 {stats.today.checkIns}
               </p>
-              <p className="text-xs text-gray-500">Check-ins</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Check-ins</p>
             </Link>
             <Link href="/admin/bookings?filter=check-out-today" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
                 {stats.today.checkOuts}
               </p>
-              <p className="text-xs text-gray-500">Check-outs</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Check-outs</p>
             </Link>
             <Link href="/admin/bookings?filter=active" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
                 {stats.today.active}
               </p>
-              <p className="text-xs text-gray-500">Active</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Active</p>
             </Link>
             <Link href="/admin/bookings?filter=new-today" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
                 {stats.today.newBookings}
               </p>
-              <p className="text-xs text-gray-500">New today</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">New today</p>
             </Link>
           </div>
         </div>
 
         {/* Occupancy */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">Current Occupancy</h3>
+            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Current Occupancy</h3>
             <MapPin className="h-5 w-5 text-gray-400" />
           </div>
           <div className="mt-4">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-gray-900">
+              <span className="text-3xl font-bold text-gray-900 dark:text-white">
                 {stats.occupancy.current}%
               </span>
-              <span className={`flex items-center text-sm ${stats.occupancy.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              <span className={`flex items-center text-sm ${stats.occupancy.change >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                 {stats.occupancy.change >= 0 ? (
                   <ArrowUpRight className="h-4 w-4" />
                 ) : (
@@ -228,13 +227,13 @@ export default function AdminDashboard() {
             <div className="mt-4 space-y-2">
               {stats.occupancy.byType.map((type) => (
                 <div key={type.name} className="text-xs">
-                  <div className="flex justify-between text-gray-500">
+                  <div className="flex justify-between text-gray-500 dark:text-gray-400">
                     <span>{type.name}</span>
                     <span>{type.occupied}/{type.total}</span>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-gray-100">
+                  <div className="mt-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700">
                     <div
-                      className="h-1.5 rounded-full bg-[#06251c]"
+                      className="h-1.5 rounded-full bg-[#06251c] dark:bg-[#c8a75a]"
                       style={{ width: `${type.occupancy}%` }}
                     />
                   </div>
@@ -245,35 +244,35 @@ export default function AdminDashboard() {
         </div>
 
         {/* Revenue */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">Revenue</h3>
+            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Revenue</h3>
             <DollarSign className="h-5 w-5 text-gray-400" />
           </div>
           <div className="mt-4">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-gray-900">
+              <span className="text-3xl font-bold text-gray-900 dark:text-white">
                 ${stats.revenue.today.toLocaleString()}
               </span>
-              <span className="text-sm text-gray-500">today</span>
+              <span className="text-sm text-gray-500 dark:text-gray-400">today</span>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="font-medium text-gray-900">
+                <p className="font-medium text-gray-900 dark:text-white">
                   ${stats.revenue.week.toLocaleString()}
                 </p>
-                <p className="text-xs text-gray-500">This week</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">This week</p>
               </div>
               <div>
-                <p className="font-medium text-gray-900">
+                <p className="font-medium text-gray-900 dark:text-white">
                   ${stats.revenue.month.toLocaleString()}
                 </p>
-                <p className="text-xs text-gray-500">This month</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">This month</p>
               </div>
             </div>
             <Link
               href="/admin/bookings?filter=outstanding"
-              className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 p-2 text-sm text-amber-800 hover:bg-amber-100"
+              className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 p-2 text-sm text-amber-800 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50"
             >
               <span>Outstanding: ${stats.revenue.outstanding.toLocaleString()}</span>
               <ChevronRight className="h-4 w-4" />
@@ -282,9 +281,9 @@ export default function AdminDashboard() {
         </div>
 
         {/* Pending Actions */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500">Pending Actions</h3>
+            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Pending Actions</h3>
             <AlertTriangle className="h-5 w-5 text-amber-500" />
           </div>
           <div className="mt-4 space-y-3">
@@ -292,13 +291,13 @@ export default function AdminDashboard() {
               <Link
                 key={action.type}
                 href={`/admin/bookings?filter=${action.type}`}
-                className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50"
+                className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
               >
-                <span className="text-gray-700">{action.label}</span>
+                <span className="text-gray-700 dark:text-gray-300">{action.label}</span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                   action.type === 'payment'
-                    ? 'bg-red-100 text-red-700'
-                    : 'bg-amber-100 text-amber-700'
+                    ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                 }`}>
                   {action.count}
                 </span>
@@ -311,12 +310,12 @@ export default function AdminDashboard() {
       {/* Lower Section */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* 7-Day Forecast */}
-        <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-900">7-Day Occupancy Forecast</h3>
+            <h3 className="text-sm font-medium text-gray-900 dark:text-white">7-Day Occupancy Forecast</h3>
             <Link
               href="/admin/reports/occupancy"
-              className="text-sm text-[#06251c] hover:underline"
+              className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
             >
               View report
             </Link>
@@ -326,24 +325,24 @@ export default function AdminDashboard() {
               <div key={day.day} className="flex flex-1 flex-col items-center gap-2">
                 <div className="relative w-full">
                   <div
-                    className="w-full rounded-t bg-[#06251c] transition-all hover:bg-[#0a3d2e]"
+                    className="w-full rounded-t bg-[#06251c] transition-all hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:hover:bg-[#b8974a]"
                     style={{ height: `${day.occupancy * 1.4}px` }}
                   />
                 </div>
-                <span className="text-xs text-gray-500">{day.day}</span>
-                <span className="text-xs font-medium text-gray-900">{day.occupancy}%</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">{day.day}</span>
+                <span className="text-xs font-medium text-gray-900 dark:text-white">{day.occupancy}%</span>
               </div>
             ))}
           </div>
         </div>
 
         {/* Recent Activity */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-900">Recent Activity</h3>
+            <h3 className="text-sm font-medium text-gray-900 dark:text-white">Recent Activity</h3>
             <Link
               href="/admin/audit-log"
-              className="text-sm text-[#06251c] hover:underline"
+              className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
             >
               View all
             </Link>
@@ -352,17 +351,17 @@ export default function AdminDashboard() {
             {stats.recentActivity.map((activity) => (
               <div
                 key={activity.id}
-                className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0"
+                className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0 dark:border-gray-700"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
-                  <Clock className="h-4 w-4 text-gray-500" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
+                  <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-900">
+                  <p className="text-sm text-gray-900 dark:text-white">
                     {activity.action}{' '}
-                    <span className="font-medium text-[#06251c]">{activity.entity}</span>
+                    <span className="font-medium text-[#06251c] dark:text-[#c8a75a]">{activity.entity}</span>
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
                     {activity.user} • {activity.time}
                   </p>
                 </div>
@@ -374,78 +373,82 @@ export default function AdminDashboard() {
 
       {/* Search Modal */}
       {showSearch && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]">
+        <>
+          {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/50"
+            className="fixed inset-0 z-[9998] bg-black/50"
             onClick={() => setShowSearch(false)}
           />
-          <div className="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-2xl">
-            <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3">
-              <Search className="h-5 w-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search bookings, resources, guests..."
-                className="flex-1 border-0 bg-transparent text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-0"
-                value={searchQuery}
-                onChange={(e) => handleSearch(e.target.value)}
-                autoFocus
-              />
-              <button
-                onClick={() => setShowSearch(false)}
-                className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+          {/* Modal */}
+          <div className="fixed left-1/2 top-[15vh] z-[9999] w-full max-w-lg -translate-x-1/2 px-4">
+            <div className="rounded-xl bg-white shadow-2xl dark:bg-gray-800">
+              <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+                <Search className="h-5 w-5 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search bookings, resources, guests..."
+                  className="flex-1 border-0 bg-transparent text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-0 dark:text-white dark:placeholder-gray-500"
+                  value={searchQuery}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  autoFocus
+                />
+                <button
+                  onClick={() => setShowSearch(false)}
+                  className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
 
-            <div className="max-h-[60vh] overflow-y-auto p-2">
-              {searchQuery.length < 2 ? (
-                <div className="px-4 py-8 text-center text-sm text-gray-500">
-                  Type at least 2 characters to search
-                </div>
-              ) : searchResults.length === 0 ? (
-                <div className="px-4 py-8 text-center text-sm text-gray-500">
-                  No results found for &quot;{searchQuery}&quot;
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {searchResults.map((result) => (
-                    <button
-                      key={result.id}
-                      onClick={() => {
-                        setShowSearch(false);
-                        router.push(result.href);
-                      }}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-100"
-                    >
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100">
-                        {result.type === 'booking' && <FileText className="h-4 w-4 text-gray-600" />}
-                        {result.type === 'resource' && <MapPinned className="h-4 w-4 text-gray-600" />}
-                        {result.type === 'guest' && <User className="h-4 w-4 text-gray-600" />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">
-                          {result.title}
-                        </p>
-                        <p className="text-xs text-gray-500 truncate">
-                          {result.subtitle}
-                        </p>
-                      </div>
-                      <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500 capitalize">
-                        {result.type}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+              <div className="max-h-[60vh] overflow-y-auto p-2">
+                {searchQuery.length < 2 ? (
+                  <div className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    Type at least 2 characters to search
+                  </div>
+                ) : searchResults.length === 0 ? (
+                  <div className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                    No results found for &quot;{searchQuery}&quot;
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {searchResults.map((result) => (
+                      <button
+                        key={result.id}
+                        onClick={() => {
+                          setShowSearch(false);
+                          router.push(result.href);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
+                      >
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700">
+                          {result.type === 'booking' && <FileText className="h-4 w-4 text-gray-600 dark:text-gray-400" />}
+                          {result.type === 'resource' && <MapPinned className="h-4 w-4 text-gray-600 dark:text-gray-400" />}
+                          {result.type === 'guest' && <User className="h-4 w-4 text-gray-600 dark:text-gray-400" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-900 truncate dark:text-white">
+                            {result.title}
+                          </p>
+                          <p className="text-xs text-gray-500 truncate dark:text-gray-400">
+                            {result.subtitle}
+                          </p>
+                        </div>
+                        <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500 capitalize dark:bg-gray-700 dark:text-gray-400">
+                          {result.type}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2 text-xs text-gray-400">
-              <span>Press ESC to close</span>
-              <span>⌘K to search</span>
+              <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2 text-xs text-gray-400 dark:border-gray-700">
+                <span>Press ESC to close</span>
+                <span>⌘K to search</span>
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
