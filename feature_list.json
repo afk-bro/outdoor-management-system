@@ -58,7 +58,7 @@
       "Step 9: Verify booking list shows only today's check-ins",
       "Step 10: Return to dashboard and verify widget refreshes on navigation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -75,7 +75,7 @@
       "Step 9: Compare displayed numbers against direct database query",
       "Step 10: Verify widget shows loading state during data fetch"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -92,7 +92,7 @@
       "Step 9: Verify currency formatting matches org settings",
       "Step 10: Verify revenue excludes refunded transactions"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -109,7 +109,7 @@
       "Step 9: Verify navigation to the relevant detail page",
       "Step 10: Complete the action and verify the count decrements"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
