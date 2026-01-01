@@ -1041,7 +1041,7 @@
       "Step 8: Verify keyboard navigation within menu",
       "Step 9: Press Escape and verify menu closes"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
