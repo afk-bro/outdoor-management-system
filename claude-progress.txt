@@ -1747,3 +1747,97 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Both month and week views share same drag handler functions
 
 ---
+
+## Session 15: Calendar Resize Booking Duration
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Test #12: Calendar Resize Extends or Shortens Booking Duration (PASSING)
+- Implemented comprehensive resize functionality for booking bars on calendar
+
+**Resize Handle Features**:
+- Resize handle (GripVertical icon) appears on right edge of booking bar
+- Handle visible on hover via CSS `group-hover:opacity-100`
+- Cursor changes to `ew-resize` when hovering handle
+- Handle works in both month and week views
+
+**Resize Drag Implementation**:
+- `onMouseDown` on resize handle starts resize operation
+- Global `mousemove` listener tracks cursor position during resize
+- Real-time preview shows booking bar extending/shrinking
+- Preview indicator badge shows "+X days" or "-X days" above booking
+- `mouseup` listener completes resize and shows confirmation
+
+**Resize State Management**:
+- `resizingBooking` - ID of booking being resized
+- `resizeStartX` - Initial cursor X position
+- `resizeOriginalEnd` - Original end date before resize
+- `resizePreviewDays` - Number of days to add/subtract
+
+**Resize Confirmation Modal**:
+- Displays "Resize Booking" dialog before applying changes
+- Shows booking guest name, confirmation number, and resource
+- Shows original check-out date and number of nights
+- Shows new check-out date with days difference (+/- indicator)
+- Shows new number of nights
+- Different warning messages for extend vs shorten:
+  - Extend: "Additional charges may apply"
+  - Shorten: "Refund policies may apply"
+- Note about audit log recording
+- Cancel and Confirm Resize buttons
+
+**Validation**:
+- Prevents resizing to end date before start date
+- Checks for conflicts with other bookings when extending
+- Checks for conflicts with blocks when extending
+- Shows alert message if conflict detected
+
+**Escape Key Support**:
+- Press Escape to cancel resize operation
+- Press Escape to close confirmation modal
+
+### Files Modified:
+1. `src/app/admin/calendar/page.tsx` - Added resize functionality with ~360 lines of new code:
+   - Added import: `GripVertical` icon
+   - Added resize state variables (6 new useState hooks)
+   - Added resize handlers: `handleResizeStart`
+   - Added useEffect for global mousemove/mouseup listeners during resize
+   - Added handlers: `handleConfirmResize`, `handleCancelResize`
+   - Added memoized lookups: `resizeBookingData`, `resizeBookingResource`
+   - Updated booking bars with resize handle div
+   - Added live resize preview with days indicator
+   - Added Resize Confirmation Modal JSX
+   - Extended Escape key handler for resize operations
+
+2. `feature_list.json` - Updated Test #12 to passing
+
+### Tests Passing: 29/86 (50 remaining)
+- All previous 28 tests
+- Test #12: Calendar resize extends or shortens booking duration
+
+### Verification Completed:
+- Verified resize handle appears on booking bar hover
+- Verified resize cursor (`ew-resize`) on handle
+- Verified extending booking shows "+2 days" confirmation modal
+- Verified extend updates booking end date correctly
+- Verified shortening booking shows "-2 days" confirmation modal
+- Verified shorten updates booking end date correctly
+- Verified Emma Davis booking extended from Dec 30 to Jan 1 (5→7 nights)
+- Verified David Brown booking shortened from Jan 15 to Jan 13 (5→3 nights)
+
+### Next Steps for Future Sessions:
+1. Implement calendar context menu (Test #13)
+2. Continue with booking list and search features
+3. Implement remaining calendar and booking tests
+
+### Technical Notes:
+- Resize uses mouse events (not HTML5 drag and drop) for finer control
+- Global window listeners attached/removed via useEffect cleanup
+- Days delta calculated from pixel movement (~40px per day)
+- Preview style dynamically updates gridColumnEnd span value
+- Conflict detection only runs when extending (not when shortening)
+- Both month and week views share same resize handler functions
+
+---
