@@ -388,7 +388,7 @@
       "Step 9: Delete org-wide block",
       "Step 10: Verify resources return to available state"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -842,7 +842,7 @@
       "Step 6: Verify font stack matches configuration",
       "Step 7: Verify heading uses serif font if configured"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -910,7 +910,7 @@
       "Step 8: Verify badge text is readable",
       "Step 9: Verify badges are consistent across app"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
