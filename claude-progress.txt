@@ -1910,3 +1910,63 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Verified Keep Booking closes modal without changes
 
 ---
+
+## Session 16: Block Error Toast Implementation
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Test #21: Block Creation Prevents Bookings (PASSING)
+- Added block error toast notification when clicking on blocked calendar cells
+
+**Block Error Toast Features**:
+- Shows when user clicks on a blocked cell or block element
+- Red toast notification in bottom-right corner
+- Displays "Cannot Create Booking" title
+- Shows resource name and block type (e.g., "Site A1 is blocked for maintenance")
+- Shows block reason (e.g., "Reason: Site repairs")
+- Helpful guidance: "Remove the block from the Blocks page to allow bookings."
+- Auto-dismisses after 5 seconds
+- Can be manually closed with X button
+
+**Implementation Details**:
+- Added `blockError` state to calendar component
+- Updated `handleCellClick` to show error when clicking blocked cells
+- Added onClick handlers to block elements in month, week, and day views
+- Error toast uses fixed positioning with slide-in animation
+
+### Files Modified:
+1. `src/app/admin/calendar/page.tsx` - Added ~80 lines:
+   - Added blockError state
+   - Updated handleCellClick to show error for blocked cells
+   - Added onClick handlers to block bars in month/week/day views
+   - Added Block Error Toast JSX component
+
+2. `feature_list.json` - Updated Test #21 to passing
+
+### Tests Passing: 31/79 (48 remaining)
+- All previous 30 tests
+- Test #21: Block creation prevents bookings on affected resources
+
+### Verification Completed:
+- Verified blocks page loads with existing blocks
+- Verified calendar shows blocks with hatched pattern
+- Verified clicking on maintenance block shows error toast
+- Verified error message explains block type and reason
+- Verified clicking on non-blocked cell opens booking modal
+- Verified toast auto-dismisses after 5 seconds
+
+### Next Steps for Future Sessions:
+1. Implement booking edit form (Test #17)
+2. Implement booking cancellation with refund processing (Test #18)
+3. Implement block scopes test (Test #22)
+4. Continue with remaining failing tests
+
+### Technical Notes:
+- Block error toast uses fixed positioning at bottom-right
+- Toast has red color scheme consistent with error states
+- Animation uses tailwind animate-in classes
+- Timer-based auto-dismiss with useState cleanup
+
+---
