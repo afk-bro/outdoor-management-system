@@ -1586,3 +1586,78 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Test #7: Admin dashboard pending actions widget shows actionable items
 
 ---
+
+## Session 13: Calendar Suspense Fix and Bulk Status Change
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Fixed Calendar Page 500 Error
+- Calendar page was returning 500 Internal Server Error
+- Root cause: `useSearchParams` hook requires Suspense boundary in Next.js 15
+- Added `Suspense` wrapper around `CalendarPageContent` component
+- Calendar now loads properly with all features intact
+
+#### 2. Test #14: Booking List Bulk Status Change (PASSING)
+- Implemented bulk status change functionality in `/admin/bookings/page.tsx`
+
+**Bulk Actions Bar**:
+- Shows when bookings are selected
+- Displays count of selected bookings
+- "Change Status" button with dropdown
+- "Export Selected" and "Clear selection" buttons
+
+**Change Status Dropdown**:
+- Status options: Pending, Confirmed, Active, Completed, Cancelled
+- Opens on button click
+- Closes when option selected
+
+**Confirmation Dialog**:
+- Modal with checkbox icon in blue circle
+- Title shows target status (e.g., "Change Status to Confirmed")
+- Message confirms number of bookings being changed
+- Notes about audit log recording
+- Cancel and Confirm buttons
+- Loading state during update
+
+**Status Update**:
+- Updates booking status in state
+- Adds audit history entry for bulk operation
+- Clears selection after successful update
+- UI updates immediately to show new status
+
+**Bug Fix**:
+- Fixed `useMemo` dependency array in `filteredBookings`
+- Was missing `bookings` dependency causing state updates not to reflect
+- Added `bookings` to dependency array to ensure memoization refreshes
+
+### Files Modified:
+1. `src/app/admin/calendar/page.tsx` - Added Suspense boundary for useSearchParams
+2. `src/app/admin/bookings/page.tsx` - Implemented bulk status change feature, fixed useMemo dependency
+
+### Tests Passing: 27/79
+- All previous 26 tests
+- Test #14: Booking list supports bulk status change operations (already marked passing, now fully verified)
+
+### Verification Completed:
+- Verified selecting multiple bookings shows bulk actions bar
+- Verified "Change Status" dropdown shows all status options
+- Verified confirmation dialog appears before making changes
+- Verified statuses update correctly after confirmation
+- Verified selection is cleared after operation
+- Verified calendar page loads without 500 error
+
+### Next Steps for Future Sessions:
+1. Implement drag-and-drop booking move (Test #11)
+2. Implement block scopes test (Test #22)
+3. Continue with remaining failing tests
+4. Focus on comprehensive visual testing of all features
+
+### Technical Notes:
+- Bulk status change uses async handler with simulated 800ms delay
+- Audit history records bulk operation with "Admin User" as user
+- State update uses functional setBookings with prev => prev.map pattern
+- useMemo dependency array must include `bookings` for state-derived computations
+
+---

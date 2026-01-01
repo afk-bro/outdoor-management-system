@@ -254,7 +254,7 @@
       "Step 10: Verify both bookings now show 'confirmed' status",
       "Step 11: Verify audit log shows bulk operation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

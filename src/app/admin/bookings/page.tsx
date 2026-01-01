@@ -470,6 +470,12 @@ export default function BookingsPage() {
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>(mockBookings);
 
+  // Bulk status change state
+  const [showBulkStatusDropdown, setShowBulkStatusDropdown] = useState(false);
+  const [showBulkStatusConfirm, setShowBulkStatusConfirm] = useState(false);
+  const [bulkStatusTarget, setBulkStatusTarget] = useState<string>('');
+  const [isUpdatingBulkStatus, setIsUpdatingBulkStatus] = useState(false);
+
   // Get filtered resources based on selected resource type
   const filteredResources = useMemo(() => {
     if (!newBookingForm.resourceTypeId) return [];
@@ -633,7 +639,7 @@ export default function BookingsPage() {
     });
 
     return result;
-  }, [searchQuery, statusFilter, resourceTypeFilter, sortField, sortDirection]);
+  }, [bookings, searchQuery, statusFilter, resourceTypeFilter, sortField, sortDirection]);
 
   const toggleBookingSelection = (bookingId: string) => {
     setSelectedBookings((prev) =>
@@ -656,6 +662,51 @@ export default function BookingsPage() {
   };
 
   const hasActiveFilters = searchQuery || statusFilter !== 'all' || resourceTypeFilter !== 'all';
+
+  // Handle bulk status change
+  const handleBulkStatusChange = async () => {
+    if (!bulkStatusTarget || selectedBookings.length === 0) return;
+
+    setIsUpdatingBulkStatus(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    // Update the bookings
+    setBookings(prev => prev.map(booking => {
+      if (selectedBookings.includes(booking.id)) {
+        return {
+          ...booking,
+          status: bulkStatusTarget,
+          auditHistory: [
+            ...(booking.auditHistory || []),
+            {
+              action: bulkStatusTarget,
+              timestamp: new Date(),
+              user: 'Admin User',
+              details: `Status changed to ${bulkStatusTarget} (bulk operation)`
+            }
+          ]
+        };
+      }
+      return booking;
+    }));
+
+    // Reset state
+    setIsUpdatingBulkStatus(false);
+    setShowBulkStatusConfirm(false);
+    setBulkStatusTarget('');
+    setSelectedBookings([]);
+  };
+
+  // Available statuses for bulk change
+  const bulkStatusOptions = [
+    { value: 'pending', label: 'Pending' },
+    { value: 'confirmed', label: 'Confirmed' },
+    { value: 'active', label: 'Active' },
+    { value: 'completed', label: 'Completed' },
+    { value: 'cancelled', label: 'Cancelled' },
+  ];
 
   return (
     <div className="h-full">
@@ -752,9 +803,32 @@ export default function BookingsPage() {
           <span className="text-sm font-medium text-blue-800">
             {selectedBookings.length} booking{selectedBookings.length > 1 ? 's' : ''} selected
           </span>
-          <button className="text-sm font-medium text-blue-700 hover:text-blue-900">
-            Change Status
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => setShowBulkStatusDropdown(!showBulkStatusDropdown)}
+              className="flex items-center gap-1 text-sm font-medium text-blue-700 hover:text-blue-900"
+            >
+              Change Status
+              <ChevronDown className="h-4 w-4" />
+            </button>
+            {showBulkStatusDropdown && (
+              <div className="absolute left-0 top-full z-20 mt-1 w-40 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                {bulkStatusOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => {
+                      setBulkStatusTarget(option.value);
+                      setShowBulkStatusDropdown(false);
+                      setShowBulkStatusConfirm(true);
+                    }}
+                    className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button className="text-sm font-medium text-blue-700 hover:text-blue-900">
             Export Selected
           </button>
@@ -1598,6 +1672,68 @@ export default function BookingsPage() {
                       <Plus className="h-4 w-4" />
                       Create Booking
                     </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Bulk Status Change Confirmation Modal */}
+      {showBulkStatusConfirm && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-50 bg-black/50"
+            onClick={() => {
+              if (!isUpdatingBulkStatus) {
+                setShowBulkStatusConfirm(false);
+                setBulkStatusTarget('');
+              }
+            }}
+          />
+
+          {/* Modal */}
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+              <div className="p-6">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
+                  <CheckSquare className="h-6 w-6 text-blue-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Change Status to {bulkStatusTarget.charAt(0).toUpperCase() + bulkStatusTarget.slice(1)}
+                </h3>
+                <p className="mt-2 text-sm text-gray-600">
+                  Are you sure you want to change the status of {selectedBookings.length} booking{selectedBookings.length > 1 ? 's' : ''} to &ldquo;{bulkStatusTarget}&rdquo;?
+                </p>
+                <p className="mt-2 text-xs text-gray-500">
+                  This action will be recorded in the audit log.
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                <button
+                  onClick={() => {
+                    setShowBulkStatusConfirm(false);
+                    setBulkStatusTarget('');
+                  }}
+                  disabled={isUpdatingBulkStatus}
+                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBulkStatusChange}
+                  disabled={isUpdatingBulkStatus}
+                  className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] disabled:opacity-50"
+                >
+                  {isUpdatingBulkStatus ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Updating...
+                    </>
+                  ) : (
+                    'Confirm'
                   )}
                 </button>
               </div>
