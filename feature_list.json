@@ -860,7 +860,7 @@
       "Step 10: Verify widgets stack into single column",
       "Step 11: Verify touch targets are appropriately sized"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -894,7 +894,7 @@
       "Step 9: Verify email-specific error styling",
       "Step 10: Verify focus states have proper ring styling"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
