@@ -3319,10 +3319,10 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Test #73: PWA install prompt
 
 ### Next Steps for Future Sessions:
-1. Implement Test #71 (API error responses) - standardized error handling
-2. Implement Test #63 (Session timeout) - security feature
-3. Implement Test #67 (Timezone handling) - proper timezone display
-4. Implement Test #64 (Confirmation email links) - guest portal integration
+1. Implement Test #63 (Session timeout) - security feature
+2. Implement Test #67 (Timezone handling) - proper timezone display
+3. Implement Test #64 (Confirmation email links) - guest portal integration
+4. Implement Test #43 (Multi-tenancy) - data isolation between organizations
 
 ### Technical Notes:
 - Email templates use Mustache-style {{variable}} placeholders
@@ -3333,3 +3333,89 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Modal uses fixed positioning with max-width: 64rem for large displays
 - Preview panel is 384px (w-96) wide with sticky header
 - Variables panel shows 2-column grid of clickable variable buttons
+
+---
+
+## Session 32: API Error Responses Implementation (Test #71)
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Verification Test
+- Verified admin login flow is working correctly on port 3004
+- Dashboard displays all widgets properly
+- Calendar view shows bookings and blocks correctly
+
+#### 2. Test #71: API Returns Proper Error Responses for Invalid Requests (PASSING)
+- Implemented comprehensive API error handling across all endpoints
+
+**Features Implemented:**
+
+1. **Admin Bookings API Route (`/api/admin/bookings`):**
+   - GET endpoint with authentication check
+   - POST endpoint for creating bookings with validation
+   - Rate limiting with in-memory store
+   - Returns 401 Unauthorized without valid auth
+   - Returns 404 Not Found for non-existent bookings
+   - Returns 400 Validation Error for missing fields, invalid dates, invalid email
+
+2. **Rate Limit Test Endpoint (`/api/test/rate-limit`):**
+   - Low rate limit (3 requests/minute) for easy testing
+   - Returns 429 Too Many Requests with Retry-After header
+   - Shows remaining requests in response
+
+3. **Error Response Utilities (already existed in `/lib/api/errors.ts`):**
+   - `validationError()` - 400 with field-specific error details
+   - `notFoundError()` - 404 with resource identifier
+   - `unauthorizedError()` - 401 with descriptive message
+   - `rateLimitedError()` - 429 with Retry-After header
+   - `serverError()` - 500 for internal errors
+
+**Verification Steps Completed:**
+- ✅ Step 1: Send request with missing required fields (POST /api/bookings with {})
+- ✅ Step 2: Verify 400 error with field-specific message (guest_name is required)
+- ✅ Step 3: Send request with invalid date format (start_at: 'not-a-valid-date')
+- ✅ Step 4: Verify descriptive date format error (Expected ISO 8601 format)
+- ✅ Step 5: Send request for non-existent resource (/api/bookings?id=nonexistent-id)
+- ✅ Step 6: Verify 404 error with proper message (Booking with identifier 'X' not found)
+- ✅ Step 7: Send request to admin endpoint without auth (/api/admin/bookings)
+- ✅ Step 8: Verify 401 error (Authentication required)
+- ✅ Step 9: Send requests exceeding rate limit (4 requests, limit is 3)
+- ✅ Step 10: Verify 429 error with retry-after header (retry-after: "60")
+
+**Files Created:**
+1. `src/app/api/admin/bookings/route.ts` - Admin bookings API with auth and validation
+2. `src/app/api/test/rate-limit/route.ts` - Rate limit test endpoint
+
+**Files Modified:**
+1. `feature_list.json` - Marked Test #71 as passing
+
+### Tests Passing: 69/79 (87%)
+- All previous 68 tests
+- Test #71: API returns proper error responses for invalid requests
+
+### Remaining Failing Tests (10):
+- Test #42: Rate limiting enforces request limits
+- Test #43: Multi-tenancy isolates data between organizations
+- Test #44: User roles restrict access
+- Test #46: Stripe webhook handles payment events
+- Test #63: Session timeout redirects
+- Test #64: Confirmation emails contain correct links
+- Test #67: Timezone handling
+- Test #69: Reminder emails scheduled
+- Test #72: Concurrent booking race conditions
+- Test #73: PWA install prompt
+
+### Next Steps for Future Sessions:
+1. Implement Test #63 (Session timeout) - security feature
+2. Implement Test #67 (Timezone handling) - proper timezone display
+3. Implement Test #64 (Confirmation email links) - guest portal integration
+4. Implement Test #43 (Multi-tenancy) - data isolation
+
+### Technical Notes:
+- API error responses follow consistent structure: {error: {code, message, details?}}
+- Rate limiting uses in-memory Map store (would use Redis in production)
+- Auth check supports both cookie-based (oms_auth) and Bearer token authentication
+- Retry-After header includes seconds until rate limit window resets
+- X-RateLimit-Reset header includes Unix timestamp of reset time

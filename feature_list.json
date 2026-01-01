@@ -1281,7 +1281,7 @@
       "Step 9: Send request exceeding rate limit",
       "Step 10: Verify 429 error with retry-after header"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
