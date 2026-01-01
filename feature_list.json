@@ -1025,7 +1025,7 @@
       "Step 7: Verify organization logo prints correctly",
       "Step 8: Verify page breaks appropriately if long"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
