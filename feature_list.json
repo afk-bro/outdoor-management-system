@@ -333,7 +333,7 @@
       "Step 13: Delete/deactivate the resource",
       "Step 14: Verify resource is no longer active"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
