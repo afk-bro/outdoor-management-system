@@ -371,7 +371,7 @@
       "Step 11: Verify error message explains the block",
       "Step 12: Delete the block and verify booking is now possible"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

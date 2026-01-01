@@ -222,6 +222,14 @@ function CalendarPageContent() {
   const [isCancellingBooking, setIsCancellingBooking] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Block error toast state
+  const [blockError, setBlockError] = useState<{
+    show: boolean;
+    resourceName: string;
+    blockType: string;
+    blockReason: string;
+  } | null>(null);
+
   // Update URL when view mode changes
   const setViewMode = (mode: 'month' | 'week' | 'day') => {
     setViewModeState(mode);
@@ -370,7 +378,7 @@ function CalendarPageContent() {
     });
 
     // Check if there's a block
-    const hasBlock = mockBlocks.some(block => {
+    const blockingBlock = mockBlocks.find(block => {
       return (
         block.resourceId === resourceId &&
         block.startDate <= date &&
@@ -378,7 +386,21 @@ function CalendarPageContent() {
       );
     });
 
-    if (!hasBooking && !hasBlock) {
+    if (blockingBlock) {
+      // Show error message explaining the block
+      const resource = mockResources.find(r => r.id === resourceId);
+      setBlockError({
+        show: true,
+        resourceName: resource?.name || 'Unknown Resource',
+        blockType: blockingBlock.type,
+        blockReason: blockingBlock.reason,
+      });
+      // Auto-hide after 5 seconds
+      setTimeout(() => setBlockError(null), 5000);
+      return;
+    }
+
+    if (!hasBooking) {
       setCreateBookingData({ resourceId, startDate: date });
       // Set default end date to next day
       const nextDay = new Date(date);
@@ -1238,6 +1260,15 @@ function CalendarPageContent() {
                                   'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.05) 5px, rgba(0,0,0,0.05) 10px)',
                               }}
                               title={`${block.type}: ${block.reason}`}
+                              onClick={() => {
+                                setBlockError({
+                                  show: true,
+                                  resourceName: resource.name,
+                                  blockType: block.type,
+                                  blockReason: block.reason,
+                                });
+                                setTimeout(() => setBlockError(null), 5000);
+                              }}
                             >
                               <span className="truncate">{block.type}</span>
                             </div>
@@ -1430,6 +1461,15 @@ function CalendarPageContent() {
                                   'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.05) 5px, rgba(0,0,0,0.05) 10px)',
                               }}
                               title={`${block.type}: ${block.reason}`}
+                              onClick={() => {
+                                setBlockError({
+                                  show: true,
+                                  resourceName: resource.name,
+                                  blockType: block.type,
+                                  blockReason: block.reason,
+                                });
+                                setTimeout(() => setBlockError(null), 5000);
+                              }}
                             >
                               <span className="truncate">{block.type}</span>
                             </div>
@@ -1562,10 +1602,19 @@ function CalendarPageContent() {
                     {resourceBlocks.map((block) => (
                       <div
                         key={block.id}
-                        className="rounded-lg border border-dashed border-gray-400 bg-gray-100 p-3"
+                        className="rounded-lg border border-dashed border-gray-400 bg-gray-100 p-3 cursor-pointer hover:bg-gray-200 transition-colors"
                         style={{
                           backgroundImage:
                             'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.03) 5px, rgba(0,0,0,0.03) 10px)',
+                        }}
+                        onClick={() => {
+                          setBlockError({
+                            show: true,
+                            resourceName: resource.name,
+                            blockType: block.type,
+                            blockReason: block.reason,
+                          });
+                          setTimeout(() => setBlockError(null), 5000);
                         }}
                       >
                         <div className="font-medium capitalize text-gray-700">
@@ -2422,6 +2471,36 @@ function CalendarPageContent() {
                 )}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Block Error Toast */}
+      {blockError && blockError.show && (
+        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-300">
+          <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 shadow-lg" style={{ maxWidth: '400px' }}>
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 flex-shrink-0">
+              <AlertCircle className="h-4 w-4 text-red-600" />
+            </div>
+            <div className="flex-1">
+              <h4 className="font-semibold text-red-800">Cannot Create Booking</h4>
+              <p className="mt-1 text-sm text-red-700">
+                <span className="font-medium">{blockError.resourceName}</span> is blocked for{' '}
+                <span className="font-medium">{blockError.blockType}</span>
+              </p>
+              <p className="mt-1 text-sm text-red-600">
+                Reason: {blockError.blockReason}
+              </p>
+              <p className="mt-2 text-xs text-red-500">
+                Remove the block from the Blocks page to allow bookings.
+              </p>
+            </div>
+            <button
+              onClick={() => setBlockError(null)}
+              className="text-red-400 hover:text-red-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}
