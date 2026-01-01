@@ -877,7 +877,7 @@
       "Step 9: Verify text is readable on all bar colors",
       "Step 10: Verify hover state shows additional details"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
