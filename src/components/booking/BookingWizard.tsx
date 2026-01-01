@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react';
 import { ArrowLeft, ArrowRight, Calendar, Home, CheckCircle, Gift, User, CreditCard } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { Step1Dates } from './steps/Step1Dates';
-import { Step2ResourceType } from './steps/Step2ResourceType';
+import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
 
 export interface BookingState {
   // Step 1: Dates
@@ -75,6 +75,12 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       const newErrors = { ...prev };
       updatedKeys.forEach((key) => {
         delete newErrors[key];
+        // If resourceTypeAttributes was updated, also clear attr_* errors
+        if (key === 'resourceTypeAttributes' && updates.resourceTypeAttributes) {
+          Object.keys(updates.resourceTypeAttributes).forEach((attrKey) => {
+            delete newErrors[`attr_${attrKey}`];
+          });
+        }
       });
       return newErrors;
     });
@@ -107,6 +113,27 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       // Validate Step 2: Resource Type
       if (!bookingState.resourceTypeId) {
         newErrors.resourceTypeId = 'Please select a resource type';
+      } else {
+        // Validate dynamic fields from booking_field_schema
+        const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
+        if (selectedType?.bookingFieldSchema) {
+          for (const field of selectedType.bookingFieldSchema) {
+            if (field.required) {
+              const value = bookingState.resourceTypeAttributes[field.name];
+              if (value === undefined || value === '' || value === null) {
+                newErrors[`attr_${field.name}`] = `${field.label} is required`;
+              } else if (field.type === 'number') {
+                const numValue = Number(value);
+                if (field.min !== undefined && numValue < field.min) {
+                  newErrors[`attr_${field.name}`] = `${field.label} must be at least ${field.min}`;
+                }
+                if (field.max !== undefined && numValue > field.max) {
+                  newErrors[`attr_${field.name}`] = `${field.label} must be no more than ${field.max}`;
+                }
+              }
+            }
+          }
+        }
       }
     }
 
