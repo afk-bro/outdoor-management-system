@@ -315,7 +315,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
 
   return (
     <div
-      className="min-h-screen bg-gray-50"
+      className="min-h-screen bg-gray-50 dark:bg-gray-900"
       style={{
         '--org-primary': config.primaryColor,
         '--org-accent': config.accentColor,
@@ -345,7 +345,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       </header>
 
       {/* Progress Steps */}
-      <div className="border-b border-gray-200 bg-white">
+      <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <div className="mx-auto max-w-4xl px-4 py-4 sm:px-6 lg:px-8">
           <nav aria-label="Progress">
             <ol className="flex items-center justify-between">
@@ -362,10 +362,10 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
                           ? 'border-transparent text-white'
                           : isCompleted
                           ? 'border-transparent text-white'
-                          : 'border-gray-300 text-gray-400'
+                          : 'border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500'
                       }`}
                       style={{
-                        backgroundColor: isActive || isCompleted ? config.primaryColor : 'white',
+                        backgroundColor: isActive || isCompleted ? config.primaryColor : undefined,
                         borderColor: isActive || isCompleted ? config.primaryColor : undefined,
                       }}
                       aria-current={isActive ? 'step' : undefined}
@@ -374,7 +374,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
                     </div>
                     <span
                       className={`mt-2 hidden text-xs font-medium sm:block ${
-                        isActive ? '' : 'text-gray-500'
+                        isActive ? '' : 'text-gray-500 dark:text-gray-400'
                       }`}
                       style={{ color: isActive ? config.primaryColor : undefined }}
                     >
@@ -390,17 +390,17 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
 
       {/* Main Content */}
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <div className="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
+        <div className="rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-sm dark:shadow-gray-900/50 sm:p-8">
           {renderStepContent()}
 
           {/* Navigation Buttons - Hidden on confirmation step and payment step (has its own Pay button) */}
           {currentStep < 5 && (
-            <div className="mt-10 flex justify-between border-t border-gray-100 pt-6">
+            <div className="mt-10 flex justify-between border-t border-gray-100 dark:border-gray-700 pt-6">
               {currentStep > 0 ? (
                 <button
                   type="button"
                   onClick={goToPreviousStep}
-                  className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300"
+                  className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-6 py-3 text-base font-medium text-gray-700 dark:text-gray-200 shadow-sm transition-colors hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-500"
                 >
                   <ArrowLeft className="h-5 w-5" />
                   Back
@@ -426,11 +426,11 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
 
           {/* Payment step - show back button only */}
           {currentStep === 5 && (
-            <div className="mt-10 border-t border-gray-100 pt-6">
+            <div className="mt-10 border-t border-gray-100 dark:border-gray-700 pt-6">
               <button
                 type="button"
                 onClick={goToPreviousStep}
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300"
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-6 py-3 text-base font-medium text-gray-700 dark:text-gray-200 shadow-sm transition-colors hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-500"
               >
                 <ArrowLeft className="h-5 w-5" />
                 Back to Guest Details
@@ -440,7 +440,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
         </div>
 
         {/* Help Text */}
-        <p className="mt-6 text-center text-sm text-gray-500">
+        <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
           Need help? Contact us at{' '}
           <a
             href={`mailto:${config.email}`}
@@ -453,8 +453,8 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-gray-200 bg-white py-6">
-        <div className="mx-auto max-w-7xl px-4 text-center text-sm text-gray-500 sm:px-6 lg:px-8">
+      <footer className="mt-auto border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 py-6">
+        <div className="mx-auto max-w-7xl px-4 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6 lg:px-8">
           <p>&copy; {new Date().getFullYear()} {config.name}. Powered by OMS.</p>
         </div>
       </footer>

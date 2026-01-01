@@ -112,7 +112,7 @@ export default async function OrganizationPage({ params }: Props) {
       </header>
 
       {/* Info Section */}
-      <section className="bg-white py-16 sm:py-24">
+      <section className="bg-white dark:bg-gray-900 py-16 sm:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
             {/* Check-in Time */}
@@ -157,8 +157,8 @@ export default async function OrganizationPage({ params }: Props) {
           {/* Address */}
           {config.address && (
             <div className="mt-12 flex justify-center">
-              <div className="inline-flex items-center gap-3 rounded-full bg-gray-100 px-6 py-3 text-gray-700">
-                <MapPin className="h-5 w-5 text-gray-500" />
+              <div className="inline-flex items-center gap-3 rounded-full bg-gray-100 dark:bg-gray-800 px-6 py-3 text-gray-700 dark:text-gray-300">
+                <MapPin className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                 <span>{config.address}</span>
               </div>
             </div>
@@ -167,12 +167,12 @@ export default async function OrganizationPage({ params }: Props) {
       </section>
 
       {/* Features/Benefits Section */}
-      <section className="bg-gray-50 py-16 sm:py-24">
+      <section className="bg-gray-50 dark:bg-gray-800 py-16 sm:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <h2 className="text-center font-serif text-3xl font-bold text-gray-900 sm:text-4xl">
+          <h2 className="text-center font-serif text-3xl font-bold text-gray-900 dark:text-white sm:text-4xl">
             Why Book With Us?
           </h2>
-          <p className="mx-auto mt-4 text-center text-lg text-gray-600" style={{ maxWidth: '42rem' }}>
+          <p className="mx-auto mt-4 text-center text-lg text-gray-600 dark:text-gray-300" style={{ maxWidth: '42rem' }}>
             Experience the best {config.labels.resourcePlural.toLowerCase()} with our premium amenities and services.
           </p>
 
@@ -249,15 +249,15 @@ function InfoCard({
   href?: string;
 }) {
   const content = (
-    <div className="flex flex-col items-center rounded-xl bg-white p-6 shadow-sm transition-shadow hover:shadow-md">
+    <div className="flex flex-col items-center rounded-xl bg-white dark:bg-gray-800 p-6 shadow-sm transition-shadow hover:shadow-md dark:shadow-gray-900/50">
       <div
         className="mb-3 inline-flex rounded-lg p-3"
         style={{ backgroundColor: `${primaryColor}15` }}
       >
         <span style={{ color: primaryColor }}>{icon}</span>
       </div>
-      <h3 className="text-sm font-medium text-gray-500">{title}</h3>
-      <p className="mt-1 text-lg font-semibold text-gray-900">{value}</p>
+      <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">{title}</h3>
+      <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{value}</p>
     </div>
   );
 
@@ -282,7 +282,7 @@ function FeatureCard({
   primaryColor: string;
 }) {
   return (
-    <div className="rounded-xl bg-white p-6 shadow-sm">
+    <div className="rounded-xl bg-white dark:bg-gray-900 p-6 shadow-sm dark:shadow-gray-900/50">
       <div
         className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg text-white"
         style={{ backgroundColor: primaryColor }}
@@ -291,8 +291,8 @@ function FeatureCard({
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
         </svg>
       </div>
-      <h3 className="font-serif text-xl font-semibold text-gray-900">{title}</h3>
-      <p className="mt-2 text-gray-600">{description}</p>
+      <h3 className="font-serif text-xl font-semibold text-gray-900 dark:text-white">{title}</h3>
+      <p className="mt-2 text-gray-600 dark:text-gray-300">{description}</p>
     </div>
   );
 }

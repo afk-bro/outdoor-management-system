@@ -37,17 +37,17 @@ export function Step1Dates({
 
   return (
     <div>
-      <h2 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+      <h2 className="font-serif text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
         When would you like to stay?
       </h2>
-      <p className="mt-2 text-gray-600">
+      <p className="mt-2 text-gray-600 dark:text-gray-300">
         Select your {config.labels.checkInLabel.toLowerCase()} and {config.labels.checkOutLabel.toLowerCase()} dates.
       </p>
 
       {/* Date Inputs */}
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <div>
-          <label htmlFor="checkin" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="checkin" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             {config.labels.checkInLabel} Date
           </label>
           <div className="relative mt-1">
@@ -65,10 +65,10 @@ export function Step1Dates({
                   updateBookingState({ checkOutDate: '' });
                 }
               }}
-              className={`block w-full rounded-lg border px-4 py-3 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+              className={`block w-full rounded-lg border px-4 py-3 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-gray-700 dark:text-white ${
                 errors.checkInDate
                   ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                  : 'border-gray-300 dark:border-gray-600 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
               }`}
               aria-invalid={errors.checkInDate ? 'true' : 'false'}
               aria-describedby={errors.checkInDate ? 'checkin-error' : undefined}
@@ -83,7 +83,7 @@ export function Step1Dates({
         </div>
 
         <div>
-          <label htmlFor="checkout" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="checkout" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             {config.labels.checkOutLabel} Date
           </label>
           <div className="relative mt-1">
@@ -96,10 +96,10 @@ export function Step1Dates({
               max={maxDateStr}
               onChange={(e) => updateBookingState({ checkOutDate: e.target.value })}
               disabled={!bookingState.checkInDate}
-              className={`block w-full rounded-lg border px-4 py-3 shadow-sm transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 ${
+              className={`block w-full rounded-lg border px-4 py-3 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-gray-700 dark:text-white disabled:cursor-not-allowed disabled:bg-gray-100 dark:disabled:bg-gray-600 disabled:text-gray-500 dark:disabled:text-gray-400 ${
                 errors.checkOutDate
                   ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                  : 'border-gray-300 dark:border-gray-600 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
               }`}
               aria-invalid={errors.checkOutDate ? 'true' : 'false'}
               aria-describedby={errors.checkOutDate ? 'checkout-error' : undefined}
@@ -116,8 +116,8 @@ export function Step1Dates({
 
       {/* Stay Duration Display */}
       {bookingState.checkInDate && bookingState.checkOutDate && (
-        <div className="mt-4 rounded-lg bg-gray-50 p-4">
-          <p className="text-sm text-gray-600">
+        <div className="mt-4 rounded-lg bg-gray-50 dark:bg-gray-700 p-4">
+          <p className="text-sm text-gray-600 dark:text-gray-300">
             <span className="font-medium">Duration:</span>{' '}
             {calculateNights(bookingState.checkInDate, bookingState.checkOutDate)} night
             {calculateNights(bookingState.checkInDate, bookingState.checkOutDate) !== 1 ? 's' : ''}
@@ -127,16 +127,16 @@ export function Step1Dates({
 
       {/* Guest Count */}
       <div className="mt-8">
-        <h3 className="text-lg font-medium text-gray-900">
+        <h3 className="text-lg font-medium text-gray-900 dark:text-white">
           How many {config.labels.guestPlural.toLowerCase()}?
         </h3>
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <div>
-            <label htmlFor="adults" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="adults" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
               Adults
             </label>
             <div className="relative mt-1">
-              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
               <input
                 type="number"
                 id="adults"
@@ -145,10 +145,10 @@ export function Step1Dates({
                 max="20"
                 value={bookingState.adults}
                 onChange={(e) => updateBookingState({ adults: Math.max(1, parseInt(e.target.value) || 1) })}
-                className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-gray-700 dark:text-white ${
                   errors.adults
                     ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                    : 'border-gray-300 dark:border-gray-600 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
                 }`}
                 aria-invalid={errors.adults ? 'true' : 'false'}
                 aria-describedby={errors.adults ? 'adults-error' : undefined}
@@ -163,11 +163,11 @@ export function Step1Dates({
           </div>
 
           <div>
-            <label htmlFor="children" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="children" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
               Children
             </label>
             <div className="relative mt-1">
-              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
               <input
                 type="number"
                 id="children"
@@ -176,15 +176,15 @@ export function Step1Dates({
                 max="20"
                 value={bookingState.children}
                 onChange={(e) => updateBookingState({ children: Math.max(0, parseInt(e.target.value) || 0) })}
-                className="block w-full rounded-lg border border-gray-300 py-3 pl-12 pr-4 shadow-sm transition-colors focus:border-[var(--org-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--org-primary)]/20"
+                className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 py-3 pl-12 pr-4 shadow-sm transition-colors focus:border-[var(--org-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--org-primary)]/20 dark:bg-gray-700 dark:text-white"
               />
             </div>
           </div>
         </div>
 
         {/* Total Guests Display */}
-        <div className="mt-4 rounded-lg bg-gray-50 p-4">
-          <p className="text-sm text-gray-600">
+        <div className="mt-4 rounded-lg bg-gray-50 dark:bg-gray-700 p-4">
+          <p className="text-sm text-gray-600 dark:text-gray-300">
             <span className="font-medium">Total {config.labels.guestPlural.toLowerCase()}:</span>{' '}
             {bookingState.adults + bookingState.children} (
             {bookingState.adults} adult{bookingState.adults !== 1 ? 's' : ''}

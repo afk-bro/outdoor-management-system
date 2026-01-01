@@ -928,7 +928,7 @@
       "Step 10: Verify no elements have hardcoded light colors",
       "Step 11: Check form inputs are visible in dark mode"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
