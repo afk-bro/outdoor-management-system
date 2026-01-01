@@ -1841,3 +1841,72 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Both month and week views share same resize handler functions
 
 ---
+
+## Session 15 (continued): Calendar Context Menu
+
+### Completed Tasks:
+
+#### 2. Test #13: Calendar Context Menu Provides Quick Actions (PASSING)
+- Implemented right-click context menu for booking bars
+
+**Context Menu Features**:
+- Right-click on any booking bar triggers custom context menu
+- Menu positioned at cursor location (with viewport bounds checking)
+- Click outside or Escape key closes menu
+
+**Menu Structure**:
+1. **Booking Info Header**:
+   - Guest name
+   - Confirmation number
+   - Resource name with color indicator
+
+2. **Quick Actions**:
+   - View Details (opens booking detail panel)
+   - Edit Booking (navigates to edit page)
+   - Copy Link (copies booking URL to clipboard)
+
+3. **Status Change Section**:
+   - Status-appropriate options based on current booking status
+   - Confirmed bookings show: Check In
+   - Active bookings show: Confirm, Check Out
+   - Pending bookings show: Confirm, Check In
+
+4. **Cancel Section**:
+   - Cancel Booking option (red, only for non-cancelled/completed bookings)
+   - Opens confirmation modal before cancellation
+
+**Cancel Confirmation Modal**:
+- Shows booking details (guest, confirmation#, resource, dates)
+- Warning message about freeing resource and refund policies
+- "Keep Booking" and "Cancel Booking" buttons
+- Simulated API call with loading state
+
+### Files Modified:
+1. `src/app/admin/calendar/page.tsx` - Added ~345 lines:
+   - Added imports: Eye, Edit3, XCircle, Link2, MoreHorizontal, CheckSquare, PlayCircle, Ban
+   - Added context menu state (contextMenu, cancellingBookingId, etc.)
+   - Added handlers: handleContextMenu, handleCloseContextMenu
+   - Added action handlers: handleViewDetails, handleEditBooking, handleCopyLink
+   - Added cancel handlers: handleInitiateCancel, handleConfirmCancel, handleCancelCancelFlow
+   - Added status change handler: handleChangeStatus
+   - Added memoized lookups for context menu and cancel modal data
+   - Updated booking bars with onContextMenu handler
+   - Added Context Menu JSX component
+   - Added Cancel Confirmation Modal JSX
+
+2. `feature_list.json` - Updated Test #13 to passing
+
+### Tests Passing: 30/86 (49 remaining)
+- All previous 29 tests
+- Test #13: Calendar context menu provides quick actions for bookings
+
+### Verification Completed:
+- Verified context menu appears on right-click
+- Verified menu shows booking info header
+- Verified View Details opens detail panel
+- Verified Copy Link copies URL
+- Verified status change options adapt to booking status
+- Verified Cancel Booking opens confirmation modal
+- Verified Keep Booking closes modal without changes
+
+---
