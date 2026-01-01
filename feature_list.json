@@ -1075,7 +1075,7 @@
       "Step 10: Press Enter to open detail panel",
       "Step 11: Verify detail panel is keyboard accessible"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

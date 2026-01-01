@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, Suspense, useEffect, useCallback } from 'react';
+import { useState, useMemo, Suspense, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
@@ -232,6 +232,14 @@ function CalendarPageContent() {
     blockType: string;
     blockReason: string;
   } | null>(null);
+
+  // Keyboard navigation state
+  const [focusedCell, setFocusedCell] = useState<{
+    resourceIndex: number;
+    dayIndex: number;
+  } | null>(null);
+  const [isCalendarFocused, setIsCalendarFocused] = useState(false);
+  const calendarGridRef = useRef<HTMLDivElement>(null);
 
   // Update URL when view mode changes
   const setViewMode = (mode: 'month' | 'week' | 'day') => {
@@ -476,10 +484,34 @@ function CalendarPageContent() {
     return mockResources.find(r => r.id === createBookingData.resourceId);
   }, [createBookingData]);
 
-  // Handle Escape key to cancel drag/resize
+  // Get current days array based on view mode
+  const currentDays = useMemo(() => {
+    if (viewMode === 'month') return daysInMonth;
+    if (viewMode === 'week') return daysInWeek;
+    return [currentDate]; // day view
+  }, [viewMode, daysInMonth, daysInWeek, currentDate]);
+
+  // Handle keyboard navigation in calendar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Escape key handling
       if (e.key === 'Escape') {
+        // Close detail panel and return focus to calendar
+        if (showDetailPanel) {
+          setShowDetailPanel(false);
+          setSelectedBooking(null);
+          setIsCalendarFocused(true);
+          calendarGridRef.current?.focus();
+          return;
+        }
+        // Close create modal and return focus to calendar
+        if (showCreateModal) {
+          setShowCreateModal(false);
+          setCreateBookingData(null);
+          setIsCalendarFocused(true);
+          calendarGridRef.current?.focus();
+          return;
+        }
         if (draggedBooking) {
           setDraggedBooking(null);
           setDragOverCell(null);
@@ -497,12 +529,98 @@ function CalendarPageContent() {
           setShowResizeConfirmation(false);
           setResizeTarget(null);
         }
+        return;
+      }
+
+      // Only handle keyboard navigation when calendar is focused
+      if (!isCalendarFocused) return;
+
+      const totalResources = filteredResources.length;
+      const totalDays = currentDays.length;
+
+      // Initialize focus if not set
+      if (!focusedCell && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
+        setFocusedCell({ resourceIndex: 0, dayIndex: 0 });
+        e.preventDefault();
+        return;
+      }
+
+      if (!focusedCell) return;
+
+      const { resourceIndex, dayIndex } = focusedCell;
+
+      switch (e.key) {
+        case 'ArrowUp':
+          e.preventDefault();
+          if (resourceIndex > 0) {
+            setFocusedCell({ resourceIndex: resourceIndex - 1, dayIndex });
+          }
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          if (resourceIndex < totalResources - 1) {
+            setFocusedCell({ resourceIndex: resourceIndex + 1, dayIndex });
+          }
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (dayIndex > 0) {
+            setFocusedCell({ resourceIndex, dayIndex: dayIndex - 1 });
+          }
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          if (dayIndex < totalDays - 1) {
+            setFocusedCell({ resourceIndex, dayIndex: dayIndex + 1 });
+          }
+          break;
+        case 'Enter':
+        case ' ':
+          e.preventDefault();
+          // Check if there's a booking on this cell
+          const focusedResource = filteredResources[resourceIndex];
+          const focusedDay = currentDays[dayIndex];
+          if (focusedResource && focusedDay) {
+            const bookingOnCell = filteredBookings.find(booking => {
+              return (
+                booking.resourceId === focusedResource.id &&
+                booking.startDate <= focusedDay &&
+                booking.endDate >= focusedDay
+              );
+            });
+
+            if (bookingOnCell) {
+              // Open booking detail panel
+              handleBookingClick(bookingOnCell.id);
+            } else {
+              // Create new booking
+              handleCellClick(focusedResource.id, focusedDay);
+            }
+          }
+          break;
+        case 'Tab':
+          // Let Tab key work normally to exit calendar focus
+          setIsCalendarFocused(false);
+          setFocusedCell(null);
+          break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [draggedBooking, showMoveConfirmation, resizingBooking, showResizeConfirmation]);
+  }, [
+    draggedBooking,
+    showMoveConfirmation,
+    resizingBooking,
+    showResizeConfirmation,
+    isCalendarFocused,
+    focusedCell,
+    filteredResources,
+    currentDays,
+    filteredBookings,
+    showDetailPanel,
+    showCreateModal,
+  ]);
 
   // Drag start handler
   const handleDragStart = useCallback((e: React.DragEvent, bookingId: string) => {
@@ -1086,7 +1204,26 @@ function CalendarPageContent() {
 
       {/* Calendar Grid - Month View */}
       {viewMode === 'month' && (
-        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <div
+          ref={calendarGridRef}
+          tabIndex={0}
+          role="grid"
+          aria-label="Calendar grid for booking management"
+          className={`overflow-hidden rounded-lg border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${isCalendarFocused ? 'ring-2 ring-[#06251c] ring-offset-2' : ''}`}
+          onFocus={() => {
+            setIsCalendarFocused(true);
+            if (!focusedCell) {
+              setFocusedCell({ resourceIndex: 0, dayIndex: 0 });
+            }
+          }}
+          onBlur={(e) => {
+            // Only lose focus if clicking outside the calendar
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsCalendarFocused(false);
+              setFocusedCell(null);
+            }
+          }}
+        >
           {/* Scrollable container */}
           <div className="overflow-x-auto">
             <div style={{ minWidth: `${daysInMonth.length * 40 + 150}px` }}>
@@ -1133,7 +1270,7 @@ function CalendarPageContent() {
               </div>
 
               {/* Resource Rows */}
-              {filteredResources.map((resource) => {
+              {filteredResources.map((resource, resourceIndex) => {
                 const resourceBookings = filteredBookings.filter(
                   (b) => b.resourceId === resource.id
                 );
@@ -1146,9 +1283,10 @@ function CalendarPageContent() {
                     style={{
                       gridTemplateColumns: `150px repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
                     }}
+                    role="row"
                   >
                     {/* Resource name cell */}
-                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3">
+                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3" role="rowheader">
                       <div
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: resource.color }}
@@ -1167,15 +1305,22 @@ function CalendarPageContent() {
                       }}
                     >
                       {/* Day cells */}
-                      {daysInMonth.map((day, index) => {
+                      {daysInMonth.map((day, dayIndex) => {
                         const isDragOver = dragOverCell?.resourceId === resource.id &&
                           dragOverCell?.date.getTime() === day.getTime();
+                        const isFocused = isCalendarFocused &&
+                          focusedCell?.resourceIndex === resourceIndex &&
+                          focusedCell?.dayIndex === dayIndex;
                         return (
                           <div
-                            key={index}
+                            key={dayIndex}
+                            role="gridcell"
+                            aria-label={`${resource.name}, ${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`}
                             className={`h-16 border-r border-gray-100 ${
                               isToday(day) ? 'bg-[#06251c]/5' : ''
-                            } ${isDragOver ? 'bg-blue-100 ring-2 ring-blue-400 ring-inset' : 'hover:bg-gray-50'} cursor-pointer transition-colors`}
+                            } ${isDragOver ? 'bg-blue-100 ring-2 ring-blue-400 ring-inset' : ''} ${
+                              isFocused ? 'bg-blue-50 ring-2 ring-[#06251c] ring-inset z-10' : 'hover:bg-gray-50'
+                            } cursor-pointer transition-colors`}
                             onClick={() => handleCellClick(resource.id, day)}
                             onDragOver={(e) => handleDragOver(e, resource.id, day)}
                             onDragLeave={handleDragLeave}
@@ -1285,7 +1430,25 @@ function CalendarPageContent() {
 
       {/* Calendar Grid - Week View */}
       {viewMode === 'week' && (
-        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <div
+          ref={calendarGridRef}
+          tabIndex={0}
+          role="grid"
+          aria-label="Calendar grid for booking management"
+          className={`overflow-hidden rounded-lg border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${isCalendarFocused ? 'ring-2 ring-[#06251c] ring-offset-2' : ''}`}
+          onFocus={() => {
+            setIsCalendarFocused(true);
+            if (!focusedCell) {
+              setFocusedCell({ resourceIndex: 0, dayIndex: 0 });
+            }
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsCalendarFocused(false);
+              setFocusedCell(null);
+            }
+          }}
+        >
           {/* Scrollable container */}
           <div className="overflow-x-auto">
             <div style={{ minWidth: `${7 * 120 + 150}px` }}>
@@ -1334,7 +1497,7 @@ function CalendarPageContent() {
               </div>
 
               {/* Resource Rows */}
-              {filteredResources.map((resource) => {
+              {filteredResources.map((resource, resourceIndex) => {
                 const resourceBookings = filteredBookings.filter(
                   (b) => b.resourceId === resource.id
                 );
@@ -1347,9 +1510,10 @@ function CalendarPageContent() {
                     style={{
                       gridTemplateColumns: `150px repeat(7, minmax(120px, 1fr))`,
                     }}
+                    role="row"
                   >
                     {/* Resource name cell */}
-                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3">
+                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3" role="rowheader">
                       <div
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: resource.color }}
@@ -1368,15 +1532,22 @@ function CalendarPageContent() {
                       }}
                     >
                       {/* Day cells */}
-                      {daysInWeek.map((day, index) => {
+                      {daysInWeek.map((day, dayIndex) => {
                         const isDragOver = dragOverCell?.resourceId === resource.id &&
                           dragOverCell?.date.getTime() === day.getTime();
+                        const isFocused = isCalendarFocused &&
+                          focusedCell?.resourceIndex === resourceIndex &&
+                          focusedCell?.dayIndex === dayIndex;
                         return (
                           <div
-                            key={index}
+                            key={dayIndex}
+                            role="gridcell"
+                            aria-label={`${resource.name}, ${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`}
                             className={`h-20 border-r border-gray-100 ${
                               isToday(day) ? 'bg-[#06251c]/5' : ''
-                            } ${isDragOver ? 'bg-blue-100 ring-2 ring-blue-400 ring-inset' : 'hover:bg-gray-50'} cursor-pointer transition-colors`}
+                            } ${isDragOver ? 'bg-blue-100 ring-2 ring-blue-400 ring-inset' : ''} ${
+                              isFocused ? 'bg-blue-50 ring-2 ring-[#06251c] ring-inset z-10' : 'hover:bg-gray-50'
+                            } cursor-pointer transition-colors`}
                             onClick={() => handleCellClick(resource.id, day)}
                             onDragOver={(e) => handleDragOver(e, resource.id, day)}
                             onDragLeave={handleDragLeave}
@@ -1486,7 +1657,25 @@ function CalendarPageContent() {
 
       {/* Calendar Grid - Day View */}
       {viewMode === 'day' && (
-        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+        <div
+          ref={calendarGridRef}
+          tabIndex={0}
+          role="grid"
+          aria-label="Calendar grid for booking management"
+          className={`overflow-hidden rounded-lg border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${isCalendarFocused ? 'ring-2 ring-[#06251c] ring-offset-2' : ''}`}
+          onFocus={() => {
+            setIsCalendarFocused(true);
+            if (!focusedCell) {
+              setFocusedCell({ resourceIndex: 0, dayIndex: 0 });
+            }
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsCalendarFocused(false);
+              setFocusedCell(null);
+            }
+          }}
+        >
           {/* Header Row */}
           <div
             className="grid border-b border-gray-200 bg-gray-50"
@@ -1511,7 +1700,7 @@ function CalendarPageContent() {
           </div>
 
           {/* Resource Rows */}
-          {filteredResources.map((resource) => {
+          {filteredResources.map((resource, resourceIndex) => {
             // Find bookings that overlap with this day
             const resourceBookings = filteredBookings.filter((booking) => {
               const startOfDay = new Date(currentDate);
@@ -1539,6 +1728,10 @@ function CalendarPageContent() {
               );
             });
 
+            const isFocused = isCalendarFocused &&
+              focusedCell?.resourceIndex === resourceIndex &&
+              focusedCell?.dayIndex === 0; // Day view only has one day column
+
             return (
               <div
                 key={resource.id}
@@ -1546,9 +1739,10 @@ function CalendarPageContent() {
                 style={{
                   gridTemplateColumns: '150px 1fr',
                 }}
+                role="row"
               >
                 {/* Resource name cell */}
-                <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-4">
+                <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-4" role="rowheader">
                   <div
                     className="h-3 w-3 rounded-full"
                     style={{ backgroundColor: resource.color }}
@@ -1560,7 +1754,14 @@ function CalendarPageContent() {
                 </div>
 
                 {/* Day content */}
-                <div className={`relative min-h-[80px] p-2 ${isToday(currentDate) ? 'bg-[#06251c]/5' : ''}`}>
+                <div
+                  role="gridcell"
+                  aria-label={`${resource.name}, ${currentDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`}
+                  className={`relative min-h-[80px] p-2 cursor-pointer transition-colors ${isToday(currentDate) ? 'bg-[#06251c]/5' : ''} ${
+                    isFocused ? 'bg-blue-50 ring-2 ring-[#06251c] ring-inset z-10' : 'hover:bg-gray-50'
+                  }`}
+                  onClick={() => handleCellClick(resource.id, currentDate)}
+                >
                   {resourceBookings.length === 0 && resourceBlocks.length === 0 && (
                     <div className="flex h-full items-center justify-center text-sm text-gray-400">
                       Available
