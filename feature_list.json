@@ -583,7 +583,7 @@
       "Step 9: Verify unavailable (org rule = 2 nights min)",
       "Step 10: Test lead_time rules with similar precedence"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

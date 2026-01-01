@@ -105,12 +105,49 @@ const MOCK_BLOCKS: Block[] = [
 ];
 
 const MOCK_AVAILABILITY_RULES: AvailabilityRule[] = [
+  // Organization-wide rule (lowest precedence) - min 2 nights
   {
     id: 'rule-org',
     organization_id: 'org-1',
-    name: 'Default Org Rule',
+    name: 'Default Org Rule (2 nights min)',
     min_duration: 2,
     priority: 1,
+    is_active: true,
+    created_at: '2025-01-01',
+    updated_at: '2025-01-01',
+  },
+  // Resource type rule (medium precedence) - min 3 nights for tent campsites
+  {
+    id: 'rule-type-tent',
+    organization_id: 'org-1',
+    resource_type_id: 'type-tent',
+    name: 'Tent Campsite Rule (3 nights min)',
+    min_duration: 3,
+    priority: 2,
+    is_active: true,
+    created_at: '2025-01-01',
+    updated_at: '2025-01-01',
+  },
+  // Resource-specific rule (highest precedence) - min 1 night for Site A1 only
+  {
+    id: 'rule-res-a1',
+    organization_id: 'org-1',
+    resource_id: 'res-a1',
+    name: 'Site A1 Special Rule (1 night min)',
+    min_duration: 1,
+    priority: 3,
+    is_active: true,
+    created_at: '2025-01-01',
+    updated_at: '2025-01-01',
+  },
+  // Lead time rule for RV sites - 24 hours notice
+  {
+    id: 'rule-type-rv-leadtime',
+    organization_id: 'org-1',
+    resource_type_id: 'type-rv',
+    name: 'RV Site Lead Time (24h notice)',
+    lead_time_hours: 24,
+    priority: 2,
     is_active: true,
     created_at: '2025-01-01',
     updated_at: '2025-01-01',
@@ -196,52 +233,101 @@ function getConflictingBlocks(
 }
 
 /**
+ * Merged rule with constraints from multiple sources
+ * Precedence for each constraint: resource > resource_type > org
+ */
+interface MergedRule {
+  min_duration?: number;
+  min_duration_source?: string;
+  max_duration?: number;
+  max_duration_source?: string;
+  lead_time_hours?: number;
+  lead_time_source?: string;
+}
+
+/**
  * Resolve availability rules with precedence: resource > resource_type > org
+ * Each constraint (min_duration, max_duration, lead_time) is resolved independently
+ * so a type rule with lead_time can coexist with an org rule with min_duration
  */
 function resolveAvailabilityRule(
   resourceId: string | undefined,
   resourceTypeId: string | undefined,
   organizationId: string,
   rules: AvailabilityRule[]
-): { rule: AvailabilityRule | null; appliedRules: AppliedRule[] } {
+): { rule: AvailabilityRule | null; mergedRule: MergedRule; appliedRules: AppliedRule[] } {
   const appliedRules: AppliedRule[] = [];
+  const mergedRule: MergedRule = {};
 
   // Filter active rules for this organization
   const orgRules = rules.filter(r => r.organization_id === organizationId && r.is_active);
 
-  // Sort by priority (higher priority first) and specificity
-  const sortedRules = orgRules.sort((a, b) => {
-    // Resource-specific rules take precedence
-    if (a.resource_id && !b.resource_id) return -1;
-    if (!a.resource_id && b.resource_id) return 1;
+  // Find resource-specific rule
+  const resourceRule = resourceId
+    ? orgRules.find(r => r.resource_id === resourceId)
+    : null;
 
-    // Then resource-type rules
-    if (a.resource_type_id && !b.resource_type_id) return -1;
-    if (!a.resource_type_id && b.resource_type_id) return 1;
+  // Find resource-type rule
+  const typeRule = resourceTypeId
+    ? orgRules.find(r => r.resource_type_id === resourceTypeId && !r.resource_id)
+    : null;
 
-    // Then by priority
-    return b.priority - a.priority;
-  });
+  // Find org-wide rule
+  const orgRule = orgRules.find(r => !r.resource_id && !r.resource_type_id);
 
-  // Find matching rule
-  for (const rule of sortedRules) {
-    const matchesResource = resourceId && rule.resource_id === resourceId;
-    const matchesType = resourceTypeId && rule.resource_type_id === resourceTypeId;
-    const isOrgWide = !rule.resource_id && !rule.resource_type_id;
-
-    if (matchesResource || matchesType || isOrgWide) {
-      const scope = matchesResource ? 'resource' : matchesType ? 'resource_type' : 'organization';
-      appliedRules.push({
-        rule_id: rule.id,
-        rule_name: rule.name,
-        rule_type: 'availability',
-        scope,
-      });
-      return { rule, appliedRules };
-    }
+  // Merge constraints with precedence (resource > type > org)
+  // min_duration
+  if (resourceRule?.min_duration !== undefined) {
+    mergedRule.min_duration = resourceRule.min_duration;
+    mergedRule.min_duration_source = resourceRule.id;
+  } else if (typeRule?.min_duration !== undefined) {
+    mergedRule.min_duration = typeRule.min_duration;
+    mergedRule.min_duration_source = typeRule.id;
+  } else if (orgRule?.min_duration !== undefined) {
+    mergedRule.min_duration = orgRule.min_duration;
+    mergedRule.min_duration_source = orgRule.id;
   }
 
-  return { rule: null, appliedRules };
+  // max_duration
+  if (resourceRule?.max_duration !== undefined) {
+    mergedRule.max_duration = resourceRule.max_duration;
+    mergedRule.max_duration_source = resourceRule.id;
+  } else if (typeRule?.max_duration !== undefined) {
+    mergedRule.max_duration = typeRule.max_duration;
+    mergedRule.max_duration_source = typeRule.id;
+  } else if (orgRule?.max_duration !== undefined) {
+    mergedRule.max_duration = orgRule.max_duration;
+    mergedRule.max_duration_source = orgRule.id;
+  }
+
+  // lead_time_hours
+  if (resourceRule?.lead_time_hours !== undefined) {
+    mergedRule.lead_time_hours = resourceRule.lead_time_hours;
+    mergedRule.lead_time_source = resourceRule.id;
+  } else if (typeRule?.lead_time_hours !== undefined) {
+    mergedRule.lead_time_hours = typeRule.lead_time_hours;
+    mergedRule.lead_time_source = typeRule.id;
+  } else if (orgRule?.lead_time_hours !== undefined) {
+    mergedRule.lead_time_hours = orgRule.lead_time_hours;
+    mergedRule.lead_time_source = orgRule.id;
+  }
+
+  // Build applied rules list (most specific first)
+  const rulesInOrder = [resourceRule, typeRule, orgRule].filter(Boolean) as AvailabilityRule[];
+  for (const rule of rulesInOrder) {
+    const scope = rule.resource_id ? 'resource' : rule.resource_type_id ? 'resource_type' : 'organization';
+    appliedRules.push({
+      rule_id: rule.id,
+      rule_name: rule.name,
+      rule_type: 'availability',
+      scope,
+    });
+  }
+
+  // Return the most specific rule as the primary rule (for backward compatibility)
+  const primaryRule = resourceRule || typeRule || orgRule || null;
+
+  return { rule: primaryRule, mergedRule, appliedRules };
 }
 
 /**
@@ -300,62 +386,61 @@ export function checkAvailability(
     );
 
     // Resolve availability rules
-    const { rule, appliedRules } = resolveAvailabilityRule(
+    const { mergedRule, appliedRules } = resolveAvailabilityRule(
       resource.id,
       resource.resource_type_id,
       organization_id,
       availabilityRules
     );
 
-    // Check rule constraints
+    // Check rule constraints using merged rules
     const ruleViolations: BlockedByInfo[] = [];
-    if (rule) {
-      // Check minimum duration
-      if (rule.min_duration) {
-        const startDate = new Date(start_at);
-        const endDate = new Date(end_at);
-        const nights = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
-        if (nights < rule.min_duration) {
-          ruleViolations.push({
-            type: 'rule',
-            entity_id: rule.id,
-            reason: `Minimum stay is ${rule.min_duration} nights`,
-            start_at,
-            end_at,
-          });
-        }
-      }
 
-      // Check maximum duration
-      if (rule.max_duration) {
-        const startDate = new Date(start_at);
-        const endDate = new Date(end_at);
-        const nights = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
-        if (nights > rule.max_duration) {
-          ruleViolations.push({
-            type: 'rule',
-            entity_id: rule.id,
-            reason: `Maximum stay is ${rule.max_duration} nights`,
-            start_at,
-            end_at,
-          });
-        }
+    // Check minimum duration (uses merged rule for proper precedence)
+    if (mergedRule.min_duration) {
+      const startDate = new Date(start_at);
+      const endDate = new Date(end_at);
+      const nights = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+      if (nights < mergedRule.min_duration) {
+        ruleViolations.push({
+          type: 'rule',
+          entity_id: mergedRule.min_duration_source || 'unknown',
+          reason: `Minimum stay is ${mergedRule.min_duration} nights`,
+          start_at,
+          end_at,
+        });
       }
+    }
 
-      // Check lead time
-      if (rule.lead_time_hours) {
-        const now = new Date();
-        const startDate = new Date(start_at);
-        const hoursUntilStart = (startDate.getTime() - now.getTime()) / (1000 * 60 * 60);
-        if (hoursUntilStart < rule.lead_time_hours) {
-          ruleViolations.push({
-            type: 'rule',
-            entity_id: rule.id,
-            reason: `Bookings require ${rule.lead_time_hours} hours advance notice`,
-            start_at,
-            end_at,
-          });
-        }
+    // Check maximum duration
+    if (mergedRule.max_duration) {
+      const startDate = new Date(start_at);
+      const endDate = new Date(end_at);
+      const nights = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+      if (nights > mergedRule.max_duration) {
+        ruleViolations.push({
+          type: 'rule',
+          entity_id: mergedRule.max_duration_source || 'unknown',
+          reason: `Maximum stay is ${mergedRule.max_duration} nights`,
+          start_at,
+          end_at,
+        });
+      }
+    }
+
+    // Check lead time
+    if (mergedRule.lead_time_hours) {
+      const now = new Date();
+      const startDate = new Date(start_at);
+      const hoursUntilStart = (startDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+      if (hoursUntilStart < mergedRule.lead_time_hours) {
+        ruleViolations.push({
+          type: 'rule',
+          entity_id: mergedRule.lead_time_source || 'unknown',
+          reason: `Bookings require ${mergedRule.lead_time_hours} hours advance notice`,
+          start_at,
+          end_at,
+        });
       }
     }
 
