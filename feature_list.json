@@ -794,7 +794,7 @@
       "Step 10: Verify changed_by shows correct user",
       "Step 11: Verify timestamp is accurate"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
