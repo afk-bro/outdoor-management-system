@@ -532,7 +532,7 @@
       "Step 9: Verify 'Request Modification' option exists",
       "Step 10: Verify calendar export links work"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -549,7 +549,7 @@
       "Step 9: Verify cancellation email is received",
       "Step 10: Verify booking no longer appears as active on calendar"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

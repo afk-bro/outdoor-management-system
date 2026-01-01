@@ -89,7 +89,7 @@ export default async function OrganizationPage({ params }: Props) {
           </h1>
 
           {/* Tagline */}
-          <p className="mx-auto mt-6 max-w-2xl text-center text-lg text-white/80 sm:text-xl">
+          <p className="mx-auto mt-6 text-center text-lg leading-relaxed text-white/80 sm:text-xl" style={{ maxWidth: '42rem' }}>
             Book your perfect {config.labels.resourceSingular.toLowerCase()} with our easy online reservation system
           </p>
 
@@ -172,7 +172,7 @@ export default async function OrganizationPage({ params }: Props) {
           <h2 className="text-center font-serif text-3xl font-bold text-gray-900 sm:text-4xl">
             Why Book With Us?
           </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-lg text-gray-600">
+          <p className="mx-auto mt-4 text-center text-lg text-gray-600" style={{ maxWidth: '42rem' }}>
             Experience the best {config.labels.resourcePlural.toLowerCase()} with our premium amenities and services.
           </p>
 
@@ -205,7 +205,7 @@ export default async function OrganizationPage({ params }: Props) {
           <h2 className="font-serif text-3xl font-bold text-white sm:text-4xl">
             Ready to Book Your {config.labels.resourceSingular}?
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-white/80">
+          <p className="mx-auto mt-4 text-lg text-white/80" style={{ maxWidth: '36rem' }}>
             Start your {config.labels.bookingSingular.toLowerCase()} today and secure your spot.
           </p>
           <div className="mt-8">

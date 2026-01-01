@@ -1,0 +1,767 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { notFound, useParams } from 'next/navigation';
+import Link from 'next/link';
+import {
+  Calendar,
+  MapPin,
+  Users,
+  Mail,
+  Phone,
+  Copy,
+  CheckCircle,
+  ExternalLink,
+  Download,
+  AlertTriangle,
+  XCircle,
+  Clock,
+  CreditCard,
+  ArrowLeft,
+  FileText
+} from 'lucide-react';
+import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
+
+// Mock booking data type
+interface BookingData {
+  confirmationNumber: string;
+  status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled';
+  paymentStatus: 'pending' | 'deposit_paid' | 'paid' | 'refunded' | 'pay_on_arrival';
+  checkInDate: string;
+  checkOutDate: string;
+  guestFirstName: string;
+  guestLastName: string;
+  guestEmail: string;
+  guestPhone: string;
+  guestAddress?: string;
+  adults: number;
+  children: number;
+  resourceType: string;
+  resourceName: string | null;
+  totalAmount: number;
+  amountPaid: number;
+  extras: Array<{ name: string; quantity: number; price: number }>;
+  createdAt: string;
+  notes?: string;
+}
+
+// Mock booking database - in production this would come from Supabase
+const mockBookings: Record<string, BookingData> = {
+  'BK-2025-001234': {
+    confirmationNumber: 'BK-2025-001234',
+    status: 'confirmed',
+    paymentStatus: 'paid',
+    checkInDate: '2025-01-15',
+    checkOutDate: '2025-01-18',
+    guestFirstName: 'John',
+    guestLastName: 'Smith',
+    guestEmail: 'john.smith@example.com',
+    guestPhone: '(555) 123-4567',
+    guestAddress: '123 Main St, Anytown, USA 12345',
+    adults: 2,
+    children: 1,
+    resourceType: 'Tent Campsite',
+    resourceName: 'Site A1 - Lakefront',
+    totalAmount: 162.00,
+    amountPaid: 162.00,
+    extras: [
+      { name: 'Firewood Bundle', quantity: 2, price: 8.00 },
+      { name: "S'mores Kit", quantity: 1, price: 10.00 },
+    ],
+    createdAt: '2024-12-28T10:30:00Z',
+    notes: 'Arriving after 6pm',
+  },
+  'BK-2025-001235': {
+    confirmationNumber: 'BK-2025-001235',
+    status: 'pending',
+    paymentStatus: 'deposit_paid',
+    checkInDate: '2025-02-10',
+    checkOutDate: '2025-02-14',
+    guestFirstName: 'Sarah',
+    guestLastName: 'Johnson',
+    guestEmail: 'sarah.j@example.com',
+    guestPhone: '(555) 987-6543',
+    adults: 4,
+    children: 0,
+    resourceType: 'RV Site',
+    resourceName: 'RV-05 Full Hookup',
+    totalAmount: 280.00,
+    amountPaid: 84.00,
+    extras: [],
+    createdAt: '2024-12-30T14:15:00Z',
+  },
+};
+
+// Function to look up booking by confirmation number
+function getBookingByConfirmation(confirmationNumber: string): BookingData | null {
+  // First try direct lookup
+  if (mockBookings[confirmationNumber]) {
+    return mockBookings[confirmationNumber];
+  }
+
+  // Also try case-insensitive search
+  const upper = confirmationNumber.toUpperCase();
+  for (const [key, booking] of Object.entries(mockBookings)) {
+    if (key.toUpperCase() === upper) {
+      return booking;
+    }
+  }
+
+  return null;
+}
+
+export default function GuestPortalPage() {
+  const params = useParams();
+  const slug = params.slug as string;
+  const confirmationNumber = params.confirmationNumber as string;
+
+  const [booking, setBooking] = useState<BookingData | null>(null);
+  const [org, setOrg] = useState<{ config: OrganizationConfig } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    // Load organization
+    const organization = getOrganizationBySlug(slug);
+    if (organization) {
+      setOrg(organization);
+    }
+
+    // Load booking
+    const bookingData = getBookingByConfirmation(confirmationNumber);
+    if (bookingData) {
+      setBooking(bookingData);
+    }
+
+    setLoading(false);
+  }, [slug, confirmationNumber]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900"></div>
+      </div>
+    );
+  }
+
+  if (!org) {
+    notFound();
+  }
+
+  if (!booking) {
+    return (
+      <div
+        className="min-h-screen"
+        style={{
+          '--org-primary': org.config.primaryColor,
+          '--org-accent': org.config.accentColor,
+        } as React.CSSProperties}
+      >
+        {/* Header */}
+        <header
+          className="py-6"
+          style={{ backgroundColor: org.config.primaryColor }}
+        >
+          <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: '80rem' }}>
+            <Link
+              href={`/org/${slug}`}
+              className="text-white/80 hover:text-white flex items-center gap-2 transition-colors"
+            >
+              <ArrowLeft className="h-5 w-5" />
+              <span className="font-medium">{org.config.name}</span>
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto px-4 py-16 sm:px-6 lg:px-8" style={{ maxWidth: '32rem' }}>
+          <div className="text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
+              <AlertTriangle className="h-8 w-8 text-red-600" />
+            </div>
+            <h1 className="mt-6 font-serif text-2xl font-bold text-gray-900">
+              Booking Not Found
+            </h1>
+            <p className="mt-2 text-gray-600">
+              We couldn&apos;t find a booking with confirmation number <strong>{confirmationNumber}</strong>.
+              Please check the number and try again.
+            </p>
+            <div className="mt-8">
+              <Link
+                href={`/org/${slug}`}
+                className="inline-flex items-center gap-2 rounded-xl px-6 py-3 font-semibold text-white transition-all hover:opacity-90"
+                style={{ backgroundColor: org.config.primaryColor }}
+              >
+                Return to {org.config.name}
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const config = org.config;
+
+  // Calculate number of nights
+  const checkInDate = new Date(booking.checkInDate + 'T00:00:00');
+  const checkOutDate = new Date(booking.checkOutDate + 'T00:00:00');
+  const nights = Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24));
+
+  // Format dates
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+  const formatShortDate = (date: Date) =>
+    date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+  // Copy confirmation number
+  const handleCopy = () => {
+    navigator.clipboard.writeText(booking.confirmationNumber);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // Generate Google Calendar URL
+  const getGoogleCalendarUrl = () => {
+    const title = encodeURIComponent(`Reservation at ${config.name}`);
+    const details = encodeURIComponent(
+      `Confirmation #: ${booking.confirmationNumber}\n${booking.resourceType} - ${booking.resourceName || 'Any Available'}\n${booking.adults} adult${booking.adults !== 1 ? 's' : ''}${booking.children > 0 ? `, ${booking.children} child${booking.children !== 1 ? 'ren' : ''}` : ''}`
+    );
+    const location = encodeURIComponent(config.name);
+    const startDate = booking.checkInDate.replace(/-/g, '');
+    const endDate = booking.checkOutDate.replace(/-/g, '');
+
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}&dates=${startDate}/${endDate}`;
+  };
+
+  // Generate ICS file content
+  const generateIcsContent = () => {
+    const startDate = booking.checkInDate.replace(/-/g, '');
+    const endDate = booking.checkOutDate.replace(/-/g, '');
+
+    return `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//OMS//Booking//EN
+BEGIN:VEVENT
+UID:${booking.confirmationNumber}@oms
+DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z
+DTSTART;VALUE=DATE:${startDate}
+DTEND;VALUE=DATE:${endDate}
+SUMMARY:Reservation at ${config.name}
+DESCRIPTION:Confirmation #: ${booking.confirmationNumber}\\n${booking.resourceType} - ${booking.resourceName || 'Any Available'}\\n${booking.adults} adult${booking.adults !== 1 ? 's' : ''}${booking.children > 0 ? `, ${booking.children} child${booking.children !== 1 ? 'ren' : ''}` : ''}
+LOCATION:${config.name}
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR`;
+  };
+
+  // Download ICS file
+  const downloadIcs = () => {
+    const icsContent = generateIcsContent();
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `reservation-${booking.confirmationNumber}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Handle cancellation
+  const handleCancelBooking = async () => {
+    setCancelling(true);
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    // Update booking status (in production this would be an API call)
+    setBooking(prev => prev ? { ...prev, status: 'cancelled' } : null);
+    setShowCancelModal(false);
+    setCancelling(false);
+  };
+
+  // Status display helpers
+  const getStatusBadge = (status: string) => {
+    const statusStyles: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
+      pending: { bg: 'bg-amber-100', text: 'text-amber-800', icon: <Clock className="h-4 w-4" /> },
+      confirmed: { bg: 'bg-green-100', text: 'text-green-800', icon: <CheckCircle className="h-4 w-4" /> },
+      active: { bg: 'bg-blue-100', text: 'text-blue-800', icon: <CheckCircle className="h-4 w-4" /> },
+      completed: { bg: 'bg-gray-100', text: 'text-gray-800', icon: <CheckCircle className="h-4 w-4" /> },
+      cancelled: { bg: 'bg-red-100', text: 'text-red-800', icon: <XCircle className="h-4 w-4" /> },
+    };
+    const style = statusStyles[status] || statusStyles.pending;
+    return (
+      <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${style.bg} ${style.text}`}>
+        {style.icon}
+        {status.charAt(0).toUpperCase() + status.slice(1)}
+      </span>
+    );
+  };
+
+  const getPaymentStatusText = (status: string) => {
+    const statusTexts: Record<string, string> = {
+      pending: 'Payment Pending',
+      deposit_paid: 'Deposit Paid',
+      paid: 'Paid in Full',
+      refunded: 'Refunded',
+      pay_on_arrival: 'Pay on Arrival',
+    };
+    return statusTexts[status] || status;
+  };
+
+  // Check if booking can be cancelled
+  const canCancel = ['pending', 'confirmed'].includes(booking.status);
+
+  // Calculate days until check-in
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysUntilCheckIn = Math.ceil((checkInDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+  // Calculate refund (mock policy: 100% if >7 days, 50% if 3-7 days, 0% if <3 days)
+  const calculateRefund = () => {
+    if (booking.paymentStatus === 'pay_on_arrival') return 0;
+    if (daysUntilCheckIn > 7) return booking.amountPaid;
+    if (daysUntilCheckIn >= 3) return booking.amountPaid * 0.5;
+    return 0;
+  };
+
+  const refundAmount = calculateRefund();
+
+  return (
+    <div
+      className="min-h-screen bg-gray-50"
+      style={{
+        '--org-primary': config.primaryColor,
+        '--org-accent': config.accentColor,
+      } as React.CSSProperties}
+    >
+      {/* Header */}
+      <header
+        className="py-6"
+        style={{ backgroundColor: config.primaryColor }}
+      >
+        <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: '80rem' }}>
+          <div className="flex items-center justify-between">
+            <Link
+              href={`/org/${slug}`}
+              className="text-white/80 hover:text-white flex items-center gap-2 transition-colors"
+            >
+              <ArrowLeft className="h-5 w-5" />
+              <span className="font-medium">{config.name}</span>
+            </Link>
+            <span className="text-white/60 text-sm">Guest Portal</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto px-4 py-8 sm:px-6 lg:px-8" style={{ maxWidth: '48rem' }}>
+        {/* Booking Status Banner */}
+        {booking.status === 'cancelled' && (
+          <div className="mb-6 rounded-xl bg-red-50 border border-red-200 p-4">
+            <div className="flex items-start gap-3">
+              <XCircle className="h-6 w-6 text-red-600 flex-shrink-0" />
+              <div>
+                <h3 className="font-semibold text-red-800">Booking Cancelled</h3>
+                <p className="text-sm text-red-700 mt-1">
+                  This reservation has been cancelled. If you have any questions, please contact us.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Header Section */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div>
+              <p className="text-sm text-gray-500">Confirmation Number</p>
+              <div className="mt-1 flex items-center gap-2">
+                <span
+                  className="font-mono text-xl font-bold tracking-wide"
+                  style={{ color: config.primaryColor }}
+                >
+                  {booking.confirmationNumber}
+                </span>
+                <button
+                  onClick={handleCopy}
+                  className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                  title="Copy confirmation number"
+                >
+                  {copied ? (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {getStatusBadge(booking.status)}
+            </div>
+          </div>
+
+          <div className="mt-6 pt-6 border-t border-gray-100">
+            <h1 className="font-serif text-2xl font-bold text-gray-900">
+              {booking.resourceName || 'Any Available'} - {booking.resourceType}
+            </h1>
+            <p className="mt-1 text-gray-600 flex items-center gap-2">
+              <MapPin className="h-4 w-4" />
+              {config.name}
+            </p>
+          </div>
+        </div>
+
+        {/* Dates & Guests */}
+        <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="font-semibold text-gray-900 mb-4">Reservation Details</h2>
+
+          <div className="grid gap-6 sm:grid-cols-2">
+            {/* Check-in */}
+            <div className="flex items-start gap-3">
+              <div
+                className="rounded-lg p-2"
+                style={{ backgroundColor: `${config.primaryColor}15` }}
+              >
+                <Calendar className="h-5 w-5" style={{ color: config.primaryColor }} />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">{config.labels.checkInLabel}</p>
+                <p className="font-medium text-gray-900">{formatDate(checkInDate)}</p>
+                <p className="text-sm text-gray-500">After {config.checkInTime}</p>
+              </div>
+            </div>
+
+            {/* Check-out */}
+            <div className="flex items-start gap-3">
+              <div
+                className="rounded-lg p-2"
+                style={{ backgroundColor: `${config.primaryColor}15` }}
+              >
+                <Calendar className="h-5 w-5" style={{ color: config.primaryColor }} />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">{config.labels.checkOutLabel}</p>
+                <p className="font-medium text-gray-900">{formatDate(checkOutDate)}</p>
+                <p className="text-sm text-gray-500">By {config.checkOutTime}</p>
+              </div>
+            </div>
+
+            {/* Duration */}
+            <div className="flex items-start gap-3">
+              <div
+                className="rounded-lg p-2"
+                style={{ backgroundColor: `${config.primaryColor}15` }}
+              >
+                <Clock className="h-5 w-5" style={{ color: config.primaryColor }} />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Duration</p>
+                <p className="font-medium text-gray-900">{nights} night{nights !== 1 ? 's' : ''}</p>
+              </div>
+            </div>
+
+            {/* Guests */}
+            <div className="flex items-start gap-3">
+              <div
+                className="rounded-lg p-2"
+                style={{ backgroundColor: `${config.primaryColor}15` }}
+              >
+                <Users className="h-5 w-5" style={{ color: config.primaryColor }} />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Guests</p>
+                <p className="font-medium text-gray-900">
+                  {booking.adults} adult{booking.adults !== 1 ? 's' : ''}
+                  {booking.children > 0 && `, ${booking.children} child${booking.children !== 1 ? 'ren' : ''}`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Notes */}
+          {booking.notes && (
+            <div className="mt-6 pt-6 border-t border-gray-100">
+              <div className="flex items-start gap-3">
+                <FileText className="h-5 w-5 text-gray-400" />
+                <div>
+                  <p className="text-sm text-gray-500">Special Requests</p>
+                  <p className="text-gray-700">{booking.notes}</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Payment Information */}
+        <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="font-semibold text-gray-900 mb-4">Payment Summary</h2>
+
+          <div className="space-y-3">
+            {/* Extras */}
+            {booking.extras.length > 0 && (
+              <>
+                {booking.extras.map((extra, index) => (
+                  <div key={index} className="flex justify-between text-sm">
+                    <span className="text-gray-600">
+                      {extra.name} x {extra.quantity}
+                    </span>
+                    <span className="text-gray-900">${(extra.price * extra.quantity).toFixed(2)}</span>
+                  </div>
+                ))}
+                <div className="border-t border-gray-100 pt-3"></div>
+              </>
+            )}
+
+            {/* Total */}
+            <div className="flex justify-between text-base font-medium">
+              <span className="text-gray-900">Total</span>
+              <span style={{ color: config.primaryColor }}>${booking.totalAmount.toFixed(2)}</span>
+            </div>
+
+            {/* Payment Status */}
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Amount Paid</span>
+              <span className="text-gray-900">${booking.amountPaid.toFixed(2)}</span>
+            </div>
+
+            {booking.amountPaid < booking.totalAmount && booking.status !== 'cancelled' && (
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Balance Due</span>
+                <span className="text-amber-600 font-medium">
+                  ${(booking.totalAmount - booking.amountPaid).toFixed(2)}
+                </span>
+              </div>
+            )}
+
+            {/* Payment Status Badge */}
+            <div className="pt-3 border-t border-gray-100">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-gray-400" />
+                <span className="text-sm text-gray-600">{getPaymentStatusText(booking.paymentStatus)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Contact Information */}
+        <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="font-semibold text-gray-900 mb-4">Guest Information</h2>
+
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-gray-500">Name</p>
+              <p className="font-medium text-gray-900">{booking.guestFirstName} {booking.guestLastName}</p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Mail className="h-4 w-4 text-gray-400" />
+              <span className="text-gray-700">{booking.guestEmail}</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Phone className="h-4 w-4 text-gray-400" />
+              <span className="text-gray-700">{booking.guestPhone}</span>
+            </div>
+
+            {booking.guestAddress && (
+              <div className="flex items-start gap-2">
+                <MapPin className="h-4 w-4 text-gray-400 mt-0.5" />
+                <span className="text-gray-700">{booking.guestAddress}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Add to Calendar */}
+        {booking.status !== 'cancelled' && (
+          <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-900 mb-4">Add to Calendar</h2>
+
+            <div className="flex flex-wrap gap-3">
+              <a
+                href={getGoogleCalendarUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24">
+                  <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                  />
+                </svg>
+                Google Calendar
+                <ExternalLink className="h-3 w-3" />
+              </a>
+
+              <button
+                onClick={downloadIcs}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
+              >
+                <Download className="h-4 w-4" />
+                Apple / Outlook (.ics)
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Actions */}
+        {canCancel && (
+          <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-900 mb-4">Manage Booking</h2>
+
+            <button
+              onClick={() => setShowCancelModal(true)}
+              className="inline-flex items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 shadow-sm hover:bg-red-50 transition-colors"
+            >
+              <XCircle className="h-4 w-4" />
+              Cancel Booking
+            </button>
+
+            <p className="mt-3 text-sm text-gray-500">
+              {daysUntilCheckIn > 7 && 'Full refund available - cancelling more than 7 days before check-in.'}
+              {daysUntilCheckIn >= 3 && daysUntilCheckIn <= 7 && '50% refund available - cancelling 3-7 days before check-in.'}
+              {daysUntilCheckIn < 3 && daysUntilCheckIn >= 0 && 'No refund available - cancelling within 3 days of check-in.'}
+              {daysUntilCheckIn < 0 && 'Check-in date has passed.'}
+            </p>
+          </div>
+        )}
+
+        {/* Contact Support */}
+        <div className="mt-6 bg-gray-100 rounded-xl p-6">
+          <h2 className="font-semibold text-gray-900 mb-2">Need Help?</h2>
+          <p className="text-sm text-gray-600 mb-4">
+            If you have questions about your reservation, please contact us.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            <a
+              href={`mailto:${config.email}`}
+              className="inline-flex items-center gap-2 text-sm font-medium"
+              style={{ color: config.primaryColor }}
+            >
+              <Mail className="h-4 w-4" />
+              {config.email}
+            </a>
+            {config.phone && (
+              <a
+                href={`tel:${config.phone}`}
+                className="inline-flex items-center gap-2 text-sm font-medium"
+                style={{ color: config.primaryColor }}
+              >
+                <Phone className="h-4 w-4" />
+                {config.phone}
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Back to Home */}
+        <div className="mt-8 text-center">
+          <Link
+            href={`/org/${slug}`}
+            className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to {config.name}
+          </Link>
+        </div>
+      </main>
+
+      {/* Cancel Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '28rem' }}>
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="rounded-full bg-red-100 p-2">
+                  <AlertTriangle className="h-6 w-6 text-red-600" />
+                </div>
+                <h3 className="font-semibold text-lg text-gray-900">Cancel Reservation?</h3>
+              </div>
+
+              <p className="text-gray-600 mb-4">
+                Are you sure you want to cancel your reservation at {config.name}?
+              </p>
+
+              {/* Refund Info */}
+              <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                <p className="text-sm text-gray-600 mb-2">
+                  <strong>Check-in:</strong> {formatShortDate(checkInDate)} ({daysUntilCheckIn} days away)
+                </p>
+                <p className="text-sm font-medium">
+                  <strong>Refund Amount:</strong>{' '}
+                  <span style={{ color: refundAmount > 0 ? 'green' : 'red' }}>
+                    ${refundAmount.toFixed(2)}
+                  </span>
+                  {refundAmount < booking.amountPaid && refundAmount > 0 && (
+                    <span className="text-gray-500"> (50% refund)</span>
+                  )}
+                  {refundAmount === 0 && booking.amountPaid > 0 && (
+                    <span className="text-gray-500"> (No refund - within 3 days)</span>
+                  )}
+                </p>
+              </div>
+
+              {/* Reason Input */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Reason for cancellation (optional)
+                </label>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  rows={3}
+                  placeholder="Please let us know why you're cancelling..."
+                />
+              </div>
+
+              {/* Buttons */}
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowCancelModal(false)}
+                  disabled={cancelling}
+                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
+                >
+                  Keep Reservation
+                </button>
+                <button
+                  onClick={handleCancelBooking}
+                  disabled={cancelling}
+                  className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                >
+                  {cancelling ? 'Cancelling...' : 'Yes, Cancel'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
