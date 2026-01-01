@@ -2935,3 +2935,104 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - All three views (Month, Week, Day) share same keyboard handler logic
 - Focus indicator uses Tailwind ring utilities for consistent styling
 
+---
+
+## Session 28: ARIA Accessibility Labels Implementation
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Verification Test
+- Verified admin login flow is working correctly
+- Dashboard displays all widgets properly
+- Calendar view shows bookings and blocks correctly
+
+#### 2. Test #60: ARIA Accessibility Labels and Roles (PASSING)
+- Implemented comprehensive ARIA support across the application
+
+**ARIA Improvements Made:**
+
+1. **Bookings Page (src/app/admin/bookings/page.tsx):**
+   - Added `role="status"` and `aria-label` to booking status badges
+   - Added `role="status"` and `aria-label` to payment status badges
+   - Added `aria-label` to action buttons (view, edit, more actions)
+   - Added `aria-hidden="true"` to decorative icons in buttons
+   - Added `<span className="sr-only">` for icon-only button labels
+   - Added `aria-haspopup="true"` to "more actions" dropdown trigger
+   - Added `aria-label` to pagination buttons with dynamic page numbers
+   - Added `nav` wrapper with `aria-label="Pagination"` for pagination controls
+   - Added `aria-current="page"` to current page indicator
+
+2. **Step1Dates (src/components/booking/steps/Step1Dates.tsx):**
+   - Added `role="alert"` to error messages for screen reader announcement
+   - Added `aria-hidden="true"` to decorative AlertCircle and Users icons
+   - Error messages were already linked via `aria-describedby`
+
+3. **Step5GuestDetails (src/components/booking/steps/Step5GuestDetails.tsx):**
+   - Added `aria-hidden="true"` to all decorative icons (User, Mail, Phone, MapPin, MessageSquare)
+   - Added `role="alert"` to all error message containers
+   - Added `aria-required="true"` to required form fields
+   - Added `autoComplete` attributes for better UX (given-name, family-name, email, tel, street-address)
+   - Added `aria-describedby` linking form inputs to hint text (email-hint, phone-hint, notes-hint)
+
+**Already Implemented (verified):**
+- Calendar grid: `role="grid"`, `role="row"`, `role="rowheader"`, `role="gridcell"`, `aria-label` on cells
+- Modals: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `aria-describedby`
+- Search modal: `aria-label="Close search"` on close button
+- Booking wizard: Step progress with `aria-label` and `aria-current="step"`
+- Form inputs: Proper `htmlFor`/`id` associations with labels
+- Status badges: Already had `role="status"` and `aria-label`
+
+**Verification Completed:**
+- ✅ Step 1: Dashboard loads correctly with all widgets
+- ✅ Step 2: Interactive elements have accessible names (buttons, links)
+- ✅ Step 3: Calendar grid has proper ARIA roles (grid, row, rowheader, gridcell)
+- ✅ Step 4: Modals have role="dialog" with aria-modal and aria-labelledby
+- ✅ Step 5: Form inputs are associated with labels via htmlFor/id
+- ✅ Step 6: Status badges have role="status" and aria-label
+- ✅ Step 7: Booking wizard step progress has aria-label and aria-current
+- ✅ Step 8: Step progress announces current step position
+- ✅ Step 9: Error messages linked via aria-describedby, have role="alert"
+- ✅ Step 10: Create booking modal opens with proper focus management
+
+### Files Modified:
+1. `src/app/admin/bookings/page.tsx` - ARIA for status badges, action buttons, pagination
+2. `src/components/booking/steps/Step1Dates.tsx` - ARIA for icons, error messages
+3. `src/components/booking/steps/Step5GuestDetails.tsx` - ARIA for form fields, icons, hints
+4. `feature_list.json` - Marked Test #60 as passing
+
+### Tests Passing: 65/79 (82%)
+- All previous 64 tests
+- Test #60: Accessibility: ARIA labels and roles are correct
+
+### Remaining Failing Tests (14):
+- Test #39: Email notification templates customizable
+- Test #42: Rate limiting enforces request limits
+- Test #43: Multi-tenancy isolates data between organizations
+- Test #44: User roles restrict access
+- Test #46: Stripe webhook handles payment events
+- Test #61: Color contrast meets WCAG AA standards
+- Test #63: Session timeout redirects
+- Test #64: Confirmation emails contain correct links
+- Test #65: Resource import from CSV
+- Test #67: Timezone handling
+- Test #69: Reminder emails scheduled
+- Test #71: API returns proper error responses
+- Test #72: Concurrent booking race conditions
+- Test #73: PWA install prompt
+
+### Next Steps for Future Sessions:
+1. Implement Test #61 (Color contrast) - accessibility compliance
+2. Implement Test #65 (Resource import from CSV) - pairs with export feature
+3. Implement Test #71 (API error responses) - standardized error handling
+4. Implement Test #63 (Session timeout) - security feature
+
+### Technical Notes:
+- Used `aria-hidden="true"` on decorative icons to prevent screen reader clutter
+- Used `role="alert"` for error messages to ensure immediate announcement
+- Used `aria-describedby` to link inputs with both error messages and hint text
+- Added `autoComplete` attributes for improved mobile/browser autocomplete
+- Used `<span className="sr-only">` for icon-only buttons (accessible but visually hidden)
+- Dynamic `aria-label` on pagination includes page numbers for context
+
