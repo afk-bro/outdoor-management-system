@@ -633,7 +633,7 @@
       "Step 9: Verify audit log tracks all transitions",
       "Step 10: Verify invalid transitions are rejected with error"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
