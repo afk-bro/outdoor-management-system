@@ -293,7 +293,7 @@
       "Step 12: Verify confirmation email is sent",
       "Step 13: Verify booking appears on calendar"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

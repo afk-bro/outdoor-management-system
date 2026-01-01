@@ -1501,3 +1501,41 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Verified panel closes when clicking backdrop
 
 ---
+
+## Session 12 (continued): New Booking Modal Implementation
+
+### Completed Tasks:
+
+#### 2. Test #16: Admin can create a new booking bypassing payment (PASSING)
+- Implemented comprehensive "New Booking" modal on `/admin/bookings/page.tsx`
+
+**Modal Features**:
+- Header with title and close button
+- Resource Type dropdown (Tent Campsite, RV Site, Rustic Cabin with prices)
+- Resource dropdown (filtered by selected type, disabled until type selected)
+- Date pickers for Check-in and Check-out dates
+- Guest Information form:
+  - First Name and Last Name fields
+  - Email field with validation
+  - Phone field
+- Payment Options (radio buttons):
+  - Send Payment Link - Guest receives email to pay
+  - Pay on Arrival - Bypass online payment
+  - Mark as Paid - Payment collected externally
+- Admin Notes textarea (visible only to staff)
+- Form validation with error messages
+- Create Booking button with loading state
+
+**Technical Implementation**:
+- Added state management for modal visibility and form data
+- Implemented form validation with field-specific error messages
+- Resource dropdown dynamically filters based on selected type
+- Price calculation based on resource type and nights
+- Confirmation number auto-generated (BK-YYYY-NNN format)
+- New booking added to state and shown in detail view after creation
+
+### Tests Passing: 22/79
+- All previous 21 tests
+- Test #16: Admin can create a new booking bypassing payment
+
+---

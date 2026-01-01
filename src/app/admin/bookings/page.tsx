@@ -421,6 +421,38 @@ function getAuditActionIcon(action: string) {
   }
 }
 
+// Resource types for new booking modal
+const resourceTypes = [
+  { id: 'tent', name: 'Tent Campsite', basePrice: 35 },
+  { id: 'rv', name: 'RV Site', basePrice: 55 },
+  { id: 'cabin', name: 'Rustic Cabin', basePrice: 125 },
+];
+
+// Resources for new booking modal
+const resources = [
+  { id: '1', name: 'Site A1', code: 'A1', typeId: 'tent', typeName: 'Tent Campsite' },
+  { id: '2', name: 'Site A2', code: 'A2', typeId: 'tent', typeName: 'Tent Campsite' },
+  { id: '3', name: 'Site A3', code: 'A3', typeId: 'tent', typeName: 'Tent Campsite' },
+  { id: '4', name: 'RV Site 1', code: 'RV01', typeId: 'rv', typeName: 'RV Site' },
+  { id: '5', name: 'RV Site 2', code: 'RV02', typeId: 'rv', typeName: 'RV Site' },
+  { id: '6', name: 'Cabin 1', code: 'CAB1', typeId: 'cabin', typeName: 'Rustic Cabin' },
+  { id: '7', name: 'Cabin 2', code: 'CAB2', typeId: 'cabin', typeName: 'Rustic Cabin' },
+];
+
+// Initial new booking form state
+const initialNewBookingState = {
+  resourceTypeId: '',
+  resourceId: '',
+  startDate: '',
+  endDate: '',
+  guestFirstName: '',
+  guestLastName: '',
+  guestEmail: '',
+  guestPhone: '',
+  paymentStatus: 'pending',
+  adminNotes: '',
+};
+
 export default function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -431,9 +463,132 @@ export default function BookingsPage() {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showAuditHistory, setShowAuditHistory] = useState(false);
 
+  // New booking modal state
+  const [showNewBookingModal, setShowNewBookingModal] = useState(false);
+  const [newBookingForm, setNewBookingForm] = useState(initialNewBookingState);
+  const [newBookingErrors, setNewBookingErrors] = useState<Record<string, string>>({});
+  const [isCreatingBooking, setIsCreatingBooking] = useState(false);
+  const [bookings, setBookings] = useState<Booking[]>(mockBookings);
+
+  // Get filtered resources based on selected resource type
+  const filteredResources = useMemo(() => {
+    if (!newBookingForm.resourceTypeId) return [];
+    return resources.filter(r => r.typeId === newBookingForm.resourceTypeId);
+  }, [newBookingForm.resourceTypeId]);
+
+  // Validate new booking form
+  const validateNewBookingForm = () => {
+    const errors: Record<string, string> = {};
+
+    if (!newBookingForm.resourceTypeId) errors.resourceTypeId = 'Please select a resource type';
+    if (!newBookingForm.resourceId) errors.resourceId = 'Please select a resource';
+    if (!newBookingForm.startDate) errors.startDate = 'Please select a check-in date';
+    if (!newBookingForm.endDate) errors.endDate = 'Please select a check-out date';
+    if (!newBookingForm.guestFirstName) errors.guestFirstName = 'First name is required';
+    if (!newBookingForm.guestLastName) errors.guestLastName = 'Last name is required';
+    if (!newBookingForm.guestEmail) errors.guestEmail = 'Email is required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newBookingForm.guestEmail)) {
+      errors.guestEmail = 'Please enter a valid email address';
+    }
+    if (!newBookingForm.guestPhone) errors.guestPhone = 'Phone is required';
+
+    // Check dates
+    if (newBookingForm.startDate && newBookingForm.endDate) {
+      if (new Date(newBookingForm.endDate) <= new Date(newBookingForm.startDate)) {
+        errors.endDate = 'Check-out must be after check-in';
+      }
+    }
+
+    setNewBookingErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Handle new booking form changes
+  const handleNewBookingChange = (field: string, value: string) => {
+    setNewBookingForm(prev => ({ ...prev, [field]: value }));
+    // Clear error when field is updated
+    if (newBookingErrors[field]) {
+      setNewBookingErrors(prev => {
+        const updated = { ...prev };
+        delete updated[field];
+        return updated;
+      });
+    }
+    // Reset resource when type changes
+    if (field === 'resourceTypeId') {
+      setNewBookingForm(prev => ({ ...prev, resourceId: '' }));
+    }
+  };
+
+  // Create new booking
+  const handleCreateBooking = async () => {
+    if (!validateNewBookingForm()) return;
+
+    setIsCreatingBooking(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Get selected resource
+    const selectedResource = resources.find(r => r.id === newBookingForm.resourceId);
+    const selectedType = resourceTypes.find(t => t.id === newBookingForm.resourceTypeId);
+
+    // Calculate nights and price
+    const startDate = new Date(newBookingForm.startDate);
+    const endDate = new Date(newBookingForm.endDate);
+    const nights = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+    const basePrice = selectedType?.basePrice || 0;
+    const totalAmount = basePrice * nights;
+
+    // Generate confirmation number
+    const year = new Date().getFullYear();
+    const num = String(bookings.length + 11).padStart(3, '0');
+    const confirmationNumber = `BK-${year}-${num}`;
+
+    // Create new booking
+    const newBooking: Booking = {
+      id: `b${Date.now()}`,
+      confirmationNumber,
+      guestFirstName: newBookingForm.guestFirstName,
+      guestLastName: newBookingForm.guestLastName,
+      guestEmail: newBookingForm.guestEmail,
+      guestPhone: newBookingForm.guestPhone,
+      resourceId: newBookingForm.resourceId,
+      resourceName: selectedResource?.name || '',
+      resourceTypeName: selectedResource?.typeName || '',
+      startDate,
+      endDate,
+      status: 'confirmed',
+      paymentStatus: newBookingForm.paymentStatus,
+      totalAmount,
+      amountPaid: newBookingForm.paymentStatus === 'pay_on_arrival' ? 0 : totalAmount,
+      guestCount: 2,
+      adults: 2,
+      children: 0,
+      createdAt: new Date(),
+      adminNotes: newBookingForm.adminNotes || undefined,
+      auditHistory: [
+        {
+          action: 'created',
+          timestamp: new Date(),
+          user: 'Admin User',
+          details: 'Booking created via admin panel'
+        }
+      ]
+    };
+
+    setBookings(prev => [newBooking, ...prev]);
+    setIsCreatingBooking(false);
+    setShowNewBookingModal(false);
+    setNewBookingForm(initialNewBookingState);
+
+    // Show the newly created booking in detail view
+    setSelectedBooking(newBooking);
+  };
+
   // Filter and search bookings
   const filteredBookings = useMemo(() => {
-    let result = [...mockBookings];
+    let result = [...bookings];
 
     // Search filter
     if (searchQuery) {
@@ -509,7 +664,7 @@ export default function BookingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Bookings</h1>
           <p className="text-sm text-gray-500">
-            Manage all reservations ({filteredBookings.length} of {mockBookings.length})
+            Manage all reservations ({filteredBookings.length} of {bookings.length})
           </p>
         </div>
 
@@ -518,7 +673,10 @@ export default function BookingsPage() {
             <Download className="h-4 w-4" />
             Export
           </button>
-          <button className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e]">
+          <button
+            onClick={() => setShowNewBookingModal(true)}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e]"
+          >
             <Plus className="h-4 w-4" />
             New Booking
           </button>
@@ -1114,6 +1272,333 @@ export default function BookingsPage() {
                 </button>
                 <button className="flex-1 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e]">
                   Send Confirmation
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* New Booking Modal */}
+      {showNewBookingModal && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-40 bg-black/30"
+            onClick={() => {
+              if (!isCreatingBooking) {
+                setShowNewBookingModal(false);
+                setNewBookingForm(initialNewBookingState);
+                setNewBookingErrors({});
+              }
+            }}
+          />
+
+          {/* Modal */}
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              className="w-full bg-white rounded-xl shadow-xl overflow-hidden"
+              style={{ maxWidth: '600px', maxHeight: '90vh' }}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">New Booking</h2>
+                  <p className="text-sm text-gray-500">Create a new reservation</p>
+                </div>
+                <button
+                  onClick={() => {
+                    if (!isCreatingBooking) {
+                      setShowNewBookingModal(false);
+                      setNewBookingForm(initialNewBookingState);
+                      setNewBookingErrors({});
+                    }
+                  }}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  disabled={isCreatingBooking}
+                >
+                  <XIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="overflow-y-auto px-6 py-4" style={{ maxHeight: 'calc(90vh - 140px)' }}>
+                <div className="space-y-6">
+                  {/* Resource Type Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Resource Type <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={newBookingForm.resourceTypeId}
+                      onChange={(e) => handleNewBookingChange('resourceTypeId', e.target.value)}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                        newBookingErrors.resourceTypeId
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    >
+                      <option value="">Select resource type...</option>
+                      {resourceTypes.map((type) => (
+                        <option key={type.id} value={type.id}>
+                          {type.name} - ${type.basePrice}/night
+                        </option>
+                      ))}
+                    </select>
+                    {newBookingErrors.resourceTypeId && (
+                      <p className="mt-1 text-xs text-red-600">{newBookingErrors.resourceTypeId}</p>
+                    )}
+                  </div>
+
+                  {/* Resource Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Resource <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={newBookingForm.resourceId}
+                      onChange={(e) => handleNewBookingChange('resourceId', e.target.value)}
+                      disabled={!newBookingForm.resourceTypeId}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 disabled:bg-gray-100 disabled:cursor-not-allowed ${
+                        newBookingErrors.resourceId
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    >
+                      <option value="">
+                        {newBookingForm.resourceTypeId ? 'Select resource...' : 'Select type first'}
+                      </option>
+                      {filteredResources.map((resource) => (
+                        <option key={resource.id} value={resource.id}>
+                          {resource.name} ({resource.code})
+                        </option>
+                      ))}
+                    </select>
+                    {newBookingErrors.resourceId && (
+                      <p className="mt-1 text-xs text-red-600">{newBookingErrors.resourceId}</p>
+                    )}
+                  </div>
+
+                  {/* Date Selection */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Check-in Date <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={newBookingForm.startDate}
+                        onChange={(e) => handleNewBookingChange('startDate', e.target.value)}
+                        min={new Date().toISOString().split('T')[0]}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                          newBookingErrors.startDate
+                            ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                            : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                        }`}
+                      />
+                      {newBookingErrors.startDate && (
+                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.startDate}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Check-out Date <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={newBookingForm.endDate}
+                        onChange={(e) => handleNewBookingChange('endDate', e.target.value)}
+                        min={newBookingForm.startDate || new Date().toISOString().split('T')[0]}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                          newBookingErrors.endDate
+                            ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                            : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                        }`}
+                      />
+                      {newBookingErrors.endDate && (
+                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.endDate}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Guest Details */}
+                  <div className="border-t border-gray-200 pt-4">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3">Guest Information</h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          First Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newBookingForm.guestFirstName}
+                          onChange={(e) => handleNewBookingChange('guestFirstName', e.target.value)}
+                          placeholder="John"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                            newBookingErrors.guestFirstName
+                              ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                              : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                          }`}
+                        />
+                        {newBookingErrors.guestFirstName && (
+                          <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestFirstName}</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Last Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={newBookingForm.guestLastName}
+                          onChange={(e) => handleNewBookingChange('guestLastName', e.target.value)}
+                          placeholder="Doe"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                            newBookingErrors.guestLastName
+                              ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                              : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                          }`}
+                        />
+                        {newBookingErrors.guestLastName && (
+                          <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestLastName}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Email <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={newBookingForm.guestEmail}
+                        onChange={(e) => handleNewBookingChange('guestEmail', e.target.value)}
+                        placeholder="john.doe@example.com"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                          newBookingErrors.guestEmail
+                            ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                            : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                        }`}
+                      />
+                      {newBookingErrors.guestEmail && (
+                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestEmail}</p>
+                      )}
+                    </div>
+                    <div className="mt-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Phone <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        value={newBookingForm.guestPhone}
+                        onChange={(e) => handleNewBookingChange('guestPhone', e.target.value)}
+                        placeholder="(555) 123-4567"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                          newBookingErrors.guestPhone
+                            ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                            : 'border-gray-200 focus:border-[#06251c] focus:ring-[#06251c]'
+                        }`}
+                      />
+                      {newBookingErrors.guestPhone && (
+                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestPhone}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Payment Status */}
+                  <div className="border-t border-gray-200 pt-4">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3">Payment Options</h3>
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+                        <input
+                          type="radio"
+                          name="paymentStatus"
+                          value="pending"
+                          checked={newBookingForm.paymentStatus === 'pending'}
+                          onChange={(e) => handleNewBookingChange('paymentStatus', e.target.value)}
+                          className="h-4 w-4 text-[#06251c] focus:ring-[#06251c]"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Send Payment Link</p>
+                          <p className="text-xs text-gray-500">Guest will receive an email to complete payment</p>
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+                        <input
+                          type="radio"
+                          name="paymentStatus"
+                          value="pay_on_arrival"
+                          checked={newBookingForm.paymentStatus === 'pay_on_arrival'}
+                          onChange={(e) => handleNewBookingChange('paymentStatus', e.target.value)}
+                          className="h-4 w-4 text-[#06251c] focus:ring-[#06251c]"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Pay on Arrival</p>
+                          <p className="text-xs text-gray-500">Guest will pay at check-in (bypass online payment)</p>
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+                        <input
+                          type="radio"
+                          name="paymentStatus"
+                          value="paid"
+                          checked={newBookingForm.paymentStatus === 'paid'}
+                          onChange={(e) => handleNewBookingChange('paymentStatus', e.target.value)}
+                          className="h-4 w-4 text-[#06251c] focus:ring-[#06251c]"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Mark as Paid</p>
+                          <p className="text-xs text-gray-500">Payment was collected externally (cash, check, etc.)</p>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Admin Notes */}
+                  <div className="border-t border-gray-200 pt-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Admin Notes
+                    </label>
+                    <textarea
+                      value={newBookingForm.adminNotes}
+                      onChange={(e) => handleNewBookingChange('adminNotes', e.target.value)}
+                      placeholder="Internal notes about this booking..."
+                      rows={3}
+                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                    <p className="mt-1 text-xs text-gray-500">These notes are only visible to staff</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                <button
+                  onClick={() => {
+                    setShowNewBookingModal(false);
+                    setNewBookingForm(initialNewBookingState);
+                    setNewBookingErrors({});
+                  }}
+                  disabled={isCreatingBooking}
+                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateBooking}
+                  disabled={isCreatingBooking}
+                  className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] disabled:opacity-50"
+                >
+                  {isCreatingBooking ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4" />
+                      Create Booking
+                    </>
+                  )}
                 </button>
               </div>
             </div>
