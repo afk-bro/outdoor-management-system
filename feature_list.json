@@ -236,7 +236,7 @@
       "Step 11: Verify bookings for other types are hidden",
       "Step 12: Clear all filters and verify full list returns"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
