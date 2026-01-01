@@ -459,7 +459,7 @@ export function Step2ResourceType({
                     error={fieldError}
                     primaryColor={config.primaryColor}
                   />
-                  {field.helpText && field.type !== 'checkbox' && (
+                  {field.helpText && (
                     <p
                       id={`${field.name}-help`}
                       className="mt-1.5 text-xs text-gray-500"

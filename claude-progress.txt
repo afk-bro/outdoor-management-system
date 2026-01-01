@@ -707,3 +707,101 @@ Includes:
 - Resource type filtering via resourceTypeIds array (null = all types)
 - Price calculations done in component using mock data prices
 - CSS custom properties used for organization branding in extras cards
+
+---
+
+## Session 8: Booking Wizard Step 5 - Guest Details Form
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Test #27: Public Booking Wizard Step 5 - Guest Details Form (PASSING)
+- Created comprehensive Step 5 guest information form component
+
+- **Guest Details Form Fields**:
+  - First Name (required) - with User icon
+  - Last Name (required) - with User icon
+  - Email Address (required) - with Mail icon, email format validation
+  - Phone Number (required) - with Phone icon
+  - Address (optional) - with MapPin icon, textarea for full address
+  - Special Requests or Notes (optional) - with MessageSquare icon
+
+- **Form Features**:
+  - All required fields marked with red asterisk (*)
+  - Real-time validation error display
+  - Error styling on invalid inputs (red border)
+  - Helpful text under email and phone fields
+  - Placeholder text for all fields
+
+- **Validation Logic**:
+  - Required field validation (first name, last name, email, phone)
+  - Email format validation using regex `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`
+  - Error messages clear when user fills fields
+
+- **Booking Summary Panel**:
+  - Displays Check-in date formatted (e.g., "Wed, Jan 15, 2025")
+  - Displays Check-out date formatted (e.g., "Sat, Jan 18, 2025")
+  - Shows guest count (e.g., "2 adults")
+
+- **Privacy Notice**:
+  - Informational banner about data security
+  - "Your information is secure and will only be used to process your reservation"
+
+- **Navigation**:
+  - Back button returns to Step 4 (Extras)
+  - Continue button advances to Step 6 (Payment) when validated
+  - All guest data persists in bookingState
+
+### Files Created/Modified:
+1. `src/components/booking/steps/Step5GuestDetails.tsx` - New guest details component (200+ lines)
+2. `src/components/booking/BookingWizard.tsx` - Added Step 5 import, validation, and rendering
+3. `feature_list.json` - Updated Test #27 to passing
+
+### TypeScript Build Fixes:
+During implementation, fixed several TypeScript strict mode errors across the codebase:
+- `bookings/page.tsx`: Added `_` prefix to unused variables, added fallback for status/payment colors
+- `calendar/page.tsx`: Removed unused `timeSlots`, added null checks for monthStart/monthEnd, fixed endDateStr typing
+- `admin/page.tsx`: Removed unused imports (Users, Plus, CreditCard)
+- `org/[slug]/page.tsx`: Fixed `formatTime` function to handle undefined values
+- `Step2ResourceType.tsx`: Removed unnecessary type check after early return
+- `middleware.ts` and `server.ts`: Added type annotation for `cookiesToSet` parameter
+- `engines.ts`: Removed unused `Resource` import
+
+### Tests Passing: 12/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+- Test #26: Public booking wizard Step 4 (Extras selection)
+- Test #27: Public booking wizard Step 5 (Guest details form validation)
+
+### Verification Completed:
+- Verified Step 5 form renders with all fields
+- Verified required field validation (error messages shown for empty fields)
+- Verified email format validation
+- Verified filling all required fields clears errors
+- Verified Continue button advances to Step 6 (Payment)
+- Verified booking summary shows check-in, check-out, and guest count
+- Verified privacy notice is displayed
+- Verified form values persist in state
+
+### Next Steps for Future Sessions:
+1. Implement Step 6: Payment collection with Stripe (Test #28)
+2. Implement Step 7: Confirmation page (Test #29)
+3. Implement guest portal (Tests #30-31)
+4. Implement resource management (Test #19)
+5. Implement drag-and-drop booking move (Test #11)
+
+### Technical Notes:
+- Guest details stored in bookingState (guestFirstName, guestLastName, guestEmail, guestPhone, guestAddress, guestNotes)
+- Form uses controlled inputs with onChange handlers
+- Validation runs on Continue click, errors stored in errors object
+- Email validation regex: `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`
+- CSS custom properties used for organization branding (focus ring colors)

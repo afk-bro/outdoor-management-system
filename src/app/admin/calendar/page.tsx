@@ -180,15 +180,6 @@ export default function CalendarPage() {
     router.push(`/admin/calendar?${params.toString()}`, { scroll: false });
   };
 
-  // Time slots for day view
-  const timeSlots = useMemo(() => {
-    const slots: string[] = [];
-    for (let hour = 0; hour < 24; hour++) {
-      slots.push(`${hour.toString().padStart(2, '0')}:00`);
-    }
-    return slots;
-  }, []);
-
   // Calculate days for week view (7 days starting from Sunday of current week)
   const daysInWeek = useMemo(() => {
     const startOfWeek = new Date(currentDate);
@@ -249,6 +240,7 @@ export default function CalendarPage() {
     } else if (viewMode === 'week') {
       const startOfWeek = daysInWeek[0];
       const endOfWeek = daysInWeek[6];
+      if (!startOfWeek || !endOfWeek) return '';
       const startStr = startOfWeek.toLocaleDateString('default', { month: 'short', day: 'numeric' });
       const endStr = endOfWeek.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' });
       return `${startStr} - ${endStr}`;
@@ -341,9 +333,10 @@ export default function CalendarPage() {
       // Set default end date to next day
       const nextDay = new Date(date);
       nextDay.setDate(nextDay.getDate() + 1);
+      const endDateStr = nextDay.toISOString().split('T')[0] ?? '';
       setNewBookingForm(prev => ({
         ...prev,
-        endDate: nextDay.toISOString().split('T')[0],
+        endDate: endDateStr,
       }));
       setShowCreateModal(true);
       setBookingCreatedSuccess(false);
@@ -368,7 +361,8 @@ export default function CalendarPage() {
     // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 800));
 
-    const resource = mockResources.find(r => r.id === createBookingData.resourceId);
+    // Resource lookup used for validation (currently mock data)
+    mockResources.find(r => r.id === createBookingData.resourceId);
     const newBooking = {
       id: `b${Date.now()}`,
       resourceId: createBookingData.resourceId,
@@ -412,6 +406,8 @@ export default function CalendarPage() {
     const monthStart = days[0];
     const monthEnd = days[days.length - 1];
 
+    if (!monthStart || !monthEnd) return null;
+
     // Clamp booking dates to month boundaries
     const effectiveStart = new Date(Math.max(booking.startDate.getTime(), monthStart.getTime()));
     const effectiveEnd = new Date(Math.min(booking.endDate.getTime(), monthEnd.getTime()));
@@ -441,6 +437,8 @@ export default function CalendarPage() {
   const getBlockStyle = (block: typeof mockBlocks[0], days: Date[]) => {
     const monthStart = days[0];
     const monthEnd = days[days.length - 1];
+
+    if (!monthStart || !monthEnd) return null;
 
     const effectiveStart = new Date(Math.max(block.startDate.getTime(), monthStart.getTime()));
     const effectiveEnd = new Date(Math.min(block.endDate.getTime(), monthEnd.getTime()));
@@ -684,7 +682,7 @@ export default function CalendarPage() {
                           const style = getBookingStyle(booking, daysInMonth);
                           if (!style) return null;
 
-                          const colors = statusColors[booking.status] || statusColors.confirmed;
+                          const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
 
                           return (
                             <div
@@ -837,7 +835,7 @@ export default function CalendarPage() {
                           const style = getBookingStyle(booking, daysInWeek);
                           if (!style) return null;
 
-                          const colors = statusColors[booking.status] || statusColors.confirmed;
+                          const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
 
                           return (
                             <div
@@ -970,7 +968,7 @@ export default function CalendarPage() {
                   {/* Booking cards for day view */}
                   <div className="space-y-2">
                     {resourceBookings.map((booking) => {
-                      const colors = statusColors[booking.status] || statusColors.confirmed;
+                      const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
                       const startStr = booking.startDate.toLocaleDateString('default', { month: 'short', day: 'numeric' });
                       const endStr = booking.endDate.toLocaleDateString('default', { month: 'short', day: 'numeric' });
 

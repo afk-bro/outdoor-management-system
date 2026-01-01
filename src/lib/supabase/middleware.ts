@@ -20,7 +20,6 @@ export async function updateSession(request: NextRequest) {
     // Protected routes check - return 401 for admin routes without auth
     const isAdminRoute = request.nextUrl.pathname.startsWith('/admin');
     const isApiAdminRoute = request.nextUrl.pathname.startsWith('/api/admin');
-    const isLoginRoute = request.nextUrl.pathname === '/login';
 
     if (isAdminRoute || isApiAdminRoute) {
       // For demo purposes when Supabase isn't configured,
@@ -36,7 +35,7 @@ export async function updateSession(request: NextRequest) {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>) {
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value)
         );

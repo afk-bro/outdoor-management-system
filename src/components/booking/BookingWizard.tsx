@@ -7,6 +7,7 @@ import { Step1Dates } from './steps/Step1Dates';
 import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
 import { Step3ResourceSelect } from './steps/Step3ResourceSelect';
 import { Step4Extras } from './steps/Step4Extras';
+import { Step5GuestDetails } from './steps/Step5GuestDetails';
 
 export interface BookingState {
   // Step 1: Dates
@@ -146,9 +147,35 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       }
     }
 
+    // Step 3 (Extras) - no validation required, extras are optional
+
+    if (step === 4) {
+      // Validate Step 5: Guest Details
+      if (!bookingState.guestFirstName.trim()) {
+        newErrors.guestFirstName = 'First name is required';
+      }
+      if (!bookingState.guestLastName.trim()) {
+        newErrors.guestLastName = 'Last name is required';
+      }
+      if (!bookingState.guestEmail.trim()) {
+        newErrors.guestEmail = 'Email address is required';
+      } else if (!isValidEmail(bookingState.guestEmail)) {
+        newErrors.guestEmail = 'Please enter a valid email address';
+      }
+      if (!bookingState.guestPhone.trim()) {
+        newErrors.guestPhone = 'Phone number is required';
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }, [bookingState, config.labels]);
+
+  // Email validation helper
+  function isValidEmail(email: string): boolean {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  }
 
   const goToNextStep = useCallback(() => {
     if (validateStep(currentStep)) {
@@ -194,6 +221,15 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 3:
         return (
           <Step4Extras
+            config={config}
+            bookingState={bookingState}
+            updateBookingState={updateBookingState}
+            errors={errors}
+          />
+        );
+      case 4:
+        return (
+          <Step5GuestDetails
             config={config}
             bookingState={bookingState}
             updateBookingState={updateBookingState}

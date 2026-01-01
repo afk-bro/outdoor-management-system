@@ -6,7 +6,6 @@
 import type {
   BookingStatus,
   PriceBreakdown,
-  Resource,
   Block,
   Booking,
   AvailabilityRule,

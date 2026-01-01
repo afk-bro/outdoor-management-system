@@ -479,7 +479,7 @@
       "Step 11: Add guest notes if desired",
       "Step 12: Click 'Continue' and verify navigation to payment"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

@@ -260,8 +260,8 @@ export default function BookingsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [resourceTypeFilter, setResourceTypeFilter] = useState('all');
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
-  const [sortField, setSortField] = useState<string>('createdAt');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [sortField, _setSortField] = useState<string>('createdAt');
+  const [sortDirection, _setSortDirection] = useState<'asc' | 'desc'>('desc');
 
   // Filter and search bookings
   const filteredBookings = useMemo(() => {
@@ -486,8 +486,8 @@ export default function BookingsPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredBookings.map((booking) => {
-                const statusColors = bookingStatusColors[booking.status];
-                const paymentColors = paymentStatusColors[booking.paymentStatus];
+                const statusColors = bookingStatusColors[booking.status] || { bg: 'bg-gray-100', text: 'text-gray-800' };
+                const paymentColors = paymentStatusColors[booking.paymentStatus] || { bg: 'bg-gray-100', text: 'text-gray-800' };
 
                 return (
                   <tr
