@@ -1264,7 +1264,7 @@
       "Step 10: Search for a booking",
       "Step 11: Click result and verify navigation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
