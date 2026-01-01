@@ -1010,7 +1010,7 @@
       "Step 7: Verify error page styling is consistent",
       "Step 8: Verify organization branding on error pages"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -1348,7 +1348,7 @@
       "Step 9: Verify toasts stack properly if multiple",
       "Step 10: Verify toasts are dismissible manually"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

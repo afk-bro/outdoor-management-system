@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import {
   Building,
   Clock,
@@ -122,13 +123,17 @@ export default function SettingsPage() {
 
   // Handle save
   const handleSave = () => {
-    if (!validate()) return;
+    if (!validate()) {
+      toast.error('Please fix the errors before saving');
+      return;
+    }
 
     setSaveStatus('saving');
 
     // Simulate API call
     setTimeout(() => {
       setSaveStatus('saved');
+      toast.success('Settings saved successfully');
       // Reset after 3 seconds
       setTimeout(() => setSaveStatus('idle'), 3000);
     }, 1000);

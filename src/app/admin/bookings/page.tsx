@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { toast } from 'sonner';
 import {
   Search,
   Filter,
@@ -534,7 +535,10 @@ export default function BookingsPage() {
 
   // Create new booking
   const handleCreateBooking = async () => {
-    if (!validateNewBookingForm()) return;
+    if (!validateNewBookingForm()) {
+      toast.error('Please fix the form errors before creating the booking');
+      return;
+    }
 
     setIsCreatingBooking(true);
 
@@ -593,6 +597,11 @@ export default function BookingsPage() {
     setIsCreatingBooking(false);
     setShowNewBookingModal(false);
     setNewBookingForm(initialNewBookingState);
+
+    // Show success toast
+    toast.success(`Booking ${confirmationNumber} created successfully`, {
+      description: `${newBooking.guestFirstName} ${newBooking.guestLastName} - ${selectedResource?.name}`,
+    });
 
     // Show the newly created booking in detail view
     setSelectedBooking(newBooking);
