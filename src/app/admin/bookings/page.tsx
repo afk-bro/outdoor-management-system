@@ -476,6 +476,12 @@ export default function BookingsPage() {
   const [bulkStatusTarget, setBulkStatusTarget] = useState<string>('');
   const [isUpdatingBulkStatus, setIsUpdatingBulkStatus] = useState(false);
 
+  // Cancel booking state
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancellingBooking, setCancellingBooking] = useState<Booking | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [isCancelling, setIsCancelling] = useState(false);
+
   // Get filtered resources based on selected resource type
   const filteredResources = useMemo(() => {
     if (!newBookingForm.resourceTypeId) return [];
@@ -707,6 +713,110 @@ export default function BookingsPage() {
     { value: 'completed', label: 'Completed' },
     { value: 'cancelled', label: 'Cancelled' },
   ];
+
+  // Calculate refund based on cancellation policy
+  const calculateRefund = (booking: Booking): { refundAmount: number; refundPercent: number; policyMessage: string } => {
+    const now = new Date();
+    const checkIn = new Date(booking.startDate);
+    const daysUntilCheckIn = Math.ceil((checkIn.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+    // Cancellation policy:
+    // - 7+ days before check-in: 100% refund
+    // - 3-6 days before check-in: 50% refund
+    // - 1-2 days before check-in: 25% refund
+    // - Same day or after check-in: No refund
+
+    let refundPercent = 0;
+    let policyMessage = '';
+
+    if (daysUntilCheckIn >= 7) {
+      refundPercent = 100;
+      policyMessage = `Full refund - ${daysUntilCheckIn} days until check-in`;
+    } else if (daysUntilCheckIn >= 3) {
+      refundPercent = 50;
+      policyMessage = `50% refund - ${daysUntilCheckIn} days until check-in`;
+    } else if (daysUntilCheckIn >= 1) {
+      refundPercent = 25;
+      policyMessage = `25% refund - ${daysUntilCheckIn} day${daysUntilCheckIn > 1 ? 's' : ''} until check-in`;
+    } else {
+      refundPercent = 0;
+      policyMessage = 'No refund - check-in date has passed or is today';
+    }
+
+    const refundAmount = (booking.amountPaid * refundPercent) / 100;
+
+    return { refundAmount, refundPercent, policyMessage };
+  };
+
+  // Open cancel booking modal
+  const openCancelModal = (booking: Booking) => {
+    setCancellingBooking(booking);
+    setCancelReason('');
+    setShowCancelModal(true);
+  };
+
+  // Handle booking cancellation
+  const handleCancelBooking = async () => {
+    if (!cancellingBooking) return;
+
+    setIsCancelling(true);
+
+    // Simulate API call for cancellation and refund processing
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    const { refundAmount, refundPercent } = calculateRefund(cancellingBooking);
+
+    // Update the booking
+    setBookings(prev => prev.map(booking => {
+      if (booking.id === cancellingBooking.id) {
+        const updatedPayments = [
+          ...(booking.payments || []),
+        ];
+
+        // Add refund payment record if there's a refund
+        if (refundAmount > 0) {
+          updatedPayments.push({
+            id: `refund-${Date.now()}`,
+            date: new Date(),
+            amount: -refundAmount,
+            method: 'Refund',
+            status: 'refunded'
+          });
+        }
+
+        return {
+          ...booking,
+          status: 'cancelled',
+          paymentStatus: refundAmount > 0 ? 'refunded' : booking.paymentStatus,
+          amountPaid: booking.amountPaid - refundAmount,
+          payments: updatedPayments,
+          auditHistory: [
+            ...(booking.auditHistory || []),
+            {
+              action: 'cancelled',
+              timestamp: new Date(),
+              user: 'Admin User',
+              details: cancelReason ? `Cancelled: ${cancelReason}` : 'Booking cancelled by admin'
+            },
+            ...(refundAmount > 0 ? [{
+              action: 'refund',
+              timestamp: new Date(),
+              user: 'System',
+              details: `Refund of ${formatCurrency(refundAmount)} (${refundPercent}%) processed via Stripe`
+            }] : [])
+          ]
+        };
+      }
+      return booking;
+    }));
+
+    // Close modals and reset state
+    setIsCancelling(false);
+    setShowCancelModal(false);
+    setCancellingBooking(null);
+    setCancelReason('');
+    setSelectedBooking(null);
+  };
 
   return (
     <div className="h-full">
@@ -1340,13 +1450,23 @@ export default function BookingsPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex gap-3">
-                <button className="flex-1 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                  Edit Booking
-                </button>
-                <button className="flex-1 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e]">
-                  Send Confirmation
-                </button>
+              <div className="flex flex-col gap-3">
+                <div className="flex gap-3">
+                  <button className="flex-1 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    Edit Booking
+                  </button>
+                  <button className="flex-1 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e]">
+                    Send Confirmation
+                  </button>
+                </div>
+                {selectedBooking.status !== 'cancelled' && selectedBooking.status !== 'completed' && (
+                  <button
+                    onClick={() => openCancelModal(selectedBooking)}
+                    className="w-full rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-100 hover:border-red-300 transition-colors"
+                  >
+                    Cancel Booking
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1734,6 +1854,186 @@ export default function BookingsPage() {
                     </>
                   ) : (
                     'Confirm'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Cancel Booking Modal */}
+      {showCancelModal && cancellingBooking && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-[60] bg-black/50"
+            onClick={() => {
+              if (!isCancelling) {
+                setShowCancelModal(false);
+                setCancellingBooking(null);
+                setCancelReason('');
+              }
+            }}
+          />
+
+          {/* Modal */}
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-xl overflow-y-auto" style={{ width: '512px', maxWidth: '100%', maxHeight: '90vh' }}>
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 sticky top-0 bg-white">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                    <AlertCircle className="h-5 w-5 text-red-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-900">Cancel Booking</h2>
+                    <p className="text-sm text-gray-500">{cancellingBooking.confirmationNumber}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    if (!isCancelling) {
+                      setShowCancelModal(false);
+                      setCancellingBooking(null);
+                      setCancelReason('');
+                    }
+                  }}
+                  disabled={isCancelling}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <XIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="px-6 py-4 space-y-4">
+                {/* Booking Summary */}
+                <div className="rounded-lg bg-gray-50 p-4">
+                  <h3 className="text-sm font-medium text-gray-900 mb-2">Booking Details</h3>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <span className="text-gray-500">Guest:</span>
+                      <span className="ml-2 text-gray-900">{cancellingBooking.guestFirstName} {cancellingBooking.guestLastName}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-500">Resource:</span>
+                      <span className="ml-2 text-gray-900">{cancellingBooking.resourceName}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-500">Dates:</span>
+                      <span className="ml-2 text-gray-900">{formatDate(cancellingBooking.startDate)} - {formatDate(cancellingBooking.endDate)}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-500">Amount Paid:</span>
+                      <span className="ml-2 text-gray-900">{formatCurrency(cancellingBooking.amountPaid)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Refund Policy */}
+                {(() => {
+                  const { refundAmount, refundPercent, policyMessage } = calculateRefund(cancellingBooking);
+                  return (
+                    <div className={`rounded-lg p-4 ${
+                      refundPercent === 100 ? 'bg-green-50 border border-green-200' :
+                      refundPercent > 0 ? 'bg-amber-50 border border-amber-200' :
+                      'bg-red-50 border border-red-200'
+                    }`}>
+                      <h3 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                        <CreditCard className="h-4 w-4" />
+                        Refund Policy
+                      </h3>
+                      <div className="space-y-2">
+                        <p className={`text-sm ${
+                          refundPercent === 100 ? 'text-green-700' :
+                          refundPercent > 0 ? 'text-amber-700' :
+                          'text-red-700'
+                        }`}>
+                          {policyMessage}
+                        </p>
+                        <div className="flex items-center justify-between pt-2 border-t border-gray-200">
+                          <span className="text-sm font-medium text-gray-700">Refund Amount:</span>
+                          <span className={`text-lg font-bold ${
+                            refundAmount > 0 ? 'text-green-600' : 'text-gray-500'
+                          }`}>
+                            {formatCurrency(refundAmount)}
+                          </span>
+                        </div>
+                        {refundAmount < cancellingBooking.amountPaid && (
+                          <p className="text-xs text-gray-500">
+                            {formatCurrency(cancellingBooking.amountPaid - refundAmount)} will be retained as per cancellation policy
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Cancellation Policy Info */}
+                <div className="rounded-lg bg-blue-50 border border-blue-100 p-4">
+                  <h4 className="text-xs font-semibold text-blue-800 uppercase tracking-wide mb-2">Cancellation Policy</h4>
+                  <ul className="text-xs text-blue-700 space-y-1">
+                    <li>• 7+ days before check-in: <strong>100% refund</strong></li>
+                    <li>• 3-6 days before check-in: <strong>50% refund</strong></li>
+                    <li>• 1-2 days before check-in: <strong>25% refund</strong></li>
+                    <li>• Same day or after check-in: <strong>No refund</strong></li>
+                  </ul>
+                </div>
+
+                {/* Cancellation Reason */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Cancellation Reason
+                  </label>
+                  <textarea
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="Enter the reason for cancellation..."
+                    rows={3}
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">This will be recorded in the booking history</p>
+                </div>
+
+                {/* Warning */}
+                <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-100 p-3">
+                  <AlertCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-red-700">
+                    <p className="font-medium">This action cannot be undone.</p>
+                    <p>The booking will be marked as cancelled and the resource will become available for other bookings.</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                <button
+                  onClick={() => {
+                    setShowCancelModal(false);
+                    setCancellingBooking(null);
+                    setCancelReason('');
+                  }}
+                  disabled={isCancelling}
+                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Keep Booking
+                </button>
+                <button
+                  onClick={handleCancelBooking}
+                  disabled={isCancelling}
+                  className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                  {isCancelling ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <XIcon className="h-4 w-4" />
+                      Cancel Booking & Process Refund
+                    </>
                   )}
                 </button>
               </div>

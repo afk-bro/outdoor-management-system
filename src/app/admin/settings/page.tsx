@@ -17,7 +17,10 @@ import {
   Tag,
   Palette,
   AlertCircle,
+  Tent,
+  ExternalLink,
 } from 'lucide-react';
+import Link from 'next/link';
 
 // Settings tabs
 const tabs = [
@@ -27,6 +30,7 @@ const tabs = [
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
+  { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
 ];
 
 // Mock organization settings
@@ -176,6 +180,24 @@ export default function SettingsPage() {
         <nav className="flex flex-row gap-1 lg:flex-col lg:w-48 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
+            const tabConfig = tab as { id: string; name: string; icon: typeof Building; isLink?: boolean; href?: string };
+
+            if (tabConfig.isLink && tabConfig.href) {
+              return (
+                <Link
+                  key={tab.id}
+                  href={tabConfig.href}
+                  className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors text-gray-700 hover:bg-gray-100"
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-4 w-4" />
+                    {tab.name}
+                  </span>
+                  <ExternalLink className="h-3 w-3 text-gray-400" />
+                </Link>
+              );
+            }
+
             return (
               <button
                 key={tab.id}

@@ -312,7 +312,7 @@
       "Step 11: Verify cancellation email is sent to guest",
       "Step 12: Verify resource becomes available again"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -352,7 +352,7 @@
       "Step 11: Enter values for custom fields",
       "Step 12: Save and verify attributes are stored correctly"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
