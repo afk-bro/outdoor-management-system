@@ -1,0 +1,976 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Building,
+  Clock,
+  Image as ImageIcon,
+  Save,
+  Check,
+  Globe,
+  Mail,
+  Phone,
+  MapPin,
+  Calendar,
+  CreditCard,
+  Bell,
+  Tag,
+  Palette,
+  AlertCircle,
+} from 'lucide-react';
+
+// Settings tabs
+const tabs = [
+  { id: 'identity', name: 'Identity', icon: Building },
+  { id: 'booking', name: 'Booking', icon: Calendar },
+  { id: 'labels', name: 'UI Labels', icon: Tag },
+  { id: 'branding', name: 'Branding', icon: Palette },
+  { id: 'notifications', name: 'Notifications', icon: Bell },
+  { id: 'payment', name: 'Payment', icon: CreditCard },
+];
+
+// Mock organization settings
+const initialSettings = {
+  // Identity
+  name: 'Pine Valley Campground',
+  slug: 'demo-campground',
+  email: 'contact@pinevalley.com',
+  phone: '(555) 123-4567',
+  address: '123 Forest Road, Pine Valley, CA 95946',
+  website: 'https://pinevalley.com',
+  timezone: 'America/Los_Angeles',
+
+  // Booking
+  checkInTime: '14:00',
+  checkOutTime: '11:00',
+  minAdvanceBookingDays: 1,
+  maxAdvanceBookingDays: 365,
+  defaultBookingStatus: 'pending',
+  allowInstantConfirmation: true,
+  requireDeposit: true,
+  depositPercent: 50,
+
+  // Labels
+  resourceSingular: 'Site',
+  resourcePlural: 'Sites',
+  guestSingular: 'Camper',
+  guestPlural: 'Campers',
+  checkInLabel: 'Check-in',
+  checkOutLabel: 'Check-out',
+  bookingLabel: 'Reservation',
+
+  // Branding
+  primaryColor: '#06251c',
+  accentColor: '#d4a574',
+  logoUrl: '',
+
+  // Notifications
+  sendConfirmationEmail: true,
+  sendReminderEmail: true,
+  reminderDaysBefore: 3,
+  sendCancellationEmail: true,
+
+  // Payment
+  stripeEnabled: false,
+  stripePublicKey: '',
+  acceptCash: true,
+  acceptCard: true,
+  taxRate: 8.0,
+};
+
+type SettingsType = typeof initialSettings;
+
+export default function SettingsPage() {
+  const [activeTab, setActiveTab] = useState('identity');
+  const [settings, setSettings] = useState<SettingsType>(initialSettings);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Handle settings change
+  const handleChange = (key: keyof SettingsType, value: string | number | boolean) => {
+    setSettings({ ...settings, [key]: value });
+    setSaveStatus('idle');
+    // Clear error when field is updated
+    if (errors[key]) {
+      const newErrors = { ...errors };
+      delete newErrors[key];
+      setErrors(newErrors);
+    }
+  };
+
+  // Validate settings
+  const validate = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!settings.name.trim()) newErrors.name = 'Organization name is required';
+    if (!settings.slug.trim()) newErrors.slug = 'Slug is required';
+    if (!settings.email.trim()) newErrors.email = 'Email is required';
+    if (settings.depositPercent < 0 || settings.depositPercent > 100) {
+      newErrors.depositPercent = 'Deposit must be between 0 and 100';
+    }
+    if (settings.taxRate < 0 || settings.taxRate > 100) {
+      newErrors.taxRate = 'Tax rate must be between 0 and 100';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Handle save
+  const handleSave = () => {
+    if (!validate()) return;
+
+    setSaveStatus('saving');
+
+    // Simulate API call
+    setTimeout(() => {
+      setSaveStatus('saved');
+      // Reset after 3 seconds
+      setTimeout(() => setSaveStatus('idle'), 3000);
+    }, 1000);
+  };
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">Settings</h1>
+          <p className="mt-1 text-gray-600">
+            Configure your organization&apos;s settings and preferences
+          </p>
+        </div>
+        <button
+          onClick={handleSave}
+          disabled={saveStatus === 'saving'}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 font-medium shadow-sm transition-colors ${
+            saveStatus === 'saved'
+              ? 'bg-green-600 text-white'
+              : saveStatus === 'saving'
+              ? 'bg-gray-400 text-white cursor-not-allowed'
+              : 'bg-[#06251c] text-white hover:bg-[#0a3d2e]'
+          }`}
+        >
+          {saveStatus === 'saved' ? (
+            <>
+              <Check className="h-5 w-5" />
+              Saved!
+            </>
+          ) : saveStatus === 'saving' ? (
+            <>
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              Saving...
+            </>
+          ) : (
+            <>
+              <Save className="h-5 w-5" />
+              Save Changes
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Tabs and Content */}
+      <div className="mt-6 flex flex-col gap-6 lg:flex-row">
+        {/* Tab Navigation */}
+        <nav className="flex flex-row gap-1 lg:flex-col lg:w-48 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap transition-colors ${
+                  activeTab === tab.id
+                    ? 'bg-[#06251c] text-white'
+                    : 'text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.name}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Tab Content */}
+        <div className="flex-1 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          {/* Identity Tab */}
+          {activeTab === 'identity' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Organization Identity</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Basic information about your organization
+                </p>
+              </div>
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                {/* Organization Name */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Organization Name <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Building className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={settings.name}
+                      onChange={(e) => handleChange('name', e.target.value)}
+                      className={`w-full rounded-lg border pl-10 pr-3 py-2 focus:outline-none focus:ring-1 ${
+                        errors.name
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                  </div>
+                  {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name}</p>}
+                </div>
+
+                {/* Slug */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    URL Slug <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Globe className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={settings.slug}
+                      onChange={(e) => handleChange('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                      className={`w-full rounded-lg border pl-10 pr-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 ${
+                        errors.slug
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">
+                    yoursite.com/org/{settings.slug}
+                  </p>
+                  {errors.slug && <p className="mt-1 text-sm text-red-600">{errors.slug}</p>}
+                </div>
+
+                {/* Email */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Contact Email <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="email"
+                      value={settings.email}
+                      onChange={(e) => handleChange('email', e.target.value)}
+                      className={`w-full rounded-lg border pl-10 pr-3 py-2 focus:outline-none focus:ring-1 ${
+                        errors.email
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                  </div>
+                  {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email}</p>}
+                </div>
+
+                {/* Phone */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Phone Number
+                  </label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="tel"
+                      value={settings.phone}
+                      onChange={(e) => handleChange('phone', e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 pl-10 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                </div>
+
+                {/* Address */}
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Address
+                  </label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                    <textarea
+                      value={settings.address}
+                      onChange={(e) => handleChange('address', e.target.value)}
+                      rows={2}
+                      className="w-full rounded-lg border border-gray-300 pl-10 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                </div>
+
+                {/* Website */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Website
+                  </label>
+                  <div className="relative">
+                    <Globe className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="url"
+                      value={settings.website}
+                      onChange={(e) => handleChange('website', e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 pl-10 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                </div>
+
+                {/* Timezone */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Timezone
+                  </label>
+                  <div className="relative">
+                    <Clock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <select
+                      value={settings.timezone}
+                      onChange={(e) => handleChange('timezone', e.target.value)}
+                      className="w-full appearance-none rounded-lg border border-gray-300 bg-white pl-10 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    >
+                      <option value="America/Los_Angeles">Pacific Time (PT)</option>
+                      <option value="America/Denver">Mountain Time (MT)</option>
+                      <option value="America/Chicago">Central Time (CT)</option>
+                      <option value="America/New_York">Eastern Time (ET)</option>
+                      <option value="America/Anchorage">Alaska Time (AKT)</option>
+                      <option value="Pacific/Honolulu">Hawaii Time (HT)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Booking Tab */}
+          {activeTab === 'booking' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Booking Settings</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Configure booking rules and defaults
+                </p>
+              </div>
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                {/* Check-in Time */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Check-in Time
+                  </label>
+                  <input
+                    type="time"
+                    value={settings.checkInTime}
+                    onChange={(e) => handleChange('checkInTime', e.target.value)}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">Guests can check in after this time</p>
+                </div>
+
+                {/* Check-out Time */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Check-out Time
+                  </label>
+                  <input
+                    type="time"
+                    value={settings.checkOutTime}
+                    onChange={(e) => handleChange('checkOutTime', e.target.value)}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                  <p className="mt-1 text-xs text-gray-500">Guests must check out by this time</p>
+                </div>
+
+                {/* Min Advance Booking Days */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Minimum Advance Booking (days)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settings.minAdvanceBookingDays}
+                    onChange={(e) => handleChange('minAdvanceBookingDays', parseInt(e.target.value) || 0)}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                {/* Max Advance Booking Days */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Maximum Advance Booking (days)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={settings.maxAdvanceBookingDays}
+                    onChange={(e) => handleChange('maxAdvanceBookingDays', parseInt(e.target.value) || 1)}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                {/* Default Booking Status */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Default Booking Status
+                  </label>
+                  <select
+                    value={settings.defaultBookingStatus}
+                    onChange={(e) => handleChange('defaultBookingStatus', e.target.value)}
+                    className="w-full appearance-none rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  >
+                    <option value="pending">Pending (requires approval)</option>
+                    <option value="confirmed">Confirmed (auto-approve)</option>
+                  </select>
+                </div>
+
+                {/* Deposit Percentage */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Deposit Percentage
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={settings.depositPercent}
+                      onChange={(e) => handleChange('depositPercent', parseInt(e.target.value) || 0)}
+                      className={`w-full rounded-lg border pr-8 px-3 py-2 focus:outline-none focus:ring-1 ${
+                        errors.depositPercent
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
+                  </div>
+                  {errors.depositPercent && (
+                    <p className="mt-1 text-sm text-red-600">{errors.depositPercent}</p>
+                  )}
+                </div>
+
+                {/* Toggles */}
+                <div className="sm:col-span-2 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium text-gray-900">Allow Instant Confirmation</div>
+                      <div className="text-sm text-gray-500">
+                        Automatically confirm bookings when payment is received
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.allowInstantConfirmation}
+                      onClick={() => handleChange('allowInstantConfirmation', !settings.allowInstantConfirmation)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.allowInstantConfirmation ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.allowInstantConfirmation ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium text-gray-900">Require Deposit</div>
+                      <div className="text-sm text-gray-500">
+                        Require deposit payment to confirm booking
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.requireDeposit}
+                      onClick={() => handleChange('requireDeposit', !settings.requireDeposit)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.requireDeposit ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.requireDeposit ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Labels Tab */}
+          {activeTab === 'labels' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">UI Labels</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Customize the labels used throughout the application
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-blue-50 border border-blue-200 p-3">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-800">
+                    <p className="font-medium">Customize your terminology</p>
+                    <p className="mt-1">
+                      Change these labels to match your business. For example, use &quot;Cabin&quot; instead of
+                      &quot;Site&quot; or &quot;Arrival&quot; instead of &quot;Check-in&quot;.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                {/* Resource Labels */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Resource (Singular)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.resourceSingular}
+                    onChange={(e) => handleChange('resourceSingular', e.target.value)}
+                    placeholder="e.g., Site, Cabin, Spot"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Resource (Plural)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.resourcePlural}
+                    onChange={(e) => handleChange('resourcePlural', e.target.value)}
+                    placeholder="e.g., Sites, Cabins, Spots"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                {/* Guest Labels */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Guest (Singular)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.guestSingular}
+                    onChange={(e) => handleChange('guestSingular', e.target.value)}
+                    placeholder="e.g., Guest, Camper, Visitor"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Guest (Plural)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.guestPlural}
+                    onChange={(e) => handleChange('guestPlural', e.target.value)}
+                    placeholder="e.g., Guests, Campers, Visitors"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                {/* Check-in/out Labels */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Check-in Label
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.checkInLabel}
+                    onChange={(e) => handleChange('checkInLabel', e.target.value)}
+                    placeholder="e.g., Check-in, Arrival, Start"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Check-out Label
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.checkOutLabel}
+                    onChange={(e) => handleChange('checkOutLabel', e.target.value)}
+                    placeholder="e.g., Check-out, Departure, End"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                {/* Booking Label */}
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Booking Label
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.bookingLabel}
+                    onChange={(e) => handleChange('bookingLabel', e.target.value)}
+                    placeholder="e.g., Reservation, Booking, Stay"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Branding Tab */}
+          {activeTab === 'branding' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Branding</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Customize the look and feel of your booking pages
+                </p>
+              </div>
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                {/* Primary Color */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Primary Color
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={settings.primaryColor}
+                      onChange={(e) => handleChange('primaryColor', e.target.value)}
+                      className="h-10 w-14 cursor-pointer rounded-lg border border-gray-300"
+                    />
+                    <input
+                      type="text"
+                      value={settings.primaryColor}
+                      onChange={(e) => handleChange('primaryColor', e.target.value)}
+                      className="flex-1 rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm uppercase focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">Used for headers, buttons, and links</p>
+                </div>
+
+                {/* Accent Color */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Accent Color
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={settings.accentColor}
+                      onChange={(e) => handleChange('accentColor', e.target.value)}
+                      className="h-10 w-14 cursor-pointer rounded-lg border border-gray-300"
+                    />
+                    <input
+                      type="text"
+                      value={settings.accentColor}
+                      onChange={(e) => handleChange('accentColor', e.target.value)}
+                      className="flex-1 rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm uppercase focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">Used for highlights and secondary elements</p>
+                </div>
+
+                {/* Logo Upload */}
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Logo
+                  </label>
+                  <div className="mt-1 flex items-center gap-4">
+                    <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-gray-100 border-2 border-dashed border-gray-300">
+                      {settings.logoUrl ? (
+                        <img src={settings.logoUrl} alt="Logo" className="h-full w-full object-contain rounded-lg" />
+                      ) : (
+                        <ImageIcon className="h-8 w-8 text-gray-400" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <input
+                        type="text"
+                        value={settings.logoUrl}
+                        onChange={(e) => handleChange('logoUrl', e.target.value)}
+                        placeholder="Enter logo URL or upload file"
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                      <p className="mt-1 text-xs text-gray-500">
+                        Recommended size: 200x200px. Supports PNG, JPG, SVG
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Preview */}
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    Preview
+                  </label>
+                  <div
+                    className="rounded-lg p-4"
+                    style={{ backgroundColor: settings.primaryColor }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold text-white">{settings.name}</h3>
+                      <button
+                        className="rounded-lg px-4 py-2 text-sm font-medium"
+                        style={{
+                          backgroundColor: settings.accentColor,
+                          color: settings.primaryColor,
+                        }}
+                      >
+                        Book Now
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Notifications Tab */}
+          {activeTab === 'notifications' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Email Notifications</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Configure email notifications sent to guests
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {/* Confirmation Email */}
+                <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
+                  <div>
+                    <div className="font-medium text-gray-900">Booking Confirmation</div>
+                    <div className="text-sm text-gray-500">
+                      Send email when booking is confirmed
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.sendConfirmationEmail}
+                    onClick={() => handleChange('sendConfirmationEmail', !settings.sendConfirmationEmail)}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                      settings.sendConfirmationEmail ? 'bg-[#06251c]' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        settings.sendConfirmationEmail ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Reminder Email */}
+                <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
+                  <div className="flex-1">
+                    <div className="font-medium text-gray-900">Check-in Reminder</div>
+                    <div className="text-sm text-gray-500">
+                      Send reminder email before check-in
+                    </div>
+                    {settings.sendReminderEmail && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="1"
+                          max="14"
+                          value={settings.reminderDaysBefore}
+                          onChange={(e) => handleChange('reminderDaysBefore', parseInt(e.target.value) || 1)}
+                          className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                        <span className="text-sm text-gray-500">days before check-in</span>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.sendReminderEmail}
+                    onClick={() => handleChange('sendReminderEmail', !settings.sendReminderEmail)}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                      settings.sendReminderEmail ? 'bg-[#06251c]' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        settings.sendReminderEmail ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Cancellation Email */}
+                <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
+                  <div>
+                    <div className="font-medium text-gray-900">Cancellation Notice</div>
+                    <div className="text-sm text-gray-500">
+                      Send email when booking is cancelled
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.sendCancellationEmail}
+                    onClick={() => handleChange('sendCancellationEmail', !settings.sendCancellationEmail)}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                      settings.sendCancellationEmail ? 'bg-[#06251c]' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        settings.sendCancellationEmail ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Payment Tab */}
+          {activeTab === 'payment' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Payment Settings</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Configure payment methods and tax settings
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Stripe */}
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900">Stripe Integration</div>
+                      <div className="text-sm text-gray-500">
+                        Accept credit card payments via Stripe
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.stripeEnabled}
+                      onClick={() => handleChange('stripeEnabled', !settings.stripeEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.stripeEnabled ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.stripeEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.stripeEnabled && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Stripe Publishable Key
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.stripePublicKey}
+                        onChange={(e) => handleChange('stripePublicKey', e.target.value)}
+                        placeholder="pk_live_..."
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Payment Methods */}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
+                    <div>
+                      <div className="font-medium text-gray-900">Accept Cash</div>
+                      <div className="text-sm text-gray-500">Pay at check-in</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.acceptCash}
+                      onClick={() => handleChange('acceptCash', !settings.acceptCash)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.acceptCash ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.acceptCash ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
+                    <div>
+                      <div className="font-medium text-gray-900">Accept Card</div>
+                      <div className="text-sm text-gray-500">Credit/debit cards</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.acceptCard}
+                      onClick={() => handleChange('acceptCard', !settings.acceptCard)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.acceptCard ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.acceptCard ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Tax Rate */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Tax Rate (%)
+                  </label>
+                  <div className="relative" style={{ maxWidth: '10rem' }}>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={settings.taxRate}
+                      onChange={(e) => handleChange('taxRate', parseFloat(e.target.value) || 0)}
+                      className={`w-full rounded-lg border pr-8 px-3 py-2 focus:outline-none focus:ring-1 ${
+                        errors.taxRate
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
+                  </div>
+                  {errors.taxRate && <p className="mt-1 text-sm text-red-600">{errors.taxRate}</p>}
+                  <p className="mt-1 text-xs text-gray-500">
+                    Applied to all bookings (e.g., sales tax, lodging tax)
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
