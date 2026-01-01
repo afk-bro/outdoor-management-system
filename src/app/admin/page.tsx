@@ -452,25 +452,36 @@ export default function AdminDashboard() {
           <div
             className="fixed inset-0 z-[9998] bg-black/50"
             onClick={() => setShowSearch(false)}
+            aria-hidden="true"
           />
           {/* Modal */}
-          <div className="fixed z-[9999]" style={{ left: '50%', top: '15vh', transform: 'translateX(-50%)', width: '100%', maxWidth: '512px', padding: '0 16px' }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="search-modal-title"
+            className="fixed z-[9999]"
+            style={{ left: '50%', top: '15vh', transform: 'translateX(-50%)', width: '100%', maxWidth: '512px', padding: '0 16px' }}
+          >
             <div className="rounded-xl bg-white shadow-2xl dark:bg-gray-800">
               <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                <Search className="h-5 w-5 text-gray-400" />
+                <Search className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <label htmlFor="global-search" className="sr-only" id="search-modal-title">Search bookings, resources, guests</label>
                 <input
+                  id="global-search"
                   type="text"
                   placeholder="Search bookings, resources, guests..."
                   className="flex-1 border-0 bg-transparent text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-0 dark:text-white dark:placeholder-gray-500"
                   value={searchQuery}
                   onChange={(e) => handleSearch(e.target.value)}
                   autoFocus
+                  aria-describedby="search-instructions"
                 />
                 <button
                   onClick={() => setShowSearch(false)}
                   className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+                  aria-label="Close search"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
 
@@ -516,7 +527,7 @@ export default function AdminDashboard() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2 text-xs text-gray-400 dark:border-gray-700">
+              <div id="search-instructions" className="flex items-center justify-between border-t border-gray-200 px-4 py-2 text-xs text-gray-400 dark:border-gray-700">
                 <span>Press ESC to close</span>
                 <span>⌘K to search</span>
               </div>

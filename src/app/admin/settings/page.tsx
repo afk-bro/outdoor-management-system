@@ -20,6 +20,11 @@ import {
   AlertCircle,
   Tent,
   ExternalLink,
+  Edit2,
+  X,
+  Eye,
+  Code,
+  Info,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -86,11 +91,148 @@ const initialSettings = {
 
 type SettingsType = typeof initialSettings;
 
+// Email template types
+interface EmailTemplate {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
+}
+
+// Default email templates
+const defaultEmailTemplates: EmailTemplate[] = [
+  {
+    id: 'confirmation',
+    name: 'Booking Confirmation',
+    subject: 'Your Reservation is Confirmed - {{confirmation_number}}',
+    body: `Dear {{guest_name}},
+
+Thank you for your reservation at {{organization_name}}!
+
+Your booking has been confirmed. Here are the details:
+
+**Confirmation Number:** {{confirmation_number}}
+**Check-in:** {{check_in_date}} at {{check_in_time}}
+**Check-out:** {{check_out_date}} at {{check_out_time}}
+**Resource:** {{resource_name}}
+**Guests:** {{adults}} Adults, {{children}} Children
+**Total:** {{total_amount}}
+
+**Important Information:**
+- Please arrive after {{check_in_time}} on your check-in date
+- Check-out is by {{check_out_time}}
+- Contact us at {{organization_phone}} if you have any questions
+
+We look forward to seeing you!
+
+Best regards,
+{{organization_name}}
+{{organization_email}}`,
+  },
+  {
+    id: 'reminder',
+    name: 'Check-in Reminder',
+    subject: 'Your Stay at {{organization_name}} is Coming Up!',
+    body: `Dear {{guest_name}},
+
+This is a friendly reminder that your reservation is coming up soon!
+
+**Confirmation Number:** {{confirmation_number}}
+**Check-in:** {{check_in_date}} at {{check_in_time}}
+**Check-out:** {{check_out_date}} at {{check_out_time}}
+**Resource:** {{resource_name}}
+
+**Getting Here:**
+{{organization_address}}
+
+**What to Bring:**
+- Valid ID for check-in
+- Confirmation email or number
+
+If you need to make any changes to your reservation, please contact us at {{organization_phone}} or reply to this email.
+
+See you soon!
+
+Best regards,
+{{organization_name}}`,
+  },
+  {
+    id: 'cancellation',
+    name: 'Cancellation Notice',
+    subject: 'Booking Cancelled - {{confirmation_number}}',
+    body: `Dear {{guest_name}},
+
+Your reservation has been cancelled as requested.
+
+**Cancelled Booking Details:**
+**Confirmation Number:** {{confirmation_number}}
+**Original Check-in:** {{check_in_date}}
+**Original Check-out:** {{check_out_date}}
+**Resource:** {{resource_name}}
+
+{{#if refund_amount}}
+**Refund Amount:** {{refund_amount}}
+Your refund will be processed within 5-7 business days.
+{{/if}}
+
+We're sorry to see you go. If you have any questions or would like to book again in the future, please don't hesitate to contact us.
+
+Best regards,
+{{organization_name}}
+{{organization_email}}
+{{organization_phone}}`,
+  },
+];
+
+// Sample data for preview
+const sampleData: Record<string, string> = {
+  guest_name: 'John Smith',
+  confirmation_number: 'BK-2026-001',
+  organization_name: 'Pine Valley Campground',
+  organization_email: 'contact@pinevalley.com',
+  organization_phone: '(555) 123-4567',
+  organization_address: '123 Forest Road, Pine Valley, CA 95946',
+  check_in_date: 'January 15, 2026',
+  check_out_date: 'January 18, 2026',
+  check_in_time: '2:00 PM',
+  check_out_time: '11:00 AM',
+  resource_name: 'Tent Campsite A1',
+  adults: '2',
+  children: '1',
+  total_amount: '$150.00',
+  refund_amount: '$75.00',
+};
+
+// Available template variables
+const templateVariables = [
+  { name: '{{guest_name}}', description: 'Guest\'s full name' },
+  { name: '{{confirmation_number}}', description: 'Booking confirmation number' },
+  { name: '{{organization_name}}', description: 'Your organization name' },
+  { name: '{{organization_email}}', description: 'Your contact email' },
+  { name: '{{organization_phone}}', description: 'Your phone number' },
+  { name: '{{organization_address}}', description: 'Your address' },
+  { name: '{{check_in_date}}', description: 'Check-in date' },
+  { name: '{{check_out_date}}', description: 'Check-out date' },
+  { name: '{{check_in_time}}', description: 'Check-in time' },
+  { name: '{{check_out_time}}', description: 'Check-out time' },
+  { name: '{{resource_name}}', description: 'Name of booked resource' },
+  { name: '{{adults}}', description: 'Number of adults' },
+  { name: '{{children}}', description: 'Number of children' },
+  { name: '{{total_amount}}', description: 'Total booking amount' },
+  { name: '{{refund_amount}}', description: 'Refund amount (cancellation only)' },
+];
+
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('identity');
   const [settings, setSettings] = useState<SettingsType>(initialSettings);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Email template state
+  const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>(defaultEmailTemplates);
+  const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [showVariables, setShowVariables] = useState(false);
 
   // Get the org settings context
   const { settings: orgSettings, updateSettings: updateOrgSettings, updateLabels } = useOrgSettings();
@@ -151,6 +293,59 @@ export default function SettingsPage() {
       const newErrors = { ...errors };
       delete newErrors[key];
       setErrors(newErrors);
+    }
+  };
+
+  // Helper function to replace template variables with sample data
+  const replaceVariables = (text: string): string => {
+    let result = text;
+    // Replace all {{variable}} patterns with sample data
+    Object.entries(sampleData).forEach(([key, value]) => {
+      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
+    });
+    // Remove any remaining {{#if ...}} and {{/if}} blocks for preview
+    result = result.replace(/\{\{#if\s+\w+\}\}/g, '');
+    result = result.replace(/\{\{\/if\}\}/g, '');
+    return result;
+  };
+
+  // Handle editing a template
+  const handleEditTemplate = (templateId: string) => {
+    const template = emailTemplates.find(t => t.id === templateId);
+    if (template) {
+      setEditingTemplate({ ...template });
+      setShowPreview(false);
+      setShowVariables(false);
+    }
+  };
+
+  // Handle saving the edited template
+  const handleSaveTemplate = () => {
+    if (editingTemplate) {
+      setEmailTemplates(prev =>
+        prev.map(t => t.id === editingTemplate.id ? editingTemplate : t)
+      );
+      toast.success(`${editingTemplate.name} template saved`);
+      setEditingTemplate(null);
+      setShowPreview(false);
+      setShowVariables(false);
+    }
+  };
+
+  // Handle canceling template edit
+  const handleCancelTemplateEdit = () => {
+    setEditingTemplate(null);
+    setShowPreview(false);
+    setShowVariables(false);
+  };
+
+  // Insert variable at cursor position (simplified - adds to end)
+  const insertVariable = (variable: string) => {
+    if (editingTemplate) {
+      setEditingTemplate({
+        ...editingTemplate,
+        body: editingTemplate.body + variable,
+      });
     }
   };
 
@@ -862,98 +1057,314 @@ export default function SettingsPage() {
           {activeTab === 'notifications' && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Email Notifications</h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Email Notifications</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                   Configure email notifications sent to guests
                 </p>
               </div>
 
               <div className="space-y-4">
                 {/* Confirmation Email */}
-                <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
-                  <div>
-                    <div className="font-medium text-gray-900">Booking Confirmation</div>
-                    <div className="text-sm text-gray-500">
-                      Send email when booking is confirmed
+                <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="font-medium text-gray-900 dark:text-gray-100">Booking Confirmation</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Send email when booking is confirmed
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleEditTemplate('confirmation')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                        Edit Template
+                      </button>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.sendConfirmationEmail}
+                        onClick={() => handleChange('sendConfirmationEmail', !settings.sendConfirmationEmail)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                          settings.sendConfirmationEmail ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.sendConfirmationEmail ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={settings.sendConfirmationEmail}
-                    onClick={() => handleChange('sendConfirmationEmail', !settings.sendConfirmationEmail)}
-                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
-                      settings.sendConfirmationEmail ? 'bg-[#06251c]' : 'bg-gray-200'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                        settings.sendConfirmationEmail ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
                 </div>
 
                 {/* Reminder Email */}
-                <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
-                  <div className="flex-1">
-                    <div className="font-medium text-gray-900">Check-in Reminder</div>
-                    <div className="text-sm text-gray-500">
-                      Send reminder email before check-in
-                    </div>
-                    {settings.sendReminderEmail && (
-                      <div className="mt-2 flex items-center gap-2">
-                        <input
-                          type="number"
-                          min="1"
-                          max="14"
-                          value={settings.reminderDaysBefore}
-                          onChange={(e) => handleChange('reminderDaysBefore', parseInt(e.target.value) || 1)}
-                          className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
-                        />
-                        <span className="text-sm text-gray-500">days before check-in</span>
+                <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="font-medium text-gray-900 dark:text-gray-100">Check-in Reminder</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Send reminder email before check-in
                       </div>
-                    )}
+                      {settings.sendReminderEmail && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            max="14"
+                            value={settings.reminderDaysBefore}
+                            onChange={(e) => handleChange('reminderDaysBefore', parseInt(e.target.value) || 1)}
+                            className="w-16 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm text-gray-900 dark:text-gray-100 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <span className="text-sm text-gray-500 dark:text-gray-400">days before check-in</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleEditTemplate('reminder')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                        Edit Template
+                      </button>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.sendReminderEmail}
+                        onClick={() => handleChange('sendReminderEmail', !settings.sendReminderEmail)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                          settings.sendReminderEmail ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.sendReminderEmail ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={settings.sendReminderEmail}
-                    onClick={() => handleChange('sendReminderEmail', !settings.sendReminderEmail)}
-                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
-                      settings.sendReminderEmail ? 'bg-[#06251c]' : 'bg-gray-200'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                        settings.sendReminderEmail ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
                 </div>
 
                 {/* Cancellation Email */}
-                <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200">
-                  <div>
-                    <div className="font-medium text-gray-900">Cancellation Notice</div>
-                    <div className="text-sm text-gray-500">
-                      Send email when booking is cancelled
+                <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="font-medium text-gray-900 dark:text-gray-100">Cancellation Notice</div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Send email when booking is cancelled
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleEditTemplate('cancellation')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                        Edit Template
+                      </button>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.sendCancellationEmail}
+                        onClick={() => handleChange('sendCancellationEmail', !settings.sendCancellationEmail)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                          settings.sendCancellationEmail ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.sendCancellationEmail ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* Available Variables Info */}
+              <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                <div className="flex items-start gap-3">
+                  <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <h4 className="font-medium text-blue-900 dark:text-blue-100">Template Variables</h4>
+                    <p className="mt-1 text-sm text-blue-800 dark:text-blue-200">
+                      Click &quot;Edit Template&quot; to customize email content. Use placeholders like{' '}
+                      <code className="bg-blue-100 dark:bg-blue-800 px-1 rounded">{'{{guest_name}}'}</code> or{' '}
+                      <code className="bg-blue-100 dark:bg-blue-800 px-1 rounded">{'{{confirmation_number}}'}</code>{' '}
+                      to insert dynamic booking information.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Email Template Editor Modal */}
+          {editingTemplate && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+              <div
+                className="relative w-full bg-white dark:bg-gray-800 rounded-xl shadow-2xl overflow-hidden"
+                style={{ maxWidth: '64rem', maxHeight: '90vh' }}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="template-editor-title"
+              >
+                {/* Modal Header */}
+                <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+                  <div>
+                    <h3 id="template-editor-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                      Edit {editingTemplate.name} Template
+                    </h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Customize the email content sent to guests
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleCancelTemplateEdit}
+                    className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    aria-label="Close editor"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Modal Content */}
+                <div className="flex overflow-hidden" style={{ height: 'calc(90vh - 140px)' }}>
+                  {/* Editor Panel */}
+                  <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                    {/* Subject Line */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Subject Line
+                      </label>
+                      <input
+                        type="text"
+                        value={editingTemplate.subject}
+                        onChange={(e) => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2.5 text-gray-900 dark:text-gray-100 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        placeholder="Email subject..."
+                      />
+                    </div>
+
+                    {/* Email Body */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                          Email Body
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowVariables(!showVariables)}
+                          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                            showVariables
+                              ? 'bg-[#06251c] text-white'
+                              : 'border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <Code className="h-4 w-4" />
+                          Variables
+                        </button>
+                      </div>
+                      <textarea
+                        value={editingTemplate.body}
+                        onChange={(e) => setEditingTemplate({ ...editingTemplate, body: e.target.value })}
+                        rows={16}
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-3 font-mono text-sm text-gray-900 dark:text-gray-100 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        placeholder="Email body content..."
+                      />
+                    </div>
+
+                    {/* Variables Panel */}
+                    {showVariables && (
+                      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4">
+                        <h4 className="font-medium text-gray-900 dark:text-gray-100 mb-3">Available Variables</h4>
+                        <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                          Click a variable to insert it at the end of the email body:
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {templateVariables.map((variable) => (
+                            <button
+                              key={variable.name}
+                              type="button"
+                              onClick={() => insertVariable(variable.name)}
+                              className="flex flex-col items-start rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-2 text-left hover:border-[#06251c] hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors"
+                            >
+                              <code className="text-sm font-medium text-[#06251c] dark:text-green-400">{variable.name}</code>
+                              <span className="text-xs text-gray-500 dark:text-gray-400">{variable.description}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preview Panel */}
+                  <div className="w-96 border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 overflow-y-auto">
+                    <div className="sticky top-0 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between">
+                      <h4 className="font-medium text-gray-900 dark:text-gray-100">Preview</h4>
+                      <button
+                        type="button"
+                        onClick={() => setShowPreview(!showPreview)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                          showPreview
+                            ? 'bg-[#06251c] text-white'
+                            : 'border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        <Eye className="h-4 w-4" />
+                        {showPreview ? 'With Sample Data' : 'Raw Template'}
+                      </button>
+                    </div>
+                    <div className="p-4">
+                      {/* Email Preview */}
+                      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden">
+                        {/* Email Header */}
+                        <div className="border-b border-gray-200 dark:border-gray-700 p-4">
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Subject:</div>
+                          <div className="font-medium text-gray-900 dark:text-gray-100">
+                            {showPreview ? replaceVariables(editingTemplate.subject) : editingTemplate.subject}
+                          </div>
+                        </div>
+                        {/* Email Body */}
+                        <div className="p-4">
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">Body:</div>
+                          <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap font-mono">
+                            {showPreview ? replaceVariables(editingTemplate.body) : editingTemplate.body}
+                          </div>
+                        </div>
+                      </div>
+                      {showPreview && (
+                        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 text-center">
+                          Preview uses sample data. Actual emails will use real booking information.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="flex items-center justify-end gap-3 border-t border-gray-200 dark:border-gray-700 px-6 py-4 bg-gray-50 dark:bg-gray-900">
                   <button
                     type="button"
-                    role="switch"
-                    aria-checked={settings.sendCancellationEmail}
-                    onClick={() => handleChange('sendCancellationEmail', !settings.sendCancellationEmail)}
-                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
-                      settings.sendCancellationEmail ? 'bg-[#06251c]' : 'bg-gray-200'
-                    }`}
+                    onClick={handleCancelTemplateEdit}
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                   >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                        settings.sendCancellationEmail ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveTemplate}
+                    className="rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+                  >
+                    Save Template
                   </button>
                 </div>
               </div>

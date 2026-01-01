@@ -1971,7 +1971,7 @@ function CalendarPageContent() {
 
       {/* Create Booking Modal */}
       {showCreateModal && createBookingData && createModalResource && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center" role="presentation">
           {/* Backdrop */}
           <div
             className="absolute inset-0 bg-black/50"
@@ -1981,10 +1981,17 @@ function CalendarPageContent() {
                 setCreateBookingData(null);
               }
             }}
+            aria-hidden="true"
           />
 
           {/* Modal */}
-          <div className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[500px] max-h-[90vh] overflow-y-auto m-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-booking-title"
+            aria-describedby="create-booking-description"
+            className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[500px] max-h-[90vh] overflow-y-auto m-4"
+          >
             {/* Success State */}
             {bookingCreatedSuccess ? (
               <div className="p-8 text-center">
@@ -2004,8 +2011,8 @@ function CalendarPageContent() {
                 {/* Header */}
                 <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4 rounded-t-xl">
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900">Create Booking</h3>
-                    <p className="text-sm text-gray-500">Fill in the details to create a new booking</p>
+                    <h3 id="create-booking-title" className="text-lg font-semibold text-gray-900">Create Booking</h3>
+                    <p id="create-booking-description" className="text-sm text-gray-500">Fill in the details to create a new booking</p>
                   </div>
                   <button
                     onClick={() => {
@@ -2013,8 +2020,9 @@ function CalendarPageContent() {
                       setCreateBookingData(null);
                     }}
                     className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                    aria-label="Close dialog"
                   >
-                    <X className="h-5 w-5" />
+                    <X className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
 

@@ -689,7 +689,7 @@
       "Step 10: Verify sent email uses custom template",
       "Step 11: Verify all placeholders are correctly replaced"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
