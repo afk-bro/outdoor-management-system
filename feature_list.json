@@ -978,7 +978,7 @@
       "Step 8: Verify button shows loading state",
       "Step 9: Verify loading states are consistent across app"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
