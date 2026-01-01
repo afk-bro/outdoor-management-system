@@ -441,7 +441,7 @@
       "Step 10: Return and select 'Any Available' instead",
       "Step 11: Verify selection persists"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

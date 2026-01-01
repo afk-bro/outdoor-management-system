@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Calendar, Home, CheckCircle, Gift, User, CreditC
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { Step1Dates } from './steps/Step1Dates';
 import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
+import { Step3ResourceSelect } from './steps/Step3ResourceSelect';
 
 export interface BookingState {
   // Step 1: Dates
@@ -137,6 +138,13 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       }
     }
 
+    if (step === 2) {
+      // Validate Step 3: Resource Selection
+      if (!bookingState.resourceId && !bookingState.anyAvailable) {
+        newErrors.resourceId = `Please select a ${config.labels.resourceSingular.toLowerCase()} or choose "Any Available"`;
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }, [bookingState, config.labels]);
@@ -167,6 +175,15 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 1:
         return (
           <Step2ResourceType
+            config={config}
+            bookingState={bookingState}
+            updateBookingState={updateBookingState}
+            errors={errors}
+          />
+        );
+      case 2:
+        return (
+          <Step3ResourceSelect
             config={config}
             bookingState={bookingState}
             updateBookingState={updateBookingState}

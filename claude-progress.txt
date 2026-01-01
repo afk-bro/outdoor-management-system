@@ -548,3 +548,66 @@ Includes:
 - Validation errors use `attr_` prefix for dynamic field keys
 - DynamicFieldInput component handles all field type rendering
 - Resource types exported from Step2ResourceType for validation in BookingWizard
+
+#### 2. Test #25: Public Booking Wizard Step 3 - Resource Selection (PASSING)
+- Created Step 3 with specific resource selection
+
+- **Step 3 Features Implemented**:
+  - "Any Available" option with "Recommended" badge
+  - Specific resource cards showing:
+    - Resource name and code
+    - Attributes (location, shade, view, etc.)
+    - Capacity (guests)
+    - Per-night price
+    - Total price with tax breakdown
+  - Unavailable resources shown as disabled with "Unavailable" badge
+  - Price calculation with 8% tax
+
+- **Resource Cards Display**:
+  - Site A1: Lakefront, Partial shade, 6 campers, $35/night
+  - Site A2: Forest, Full shade, 4 campers, $30/night
+  - Site A3: Meadow, None shade, 6 campers (Unavailable)
+  - RV Sites, Cabins filter based on selected resource type
+
+- **Price Breakdown on Selection**:
+  - Per-night rate × number of nights = subtotal
+  - Taxes & fees (8%) = tax amount
+  - Total = subtotal + tax
+
+- **Validation**:
+  - Must select either "Any Available" or a specific resource
+  - Error message if Continue clicked without selection
+
+### Files Created/Modified:
+1. `src/components/booking/steps/Step3ResourceSelect.tsx` - New resource selection component
+2. `src/components/booking/BookingWizard.tsx` - Added Step 3 integration and validation
+3. `feature_list.json` - Updated Test #25 to passing
+
+### Tests Passing: 10/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+
+### Verification Completed:
+- Verified Step 3 shows available resources
+- Verified each resource shows calculated price
+- Verified price breakdown visible when resource selected
+- Verified "Any Available" option present with Recommended badge
+- Verified unavailable resources shown as disabled
+- Verified resource selection with checkmark indicator
+- Verified Continue advances to Step 4
+- Verified Back button retains selection
+
+### Next Steps for Future Sessions:
+1. Implement Step 4: Extras selection (Test #26)
+2. Implement Step 5: Guest details form (Test #27)
+3. Continue with remaining booking wizard steps
+4. Implement resource management (Test #19)
+5. Implement drag-and-drop booking move (Test #11)
