@@ -21,6 +21,7 @@ import {
   CheckCircle,
   Move,
   AlertCircle,
+  GripVertical,
 } from 'lucide-react';
 
 // Mock data for resources
@@ -187,6 +188,20 @@ function CalendarPageContent() {
     daysDiff: number;
   } | null>(null);
   const [isMovingBooking, setIsMovingBooking] = useState(false);
+
+  // Resize state
+  const [resizingBooking, setResizingBooking] = useState<string | null>(null);
+  const [resizeStartX, setResizeStartX] = useState<number>(0);
+  const [resizeOriginalEnd, setResizeOriginalEnd] = useState<Date | null>(null);
+  const [resizePreviewDays, setResizePreviewDays] = useState<number>(0);
+  const [showResizeConfirmation, setShowResizeConfirmation] = useState(false);
+  const [resizeTarget, setResizeTarget] = useState<{
+    bookingId: string;
+    originalEndDate: Date;
+    newEndDate: Date;
+    daysDiff: number;
+  } | null>(null);
+  const [isResizingBooking, setIsResizingBooking] = useState(false);
 
   // Update URL when view mode changes
   const setViewMode = (mode: 'month' | 'week' | 'day') => {
@@ -417,7 +432,7 @@ function CalendarPageContent() {
     return mockResources.find(r => r.id === createBookingData.resourceId);
   }, [createBookingData]);
 
-  // Handle Escape key to cancel drag
+  // Handle Escape key to cancel drag/resize
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -429,12 +444,21 @@ function CalendarPageContent() {
           setShowMoveConfirmation(false);
           setMoveTarget(null);
         }
+        if (resizingBooking) {
+          setResizingBooking(null);
+          setResizeOriginalEnd(null);
+          setResizePreviewDays(0);
+        }
+        if (showResizeConfirmation) {
+          setShowResizeConfirmation(false);
+          setResizeTarget(null);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [draggedBooking, showMoveConfirmation]);
+  }, [draggedBooking, showMoveConfirmation, resizingBooking, showResizeConfirmation]);
 
   // Drag start handler
   const handleDragStart = useCallback((e: React.DragEvent, bookingId: string) => {
@@ -568,6 +592,137 @@ function CalendarPageContent() {
     setShowMoveConfirmation(false);
     setMoveTarget(null);
   };
+
+  // Resize handlers
+  const handleResizeStart = useCallback((e: React.MouseEvent, bookingId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const booking = bookings.find(b => b.id === bookingId);
+    if (!booking) return;
+
+    setResizingBooking(bookingId);
+    setResizeStartX(e.clientX);
+    setResizeOriginalEnd(booking.endDate);
+    setResizePreviewDays(0);
+  }, [bookings]);
+
+  // Handle mouse move during resize
+  useEffect(() => {
+    if (!resizingBooking) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const deltaX = e.clientX - resizeStartX;
+      // Approximate 40px per day in the calendar (based on minWidth)
+      const daysDelta = Math.round(deltaX / 40);
+      setResizePreviewDays(daysDelta);
+    };
+
+    const handleMouseUp = () => {
+      if (resizingBooking && resizeOriginalEnd && resizePreviewDays !== 0) {
+        const booking = bookings.find(b => b.id === resizingBooking);
+        if (booking) {
+          const newEndDate = new Date(resizeOriginalEnd);
+          newEndDate.setDate(newEndDate.getDate() + resizePreviewDays);
+
+          // Validate: new end date must be after start date
+          if (newEndDate <= booking.startDate) {
+            alert('End date must be after start date');
+            setResizingBooking(null);
+            setResizeOriginalEnd(null);
+            setResizePreviewDays(0);
+            return;
+          }
+
+          // Check for conflicts with other bookings
+          const hasConflict = bookings.some(b => {
+            if (b.id === resizingBooking) return false;
+            if (b.resourceId !== booking.resourceId) return false;
+            // Check if extended portion overlaps with another booking
+            return resizePreviewDays > 0 &&
+              resizeOriginalEnd < b.endDate &&
+              newEndDate > b.startDate;
+          });
+
+          // Check for conflicts with blocks
+          const hasBlockConflict = mockBlocks.some(block => {
+            if (block.resourceId !== booking.resourceId) return false;
+            return resizePreviewDays > 0 &&
+              resizeOriginalEnd < block.endDate &&
+              newEndDate > block.startDate;
+          });
+
+          if (hasConflict || hasBlockConflict) {
+            alert('Cannot extend booking: conflict with existing booking or block');
+            setResizingBooking(null);
+            setResizeOriginalEnd(null);
+            setResizePreviewDays(0);
+            return;
+          }
+
+          // Show confirmation dialog
+          setResizeTarget({
+            bookingId: resizingBooking,
+            originalEndDate: resizeOriginalEnd,
+            newEndDate,
+            daysDiff: resizePreviewDays,
+          });
+          setShowResizeConfirmation(true);
+        }
+      }
+
+      setResizingBooking(null);
+      setResizeOriginalEnd(null);
+      setResizePreviewDays(0);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [resizingBooking, resizeStartX, resizeOriginalEnd, resizePreviewDays, bookings]);
+
+  // Confirm resize handler
+  const handleConfirmResize = async () => {
+    if (!resizeTarget) return;
+
+    setIsResizingBooking(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    setBookings(prev => prev.map(booking => {
+      if (booking.id !== resizeTarget.bookingId) return booking;
+      return {
+        ...booking,
+        endDate: resizeTarget.newEndDate,
+      };
+    }));
+
+    setIsResizingBooking(false);
+    setShowResizeConfirmation(false);
+    setResizeTarget(null);
+  };
+
+  // Cancel resize handler
+  const handleCancelResize = () => {
+    setShowResizeConfirmation(false);
+    setResizeTarget(null);
+  };
+
+  // Get resize target booking details
+  const resizeBookingData = useMemo(() => {
+    if (!resizeTarget) return null;
+    return bookings.find(b => b.id === resizeTarget.bookingId);
+  }, [resizeTarget, bookings]);
+
+  const resizeBookingResource = useMemo(() => {
+    if (!resizeBookingData) return null;
+    return mockResources.find(r => r.id === resizeBookingData.resourceId);
+  }, [resizeBookingData]);
 
   // Get move target resource and booking details
   const moveTargetResource = useMemo(() => {
@@ -875,22 +1030,48 @@ function CalendarPageContent() {
 
                           const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
                           const isDragging = draggedBooking === booking.id;
+                          const isResizing = resizingBooking === booking.id;
+
+                          // Calculate preview style if this booking is being resized
+                          let previewStyle = style;
+                          if (isResizing && resizePreviewDays !== 0) {
+                            const originalSpan = parseInt(String(style.gridColumnEnd).replace('span ', ''));
+                            const newSpan = Math.max(1, originalSpan + resizePreviewDays);
+                            previewStyle = {
+                              ...style,
+                              gridColumnEnd: `span ${newSpan}`,
+                            };
+                          }
 
                           return (
                             <div
                               key={booking.id}
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, booking.id)}
+                              draggable={!isResizing}
+                              onDragStart={(e) => !isResizing && handleDragStart(e, booking.id)}
                               onDragEnd={handleDragEnd}
-                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
+                              className={`group pointer-events-auto relative flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
                                 selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
-                              } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} hover:shadow-md transition-shadow`}
-                              style={style}
-                              onClick={() => handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move)`}
+                              } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${isResizing ? 'ring-2 ring-blue-500 cursor-ew-resize' : ''} hover:shadow-md transition-shadow`}
+                              style={previewStyle}
+                              onClick={() => !isResizing && handleBookingClick(booking.id)}
+                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move, drag edge to resize)`}
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
-                              <span className="truncate">{booking.guestName}</span>
+                              <span className="truncate flex-1">{booking.guestName}</span>
+                              {/* Resize handle on the right edge */}
+                              <div
+                                className="absolute right-0 top-0 bottom-0 w-3 flex items-center justify-center cursor-ew-resize opacity-0 group-hover:opacity-100 hover:!opacity-100 transition-opacity"
+                                onMouseDown={(e) => handleResizeStart(e, booking.id)}
+                                title="Drag to resize"
+                              >
+                                <GripVertical className="h-4 w-4 text-gray-500" />
+                              </div>
+                              {/* Resize preview indicator */}
+                              {isResizing && resizePreviewDays !== 0 && (
+                                <div className="absolute -top-6 right-0 rounded bg-blue-600 px-2 py-0.5 text-xs text-white whitespace-nowrap">
+                                  {resizePreviewDays > 0 ? '+' : ''}{resizePreviewDays} day{Math.abs(resizePreviewDays) !== 1 ? 's' : ''}
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1040,22 +1221,48 @@ function CalendarPageContent() {
 
                           const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
                           const isDragging = draggedBooking === booking.id;
+                          const isResizing = resizingBooking === booking.id;
+
+                          // Calculate preview style if this booking is being resized
+                          let previewStyle = style;
+                          if (isResizing && resizePreviewDays !== 0) {
+                            const originalSpan = parseInt(String(style.gridColumnEnd).replace('span ', ''));
+                            const newSpan = Math.max(1, originalSpan + resizePreviewDays);
+                            previewStyle = {
+                              ...style,
+                              gridColumnEnd: `span ${newSpan}`,
+                            };
+                          }
 
                           return (
                             <div
                               key={booking.id}
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, booking.id)}
+                              draggable={!isResizing}
+                              onDragStart={(e) => !isResizing && handleDragStart(e, booking.id)}
                               onDragEnd={handleDragEnd}
-                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
+                              className={`group pointer-events-auto relative flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
                                 selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
-                              } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} hover:shadow-md transition-shadow`}
-                              style={style}
-                              onClick={() => handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move)`}
+                              } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${isResizing ? 'ring-2 ring-blue-500 cursor-ew-resize' : ''} hover:shadow-md transition-shadow`}
+                              style={previewStyle}
+                              onClick={() => !isResizing && handleBookingClick(booking.id)}
+                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move, drag edge to resize)`}
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
-                              <span className="truncate">{booking.guestName}</span>
+                              <span className="truncate flex-1">{booking.guestName}</span>
+                              {/* Resize handle on the right edge */}
+                              <div
+                                className="absolute right-0 top-0 bottom-0 w-3 flex items-center justify-center cursor-ew-resize opacity-0 group-hover:opacity-100 hover:!opacity-100 transition-opacity"
+                                onMouseDown={(e) => handleResizeStart(e, booking.id)}
+                                title="Drag to resize"
+                              >
+                                <GripVertical className="h-4 w-4 text-gray-500" />
+                              </div>
+                              {/* Resize preview indicator */}
+                              {isResizing && resizePreviewDays !== 0 && (
+                                <div className="absolute -top-6 right-0 rounded bg-blue-600 px-2 py-0.5 text-xs text-white whitespace-nowrap">
+                                  {resizePreviewDays > 0 ? '+' : ''}{resizePreviewDays} day{Math.abs(resizePreviewDays) !== 1 ? 's' : ''}
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1737,6 +1944,138 @@ function CalendarPageContent() {
                   <>
                     <Move className="h-4 w-4" />
                     Confirm Move
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Resize Confirmation Modal */}
+      {showResizeConfirmation && resizeTarget && resizeBookingData && resizeBookingResource && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={handleCancelResize}
+          />
+
+          {/* Modal */}
+          <div className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[450px] max-h-[90vh] overflow-y-auto m-4">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
+                  <GripVertical className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Resize Booking</h3>
+                  <p className="text-sm text-gray-500">Confirm duration change</p>
+                </div>
+              </div>
+              <button
+                onClick={handleCancelResize}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-6">
+              {/* Booking Info */}
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="font-medium text-gray-900">{resizeBookingData.guestName}</p>
+                <p className="text-sm text-gray-500">{resizeBookingData.confirmationNumber}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <div
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: resizeBookingResource.color }}
+                  />
+                  <span className="text-sm text-gray-600">{resizeBookingResource.name}</span>
+                </div>
+              </div>
+
+              {/* Duration Change Details */}
+              <div className="space-y-4">
+                {/* Original Duration */}
+                <div>
+                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">Original Check-out</label>
+                  <p className="mt-1 font-medium text-gray-900">
+                    {resizeTarget.originalEndDate.toLocaleDateString('default', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    {Math.ceil((resizeTarget.originalEndDate.getTime() - resizeBookingData.startDate.getTime()) / (1000 * 60 * 60 * 24))} nights
+                  </p>
+                </div>
+
+                {/* Arrow */}
+                <div className="flex justify-center">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
+                    <ChevronRight className="h-5 w-5 text-gray-500 rotate-90" />
+                  </div>
+                </div>
+
+                {/* New Duration */}
+                <div>
+                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">New Check-out</label>
+                  <p className="mt-1 font-medium text-gray-900">
+                    {resizeTarget.newEndDate.toLocaleDateString('default', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                    <span className="ml-2 text-blue-600">
+                      ({resizeTarget.daysDiff > 0 ? '+' : ''}{resizeTarget.daysDiff} day{Math.abs(resizeTarget.daysDiff) !== 1 ? 's' : ''})
+                    </span>
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    {Math.ceil((resizeTarget.newEndDate.getTime() - resizeBookingData.startDate.getTime()) / (1000 * 60 * 60 * 24))} nights
+                  </p>
+                </div>
+              </div>
+
+              {/* Info Note */}
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-amber-800">
+                  This action will {resizeTarget.daysDiff > 0 ? 'extend' : 'shorten'} the booking duration.
+                  {resizeTarget.daysDiff > 0 ? ' Additional charges may apply.' : ' Refund policies may apply.'}
+                  The change will be recorded in the audit log.
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 border-t border-gray-200 px-6 py-4">
+              <button
+                onClick={handleCancelResize}
+                disabled={isResizingBooking}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmResize}
+                disabled={isResizingBooking}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e] disabled:opacity-70"
+              >
+                {isResizingBooking ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <GripVertical className="h-4 w-4" />
+                    Confirm Resize
                   </>
                 )}
               </button>

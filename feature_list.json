@@ -200,7 +200,7 @@
       "Step 10: Verify pricing is recalculated if applicable",
       "Step 11: Verify audit log records the change"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
