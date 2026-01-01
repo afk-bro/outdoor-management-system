@@ -2131,3 +2131,64 @@ Systematically verified multiple style tests that were already implemented but n
 3. Consider implementing dark mode (Test #51)
 
 ---
+
+## Session 19: Availability Engine Implementation
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Test #32: Availability Engine Conflict Checking (PASSING)
+- Created comprehensive availability engine at `/src/lib/engines/availability.ts`
+
+**Engine Features Implemented**:
+- `checkAvailability()` - Main function to check resource availability for a date range
+- `getAvailabilityCalendar()` - Get availability heatmap data for a month
+- `isResourceAvailable()` - Convenience function for simple availability checks
+- Date range overlap detection algorithm
+- Booking conflict detection
+- Block conflict detection (maintenance, closure, etc.)
+- Availability rule resolution with precedence (resource > resource_type > org)
+- Resource scoring for recommendations
+
+**API Route Created**:
+- POST `/api/availability` - Check availability for a date range
+- GET `/api/availability?month=X&year=Y` - Get availability calendar
+
+**Test Page Created**:
+- `/admin/availability-test` - Interactive UI to test the availability engine
+- Pre-configured test scenarios matching Test #32 steps
+- Visual results showing available resources, conflicts, and applied rules
+- Raw JSON response viewer
+
+**Verification Completed**:
+- Test #1: Overlapping dates (Jan 7-12) correctly shows booking conflict
+- Test #2: Non-overlapping dates (Jan 11-15) correctly shows available
+- Test #3: Blocked dates (Jan 22-24) correctly shows maintenance block conflict
+- Test #4: Different resource (Site A2) available when Site A1 is blocked
+- Test #5: Multi-resource query shows 2 available, 1 blocked with conflict list
+
+### Files Created:
+1. `src/lib/engines/availability.ts` - Availability engine implementation (~400 lines)
+2. `src/lib/engines/index.ts` - Engine module exports
+3. `src/app/api/availability/route.ts` - Availability API endpoints
+4. `src/app/admin/availability-test/page.tsx` - Test page UI (~350 lines)
+
+### Tests Passing: 50/79 (63%)
+- All previous 49 tests
+- Test #32: Availability engine correctly checks for conflicts
+
+### Technical Notes:
+- Engine uses mock data for demo purposes (will integrate with Supabase later)
+- Date overlap algorithm: `start1 < end2 && start2 < end1`
+- Rule precedence: resource-specific > resource_type > organization-wide
+- Availability score calculated for resource recommendations
+- API validates required fields and date formats
+
+### Next Steps for Future Sessions:
+1. Implement Test #33: Availability engine rule precedence
+2. Implement Test #34: Pricing engine with modifiers
+3. Implement Test #35: Pricing engine length-of-stay discounts
+4. Continue with remaining functional tests
+
+---
