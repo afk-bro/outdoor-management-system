@@ -962,7 +962,7 @@
       "Step 7: Verify code/confirmation numbers use monospace font",
       "Step 8: Verify consistent font weights throughout"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -995,7 +995,7 @@
       "Step 9: Expand/collapse accordion sections",
       "Step 10: Verify expand animation is smooth"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -1057,7 +1057,7 @@
       "Step 8: Verify table is scrollable on overflow",
       "Step 9: Verify sticky header when scrolling"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
