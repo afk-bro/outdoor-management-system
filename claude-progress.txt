@@ -606,8 +606,104 @@ Includes:
 - Verified Back button retains selection
 
 ### Next Steps for Future Sessions:
-1. Implement Step 4: Extras selection (Test #26)
-2. Implement Step 5: Guest details form (Test #27)
-3. Continue with remaining booking wizard steps
+1. Implement Step 5: Guest details form (Test #27)
+2. Continue with remaining booking wizard steps (Steps 6-7)
+3. Implement resource management (Test #19)
+4. Implement drag-and-drop booking move (Test #11)
+
+---
+
+## Session 7: Booking Wizard Step 4 - Extras Selection
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Test #26: Public Booking Wizard Step 4 - Extras Selection (PASSING)
+- Created comprehensive Step 4 extras selection component
+
+- **Extras Feature Implementation**:
+  - Category-grouped display (Supplies, Equipment, Food & Beverage, Services, Recreation, Amenities)
+  - Resource type filtering (some extras only for campsites, some for cabins, some for all)
+  - Active/inactive extras support
+  - Maximum quantity limits per extra
+
+- **Mock Extras Data Created**:
+  - Firewood Bundle ($8) - Campsites only
+  - Camping Chairs Set of 2 ($15) - Campsites only
+  - Cooler Rental ($12) - Campsites and cabins
+  - Breakfast Basket ($25) - All types
+  - S'mores Kit ($10) - Campsites and cabins
+  - Late Checkout 2pm ($30) - All types, max qty 1
+  - Early Check-in 11am ($30) - All types, max qty 1
+  - Premium Bedding Package ($35) - Cabins only
+  - Kayak Rental per day ($45) - All types
+  - Bike Rental per day ($25) - All types
+
+- **Quantity Controls**:
+  - Add button for unselected extras
+  - Plus/Minus buttons for quantity adjustment
+  - Max quantity enforcement with disabled state
+  - Visual quantity badge on selected items
+
+- **Price Summary Panel**:
+  - Stay cost (base price × nights)
+  - Extras breakdown with individual items
+  - Subtotal calculation
+  - Taxes & fees (8%)
+  - Grand total in organization primary color
+
+- **Booking Context Display**:
+  - Shows selected resource type name
+  - Shows specific resource name (if selected)
+  - Shows "Any Available" indicator (if selected)
+  - Shows number of nights and date range
+
+- **UI Features**:
+  - Visual feedback for selected extras (highlighted border, tinted background)
+  - Category icons for each extra
+  - "Maximum quantity reached" warning when at limit
+  - Empty state message when no extras available for resource type
+  - Skip notice indicating extras are optional
+
+### Files Created/Modified:
+1. `src/components/booking/steps/Step4Extras.tsx` - New extras selection component (465 lines)
+2. `src/components/booking/BookingWizard.tsx` - Added Step 4 import and rendering
+3. `feature_list.json` - Updated Test #26 to passing
+
+### Tests Passing: 11/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+- Test #26: Public booking wizard Step 4 (Extras selection)
+
+### Verification Completed:
+- Verified Step 4 shows extras filtered by resource type
+- Verified extras grouped by category
+- Verified Add button adds extras with quantity 1
+- Verified quantity increase/decrease controls work
+- Verified maximum quantity enforcement
+- Verified price summary updates in real-time
+- Verified extras total included in price summary
+- Verified back navigation preserves extras state
+- Verified empty state when no extras available
+
+### Next Steps for Future Sessions:
+1. Implement Step 5: Guest details form (Test #27)
+2. Implement Step 6: Payment collection (Test #28)
+3. Implement Step 7: Confirmation page (Test #29)
 4. Implement resource management (Test #19)
 5. Implement drag-and-drop booking move (Test #11)
+
+### Technical Notes:
+- Extras stored as array of {id, quantity} in bookingState
+- Resource type filtering via resourceTypeIds array (null = all types)
+- Price calculations done in component using mock data prices
+- CSS custom properties used for organization branding in extras cards
