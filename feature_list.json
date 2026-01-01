@@ -10,7 +10,7 @@
       "Step 5: Verify the booking wizard entry point is visible",
       "Step 6: Verify the page is styled according to the organization's theme colors"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -406,7 +406,7 @@
       "Step 10: Verify navigation to Step 2",
       "Step 11: Verify dates and guest count persist in session"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

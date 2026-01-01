@@ -101,70 +101,73 @@ Includes:
 - Triggers for updated_at
 - Proper indexes
 
-### Files Created:
-1. feature_list.json (86 test cases)
-2. init.sh (setup script)
-3. README.md (documentation)
-4. .gitignore
-5. package.json
-6. tsconfig.json
-7. next.config.ts
-8. postcss.config.mjs
-9. next-env.d.ts
-10. src/app/globals.css
-11. src/app/layout.tsx
-12. src/app/page.tsx
-13. src/lib/utils.ts
-14. src/lib/supabase/client.ts
-15. src/lib/supabase/server.ts
-16. src/lib/supabase/middleware.ts
-17. src/lib/supabase/index.ts
-18. src/middleware.ts
-19. src/types/database.ts
-20. src/types/engines.ts
-21. src/types/index.ts
-22. supabase/migrations/001_initial_schema.sql
+---
 
-### Git Commits:
-1. `453d369` - Initial setup: feature_list.json, init.sh, and project structure
-2. `a7354cd` - Add Next.js project structure and database schema
+## Session 2: Public Booking Pages Implementation
 
-### Next Steps for Future Agents:
-1. **Install dependencies** - Run `./init.sh --install-only` or equivalent
-2. **Begin implementing features** - Start with highest priority from feature_list.json:
-   - Application landing page (first test case - already started)
-   - Admin login flow
-   - Dashboard widgets
-   - Calendar view
-3. **Create remaining pages**:
-   - /login
-   - /admin (dashboard)
-   - /admin/calendar
-   - /admin/bookings
-   - /admin/resources
-   - /admin/blocks
-   - /admin/settings
-   - /org/[slug]/book (public wizard)
-4. **Implement core engines**:
-   - Availability engine
-   - Pricing engine
-   - Booking engine
-   - Block engine
-5. **Add UI components**:
-   - Calendar grid
-   - Booking cards
-   - Status badges
-   - Form controls
+### Date: December 31, 2024
 
-### Notes:
-- The landing page (`src/app/page.tsx`) is already created with basic styling
-- Tailwind CSS 4 theme variables are configured in globals.css
-- TypeScript strict mode is enabled
-- All database types are defined and ready to use
-- Supabase client setup is complete
-- Session middleware is configured for protected routes
+### Completed Tasks:
 
-### Known Limitations:
-- `pnpm` and `npx` commands are not available in the sandbox
-- Dependencies need to be installed by running `./init.sh` outside the sandbox
-- No actual Supabase connection yet (needs .env.local configuration)
+#### 1. Test #1: Organization Landing Page (PASSING)
+- Created `/org/[slug]` route with dynamic organization pages
+- Implemented organization branding with theme colors (primary/accent)
+- Display organization name, contact info, check-in/out times
+- "Start Your Reservation" CTA button
+- Features section ("Why Book With Us?")
+- Footer with copyright
+- Responsive design
+
+#### 2. Test #23: Public Booking Wizard Step 1 (PASSING)
+- Created multi-step booking wizard component (`BookingWizard.tsx`)
+- Implemented Step 1: Date Selection (`Step1Dates.tsx`)
+  - Check-in date picker with min/max date constraints
+  - Check-out date picker (disabled until check-in selected)
+  - Automatic duration calculation
+  - Adult/children guest count inputs
+  - Total guests summary
+  - Validation with error messages
+  - State persistence across steps
+- Implemented Step 2: Resource Type Selection (`Step2ResourceType.tsx`)
+  - Mock resource types (Tent Campsite, RV Site, Rustic Cabin)
+  - Pricing display per night and estimated total
+  - Capacity information
+  - Visual selection with checkmark indicator
+  - Booking summary from Step 1
+
+#### 3. Mock Data System
+- Created mock organizations data (`mock-organizations.ts`)
+  - Pine Valley Campground (demo-campground)
+  - Sunset Marina (demo)
+- Organization config includes:
+  - Branding (colors, logo)
+  - Labels (configurable terminology)
+  - Contact info
+  - Booking settings (check-in/out times, advance days)
+
+### Files Created/Modified:
+1. `src/app/org/[slug]/page.tsx` - Organization landing page
+2. `src/app/org/[slug]/book/page.tsx` - Booking wizard page
+3. `src/components/booking/BookingWizard.tsx` - Multi-step wizard component
+4. `src/components/booking/steps/Step1Dates.tsx` - Date selection step
+5. `src/components/booking/steps/Step2ResourceType.tsx` - Resource type step
+6. `src/lib/data/mock-organizations.ts` - Mock organization data
+7. `feature_list.json` - Updated with passing tests
+
+### Tests Passing: 2/79
+- Test #1: Organization landing page with branding
+- Test #23: Public booking wizard Step 1 (Date selection)
+
+### Next Steps for Future Sessions:
+1. Continue with Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+2. Implement remaining booking wizard steps (Steps 3-7)
+3. Add admin login flow (Test #2)
+4. Build admin dashboard (Tests #4-7)
+5. Implement calendar view (Tests #8-13)
+
+### Technical Notes:
+- Using React useState for wizard state management
+- Date inputs use native HTML5 date pickers
+- React state updates require native input value setter for controlled components
+- Tailwind CSS 4 with CSS custom properties for theming
+- Next.js 15.5.9 App Router with Server Components

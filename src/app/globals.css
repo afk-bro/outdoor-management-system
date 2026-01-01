@@ -2,7 +2,7 @@
 
 /* Custom CSS Variables for theming */
 @theme {
-  /* Primary colors - configurable per organization */
+  /* Primary colors - forest green (configurable per organization) */
   --color-primary-50: oklch(0.98 0.01 160);
   --color-primary-100: oklch(0.95 0.02 160);
   --color-primary-200: oklch(0.88 0.04 160);
@@ -15,7 +15,7 @@
   --color-primary-900: oklch(0.22 0.04 160);
   --color-primary-950: oklch(0.14 0.03 160);
 
-  /* Accent colors */
+  /* Accent colors - gold */
   --color-accent-50: oklch(0.98 0.02 85);
   --color-accent-100: oklch(0.95 0.04 85);
   --color-accent-200: oklch(0.90 0.08 85);
@@ -74,93 +74,122 @@
   --transition-slow: 300ms;
 }
 
-/* Base styles */
-@layer base {
-  :root {
-    --background: oklch(0.99 0 0);
-    --foreground: oklch(0.15 0.02 260);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.15 0.02 260);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.15 0.02 260);
-    --primary: var(--color-primary-700);
-    --primary-foreground: oklch(0.98 0 0);
-    --secondary: oklch(0.96 0.01 260);
-    --secondary-foreground: oklch(0.15 0.02 260);
-    --muted: oklch(0.96 0.01 260);
-    --muted-foreground: oklch(0.45 0.02 260);
-    --accent: var(--color-accent-500);
-    --accent-foreground: oklch(0.15 0.02 85);
-    --destructive: var(--color-error);
-    --destructive-foreground: oklch(0.98 0 0);
-    --border: oklch(0.90 0.01 260);
-    --input: oklch(0.90 0.01 260);
-    --ring: var(--color-primary-500);
-  }
+/* Light mode base styles */
+:root {
+  --background: oklch(0.99 0 0);
+  --foreground: oklch(0.15 0.02 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0.02 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.02 260);
+  --primary: var(--color-primary-700);
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: oklch(0.96 0.01 260);
+  --secondary-foreground: oklch(0.15 0.02 260);
+  --muted: oklch(0.96 0.01 260);
+  --muted-foreground: oklch(0.45 0.02 260);
+  --accent: var(--color-accent-500);
+  --accent-foreground: oklch(0.15 0.02 85);
+  --destructive: var(--color-error);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.90 0.01 260);
+  --input: oklch(0.90 0.01 260);
+  --ring: var(--color-primary-500);
+}
 
-  .dark {
-    --background: oklch(0.12 0.02 260);
-    --foreground: oklch(0.95 0.01 260);
-    --card: oklch(0.16 0.02 260);
-    --card-foreground: oklch(0.95 0.01 260);
-    --popover: oklch(0.16 0.02 260);
-    --popover-foreground: oklch(0.95 0.01 260);
-    --primary: var(--color-primary-400);
-    --primary-foreground: oklch(0.12 0.02 160);
-    --secondary: oklch(0.22 0.02 260);
-    --secondary-foreground: oklch(0.95 0.01 260);
-    --muted: oklch(0.22 0.02 260);
-    --muted-foreground: oklch(0.60 0.01 260);
-    --accent: var(--color-accent-400);
-    --accent-foreground: oklch(0.15 0.02 85);
-    --destructive: oklch(0.50 0.18 25);
-    --destructive-foreground: oklch(0.95 0 0);
-    --border: oklch(0.28 0.02 260);
-    --input: oklch(0.28 0.02 260);
-    --ring: var(--color-primary-400);
-  }
+/* Dark mode styles */
+.dark {
+  --background: oklch(0.12 0.02 260);
+  --foreground: oklch(0.95 0.01 260);
+  --card: oklch(0.16 0.02 260);
+  --card-foreground: oklch(0.95 0.01 260);
+  --popover: oklch(0.16 0.02 260);
+  --popover-foreground: oklch(0.95 0.01 260);
+  --primary: var(--color-primary-400);
+  --primary-foreground: oklch(0.12 0.02 160);
+  --secondary: oklch(0.22 0.02 260);
+  --secondary-foreground: oklch(0.95 0.01 260);
+  --muted: oklch(0.22 0.02 260);
+  --muted-foreground: oklch(0.60 0.01 260);
+  --accent: var(--color-accent-400);
+  --accent-foreground: oklch(0.15 0.02 85);
+  --destructive: oklch(0.50 0.18 25);
+  --destructive-foreground: oklch(0.95 0 0);
+  --border: oklch(0.28 0.02 260);
+  --input: oklch(0.28 0.02 260);
+  --ring: var(--color-primary-400);
+}
 
-  * {
-    @apply border-border;
-  }
+/* Base element styles */
+* {
+  border-color: var(--border);
+}
 
-  body {
-    @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
-    font-family: var(--font-sans);
-  }
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-feature-settings: "rlig" 1, "calt" 1;
+  font-family: var(--font-sans);
+}
 
-  h1, h2, h3 {
-    font-family: var(--font-serif);
-    font-weight: 600;
-  }
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
 }
 
 /* Utility classes for status colors */
-@layer utilities {
-  .status-pending {
-    @apply bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300;
-  }
+.status-pending {
+  background-color: rgb(254 243 199);
+  color: rgb(146 64 14);
+}
+.dark .status-pending {
+  background-color: rgb(146 64 14 / 0.3);
+  color: rgb(252 211 77);
+}
 
-  .status-confirmed {
-    @apply bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300;
-  }
+.status-confirmed {
+  background-color: rgb(220 252 231);
+  color: rgb(22 101 52);
+}
+.dark .status-confirmed {
+  background-color: rgb(22 101 52 / 0.3);
+  color: rgb(134 239 172);
+}
 
-  .status-active {
-    @apply bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300;
-  }
+.status-active {
+  background-color: rgb(219 234 254);
+  color: rgb(30 64 175);
+}
+.dark .status-active {
+  background-color: rgb(30 64 175 / 0.3);
+  color: rgb(147 197 253);
+}
 
-  .status-completed {
-    @apply bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300;
-  }
+.status-completed {
+  background-color: rgb(243 244 246);
+  color: rgb(55 65 81);
+}
+.dark .status-completed {
+  background-color: rgb(55 65 81 / 0.3);
+  color: rgb(209 213 219);
+}
 
-  .status-cancelled {
-    @apply bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300;
-  }
+.status-cancelled {
+  background-color: rgb(254 226 226);
+  color: rgb(153 27 27);
+}
+.dark .status-cancelled {
+  background-color: rgb(153 27 27 / 0.3);
+  color: rgb(252 165 165);
+}
 
-  .status-no-show {
-    @apply bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300;
-  }
+.status-no-show {
+  background-color: rgb(255 237 213);
+  color: rgb(154 52 18);
+}
+.dark .status-no-show {
+  background-color: rgb(154 52 18 / 0.3);
+  color: rgb(253 186 116);
 }
 
 /* Print styles */

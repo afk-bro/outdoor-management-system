@@ -1,0 +1,289 @@
+'use client';
+
+import { useState, useCallback } from 'react';
+import { ArrowLeft, ArrowRight, Calendar, Home, CheckCircle, Gift, User, CreditCard } from 'lucide-react';
+import { OrganizationConfig } from '@/lib/data/mock-organizations';
+import { Step1Dates } from './steps/Step1Dates';
+import { Step2ResourceType } from './steps/Step2ResourceType';
+
+export interface BookingState {
+  // Step 1: Dates
+  checkInDate: string;
+  checkOutDate: string;
+  adults: number;
+  children: number;
+  // Step 2: Resource Type
+  resourceTypeId: string | null;
+  resourceTypeAttributes: Record<string, unknown>;
+  // Step 3: Resource Selection
+  resourceId: string | null;
+  anyAvailable: boolean;
+  // Step 4: Extras
+  extras: Array<{ id: string; quantity: number }>;
+  // Step 5: Guest Details
+  guestFirstName: string;
+  guestLastName: string;
+  guestEmail: string;
+  guestPhone: string;
+  guestAddress: string;
+  guestNotes: string;
+}
+
+const initialBookingState: BookingState = {
+  checkInDate: '',
+  checkOutDate: '',
+  adults: 2,
+  children: 0,
+  resourceTypeId: null,
+  resourceTypeAttributes: {},
+  resourceId: null,
+  anyAvailable: false,
+  extras: [],
+  guestFirstName: '',
+  guestLastName: '',
+  guestEmail: '',
+  guestPhone: '',
+  guestAddress: '',
+  guestNotes: '',
+};
+
+const WIZARD_STEPS = [
+  { id: 'dates', label: 'Dates', icon: Calendar },
+  { id: 'resource', label: 'Resource', icon: Home },
+  { id: 'select', label: 'Select', icon: CheckCircle },
+  { id: 'extras', label: 'Extras', icon: Gift },
+  { id: 'details', label: 'Details', icon: User },
+  { id: 'payment', label: 'Payment', icon: CreditCard },
+  { id: 'confirm', label: 'Confirm', icon: CheckCircle },
+];
+
+interface BookingWizardProps {
+  config: OrganizationConfig;
+  slug: string;
+}
+
+export function BookingWizard({ config, slug }: BookingWizardProps) {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [bookingState, setBookingState] = useState<BookingState>(initialBookingState);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const updateBookingState = useCallback((updates: Partial<BookingState>) => {
+    setBookingState((prev) => ({ ...prev, ...updates }));
+    // Clear errors for updated fields
+    const updatedKeys = Object.keys(updates);
+    setErrors((prev) => {
+      const newErrors = { ...prev };
+      updatedKeys.forEach((key) => {
+        delete newErrors[key];
+      });
+      return newErrors;
+    });
+  }, []);
+
+  const validateStep = useCallback((step: number): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (step === 0) {
+      // Validate Step 1: Dates
+      if (!bookingState.checkInDate) {
+        newErrors.checkInDate = `Please select a ${config.labels.checkInLabel.toLowerCase()} date`;
+      }
+      if (!bookingState.checkOutDate) {
+        newErrors.checkOutDate = `Please select a ${config.labels.checkOutLabel.toLowerCase()} date`;
+      }
+      if (bookingState.checkInDate && bookingState.checkOutDate) {
+        const checkIn = new Date(bookingState.checkInDate);
+        const checkOut = new Date(bookingState.checkOutDate);
+        if (checkOut <= checkIn) {
+          newErrors.checkOutDate = `${config.labels.checkOutLabel} must be after ${config.labels.checkInLabel.toLowerCase()}`;
+        }
+      }
+      if (bookingState.adults < 1) {
+        newErrors.adults = 'At least 1 adult is required';
+      }
+    }
+
+    if (step === 1) {
+      // Validate Step 2: Resource Type
+      if (!bookingState.resourceTypeId) {
+        newErrors.resourceTypeId = 'Please select a resource type';
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }, [bookingState, config.labels]);
+
+  const goToNextStep = useCallback(() => {
+    if (validateStep(currentStep)) {
+      setCurrentStep((prev) => Math.min(prev + 1, WIZARD_STEPS.length - 1));
+      window.scrollTo(0, 0);
+    }
+  }, [currentStep, validateStep]);
+
+  const goToPreviousStep = useCallback(() => {
+    setCurrentStep((prev) => Math.max(prev - 1, 0));
+    window.scrollTo(0, 0);
+  }, []);
+
+  const renderStepContent = () => {
+    switch (currentStep) {
+      case 0:
+        return (
+          <Step1Dates
+            config={config}
+            bookingState={bookingState}
+            updateBookingState={updateBookingState}
+            errors={errors}
+          />
+        );
+      case 1:
+        return (
+          <Step2ResourceType
+            config={config}
+            bookingState={bookingState}
+            updateBookingState={updateBookingState}
+            errors={errors}
+          />
+        );
+      default:
+        return (
+          <div className="py-12 text-center">
+            <p className="text-gray-500">Step {currentStep + 1} is coming soon...</p>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div
+      className="min-h-screen bg-gray-50"
+      style={{
+        '--org-primary': config.primaryColor,
+        '--org-accent': config.accentColor,
+      } as React.CSSProperties}
+    >
+      {/* Header */}
+      <header
+        className="sticky top-0 z-50 shadow-sm"
+        style={{ backgroundColor: config.primaryColor }}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <a
+            href={`/org/${slug}`}
+            className="inline-flex items-center gap-2 text-white/80 transition-colors hover:text-white"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            <span className="hidden sm:inline">Back to {config.name}</span>
+            <span className="sm:hidden">Back</span>
+          </a>
+
+          <h1 className="font-serif text-lg font-semibold text-white sm:text-xl">
+            Book a {config.labels.resourceSingular}
+          </h1>
+
+          <div className="w-24" /> {/* Spacer for centering */}
+        </div>
+      </header>
+
+      {/* Progress Steps */}
+      <div className="border-b border-gray-200 bg-white">
+        <div className="mx-auto max-w-4xl px-4 py-4 sm:px-6 lg:px-8">
+          <nav aria-label="Progress">
+            <ol className="flex items-center justify-between">
+              {WIZARD_STEPS.map((step, index) => {
+                const StepIcon = step.icon;
+                const isActive = index === currentStep;
+                const isCompleted = index < currentStep;
+
+                return (
+                  <li key={step.id} className="flex flex-col items-center">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors ${
+                        isActive
+                          ? 'border-transparent text-white'
+                          : isCompleted
+                          ? 'border-transparent text-white'
+                          : 'border-gray-300 text-gray-400'
+                      }`}
+                      style={{
+                        backgroundColor: isActive || isCompleted ? config.primaryColor : 'white',
+                        borderColor: isActive || isCompleted ? config.primaryColor : undefined,
+                      }}
+                      aria-current={isActive ? 'step' : undefined}
+                    >
+                      <StepIcon className="h-5 w-5" />
+                    </div>
+                    <span
+                      className={`mt-2 hidden text-xs font-medium sm:block ${
+                        isActive ? '' : 'text-gray-500'
+                      }`}
+                      style={{ color: isActive ? config.primaryColor : undefined }}
+                    >
+                      {step.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+        <div className="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
+          {renderStepContent()}
+
+          {/* Navigation Buttons */}
+          <div className="mt-10 flex justify-between border-t border-gray-100 pt-6">
+            {currentStep > 0 ? (
+              <button
+                type="button"
+                onClick={goToPreviousStep}
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300"
+              >
+                <ArrowLeft className="h-5 w-5" />
+                Back
+              </button>
+            ) : (
+              <div />
+            )}
+
+            <button
+              type="button"
+              onClick={goToNextStep}
+              className="inline-flex items-center gap-2 rounded-xl px-8 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-4"
+              style={{
+                backgroundColor: config.primaryColor,
+                '--tw-ring-color': `${config.primaryColor}30`,
+              } as React.CSSProperties}
+            >
+              Continue
+              <ArrowRight className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Help Text */}
+        <p className="mt-6 text-center text-sm text-gray-500">
+          Need help? Contact us at{' '}
+          <a
+            href={`mailto:${config.email}`}
+            className="underline"
+            style={{ color: config.primaryColor }}
+          >
+            {config.email}
+          </a>
+        </p>
+      </main>
+
+      {/* Footer */}
+      <footer className="mt-auto border-t border-gray-200 bg-white py-6">
+        <div className="mx-auto max-w-7xl px-4 text-center text-sm text-gray-500 sm:px-6 lg:px-8">
+          <p>&copy; {new Date().getFullYear()} {config.name}. Powered by OMS.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
