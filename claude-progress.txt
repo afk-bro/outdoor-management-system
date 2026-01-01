@@ -467,3 +467,84 @@ Includes:
 1. Continue with booking wizard steps 2-7
 2. Implement resource management (Test #19)
 3. Implement drag-and-drop booking move (Test #11)
+
+---
+
+## Session 6: Booking Wizard Step 2 Dynamic Fields
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Test #24: Public Booking Wizard Step 2 - Dynamic Fields (PASSING)
+- Enhanced Step 2 with `booking_field_schema` support
+- **Dynamic Field Types Implemented**:
+  - `text` - Basic text input
+  - `number` - Numeric input with min/max validation
+  - `select` - Dropdown with options
+  - `checkbox` - Boolean toggle with inline label
+  - `textarea` - Multi-line text input
+
+- **Resource Type Schemas Created**:
+  - **Tent Campsite**:
+    - Tent Size (select: Small/Medium/Large)
+    - Number of Tents (number: 1-3)
+    - Firewood delivery (checkbox)
+  - **RV Site**:
+    - RV Length in feet (number: 15-45)
+    - Electric Service (select: 30 Amp/50 Amp)
+    - Has slide-outs (checkbox)
+    - Special Requests (textarea)
+  - **Rustic Cabin**:
+    - Estimated Arrival Time (select: Early/Afternoon/Evening/Late)
+    - Needs bedding/linens (checkbox)
+
+- **Features Implemented**:
+  - Dynamic fields appear when resource type is selected
+  - Fields cleared when switching between types
+  - Validation for required fields with error display
+  - Field values persist when navigating back from Step 3
+  - Help text displayed for fields that have it
+  - Required fields marked with red asterisk
+
+- **Validation Logic Added**:
+  - Required field validation
+  - Number field min/max validation
+  - Error messages cleared when fields updated
+
+### Files Created/Modified:
+1. `src/components/booking/steps/Step2ResourceType.tsx` - Major update with dynamic fields
+2. `src/components/booking/BookingWizard.tsx` - Added validation logic for dynamic fields
+3. `feature_list.json` - Updated Test #24 to passing
+
+### Tests Passing: 9/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+
+### Verification Completed:
+- Verified resource type selection displays dynamic fields
+- Verified different resource types show different fields
+- Verified validation errors appear for required fields
+- Verified filling fields clears validation errors
+- Verified Continue advances to Step 3
+- Verified Back button returns to Step 2 with values retained
+
+### Next Steps for Future Sessions:
+1. Implement Step 3: Resource selection with pricing (Test #25)
+2. Implement Step 4: Extras selection (Test #26)
+3. Continue with remaining booking wizard steps
+4. Implement resource management (Test #19)
+5. Implement drag-and-drop booking move (Test #11)
+
+### Technical Notes:
+- Dynamic fields stored in `resourceTypeAttributes` object
+- Validation errors use `attr_` prefix for dynamic field keys
+- DynamicFieldInput component handles all field type rendering
+- Resource types exported from Step2ResourceType for validation in BookingWizard
