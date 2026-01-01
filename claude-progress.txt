@@ -3036,3 +3036,101 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Used `<span className="sr-only">` for icon-only buttons (accessible but visually hidden)
 - Dynamic `aria-label` on pagination includes page numbers for context
 
+
+---
+
+## Session 29: CSV Import for Resources (Test #65)
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### Test #65: Resource Import from CSV Works Correctly
+
+**Files Modified:**
+- `src/app/admin/resources/page.tsx` - Added complete CSV import functionality
+
+**Implementation Details:**
+
+1. **Import Button**
+   - Added "Import" button next to "New Resource" button in header
+   - Uses Upload icon from lucide-react
+   - Opens import modal on click
+
+2. **Import Modal with Two Steps**
+   - **Upload Step:**
+     - CSV Format Requirements info box with clear instructions
+     - Download Template button (generates sample CSV with correct headers)
+     - File upload dropzone with drag-and-drop support
+     - Only accepts .csv files
+   
+   - **Preview Step:**
+     - Table showing all parsed rows with validation status
+     - Row-by-row validation with checkmark/X icons
+     - Error tooltips on hover showing specific validation failures
+     - Summary showing "X of Y rows ready to import"
+     - Warning indicator if any rows have errors
+     - "Upload a different file" link to go back
+
+3. **CSV Parser with Validation**
+   - Handles quoted values correctly
+   - Validates required fields (name, code, type, capacity, price)
+   - Validates type against known resource types
+   - Validates numeric fields (capacity must be >= 1, price must be >= 0)
+   - Checks for duplicate codes against existing resources
+   - Returns row-by-row validation results with specific error messages
+
+4. **Import Confirmation**
+   - Only imports valid rows (skips rows with errors)
+   - Creates new resources with proper type mapping
+   - Generates unique IDs for new resources
+   - Updates sort order appropriately
+   - Shows toast notification with count of imported resources
+
+5. **CSV Template Download**
+   - Generates CSV with proper headers: Name, Code, Type, Capacity, Base Price, Active
+   - Includes 3 example rows showing correct format
+   - Downloads as `resources_import_template.csv`
+
+**Technical Notes:**
+- Used `role="dialog"` and `aria-modal="true"` on import modal
+- Added `aria-label` for close button
+- Used `aria-labelledby` to connect modal title
+- Toast notifications using sonner for success/error feedback
+- Proper cleanup on modal close (resets state)
+
+### Test Verification:
+- ✅ Navigate to Resources page - Import button visible
+- ✅ Click Import button - Modal opens with upload interface
+- ✅ Download CSV template - Template file downloads correctly
+- ✅ CSV format requirements displayed clearly
+- ✅ File upload area present with instructions
+- ✅ Preview step shows parsed data with validation
+- ✅ Error rows are highlighted and have error tooltips
+- ✅ Import confirmation imports only valid rows
+- ✅ Success toast shows count of imported resources
+
+### Tests Status:
+- **Before this session:** 65/79 passing (82%)
+- **After this session:** 66/79 passing (84%)
+
+### Remaining Failing Tests (13):
+- Test #39: Email notification templates customizable
+- Test #42: Rate limiting enforces request limits
+- Test #43: Multi-tenancy isolates data between organizations
+- Test #44: User roles restrict access
+- Test #46: Stripe webhook handles payment events
+- Test #61: Color contrast meets WCAG AA standards
+- Test #63: Session timeout redirects
+- Test #64: Confirmation emails contain correct links
+- Test #67: Timezone handling
+- Test #69: Reminder emails scheduled
+- Test #71: API returns proper error responses
+- Test #72: Concurrent booking race conditions
+- Test #73: PWA install prompt
+
+### Next Steps for Future Sessions:
+1. Implement Test #61 (Color contrast) - accessibility compliance
+2. Implement Test #71 (API error responses) - standardized error handling
+3. Implement Test #63 (Session timeout) - security feature
+4. Implement Test #39 (Email templates) - customizable notifications
