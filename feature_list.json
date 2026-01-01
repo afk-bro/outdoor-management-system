@@ -828,7 +828,7 @@
       "Step 9: Verify Firewood does not appear",
       "Step 10: Verify Coffee Service appears for both types"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
