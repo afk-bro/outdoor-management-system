@@ -8,6 +8,8 @@ import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType'
 import { Step3ResourceSelect } from './steps/Step3ResourceSelect';
 import { Step4Extras } from './steps/Step4Extras';
 import { Step5GuestDetails } from './steps/Step5GuestDetails';
+import { Step6Payment } from './steps/Step6Payment';
+import { Step7Confirmation } from './steps/Step7Confirmation';
 
 export interface BookingState {
   // Step 1: Dates
@@ -65,10 +67,18 @@ interface BookingWizardProps {
   slug: string;
 }
 
+// Generate a confirmation number
+function generateConfirmationNumber(): string {
+  const year = new Date().getFullYear();
+  const random = Math.floor(Math.random() * 900000) + 100000;
+  return `BK-${year}-${random}`;
+}
+
 export function BookingWizard({ config, slug }: BookingWizardProps) {
   const [currentStep, setCurrentStep] = useState(0);
   const [bookingState, setBookingState] = useState<BookingState>(initialBookingState);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirmationNumber, setConfirmationNumber] = useState<string>('');
 
   const updateBookingState = useCallback((updates: Partial<BookingState>) => {
     setBookingState((prev) => ({ ...prev, ...updates }));
@@ -189,6 +199,14 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
     window.scrollTo(0, 0);
   }, []);
 
+  // Handle payment completion - generate confirmation number and move to confirmation step
+  const handlePaymentComplete = useCallback(() => {
+    const newConfirmationNumber = generateConfirmationNumber();
+    setConfirmationNumber(newConfirmationNumber);
+    setCurrentStep(6); // Move to confirmation step
+    window.scrollTo(0, 0);
+  }, []);
+
   const renderStepContent = () => {
     switch (currentStep) {
       case 0:
@@ -234,6 +252,25 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
+          />
+        );
+      case 5:
+        return (
+          <Step6Payment
+            config={config}
+            bookingState={bookingState}
+            updateBookingState={updateBookingState}
+            errors={errors}
+            onPaymentComplete={handlePaymentComplete}
+          />
+        );
+      case 6:
+        return (
+          <Step7Confirmation
+            config={config}
+            bookingState={bookingState}
+            confirmationNumber={confirmationNumber}
+            slug={slug}
           />
         );
       default:
@@ -325,34 +362,50 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
         <div className="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
           {renderStepContent()}
 
-          {/* Navigation Buttons */}
-          <div className="mt-10 flex justify-between border-t border-gray-100 pt-6">
-            {currentStep > 0 ? (
+          {/* Navigation Buttons - Hidden on confirmation step and payment step (has its own Pay button) */}
+          {currentStep < 5 && (
+            <div className="mt-10 flex justify-between border-t border-gray-100 pt-6">
+              {currentStep > 0 ? (
+                <button
+                  type="button"
+                  onClick={goToPreviousStep}
+                  className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                  Back
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <button
+                type="button"
+                onClick={goToNextStep}
+                className="inline-flex items-center gap-2 rounded-xl px-8 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-4"
+                style={{
+                  backgroundColor: config.primaryColor,
+                  '--tw-ring-color': `${config.primaryColor}30`,
+                } as React.CSSProperties}
+              >
+                Continue
+                <ArrowRight className="h-5 w-5" />
+              </button>
+            </div>
+          )}
+
+          {/* Payment step - show back button only */}
+          {currentStep === 5 && (
+            <div className="mt-10 border-t border-gray-100 pt-6">
               <button
                 type="button"
                 onClick={goToPreviousStep}
                 className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300"
               >
                 <ArrowLeft className="h-5 w-5" />
-                Back
+                Back to Guest Details
               </button>
-            ) : (
-              <div />
-            )}
-
-            <button
-              type="button"
-              onClick={goToNextStep}
-              className="inline-flex items-center gap-2 rounded-xl px-8 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-4"
-              style={{
-                backgroundColor: config.primaryColor,
-                '--tw-ring-color': `${config.primaryColor}30`,
-              } as React.CSSProperties}
-            >
-              Continue
-              <ArrowRight className="h-5 w-5" />
-            </button>
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Help Text */}

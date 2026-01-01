@@ -1,0 +1,488 @@
+'use client';
+
+import { useState } from 'react';
+import { CreditCard, Lock, AlertCircle, Check, Loader2, Info } from 'lucide-react';
+import { OrganizationConfig } from '@/lib/data/mock-organizations';
+import { BookingState } from '../BookingWizard';
+import { mockResourceTypes } from './Step2ResourceType';
+import { mockResources } from './Step3ResourceSelect';
+import { mockExtras } from './Step4Extras';
+
+interface Step6PaymentProps {
+  config: OrganizationConfig;
+  bookingState: BookingState;
+  updateBookingState: (updates: Partial<BookingState>) => void;
+  errors: Record<string, string>;
+  onPaymentComplete: () => void;
+}
+
+export function Step6Payment({
+  config,
+  bookingState,
+  errors,
+  onPaymentComplete,
+}: Step6PaymentProps) {
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
+  const [cardName, setCardName] = useState('');
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+
+  // Get selected resource type
+  const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
+
+  // Get selected resource (if specific)
+  const selectedResource = bookingState.resourceId
+    ? mockResources.find((r) => r.id === bookingState.resourceId)
+    : null;
+
+  // Calculate number of nights
+  const nights =
+    bookingState.checkInDate && bookingState.checkOutDate
+      ? Math.ceil(
+          (new Date(bookingState.checkOutDate).getTime() -
+            new Date(bookingState.checkInDate).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      : 1;
+
+  // Get base price (from selected resource or resource type default)
+  const basePrice = selectedResource?.basePrice || selectedType?.basePrice || 0;
+
+  // Calculate stay cost
+  const stayCost = basePrice * nights;
+
+  // Calculate extras cost
+  const extrasCost = bookingState.extras.reduce((total, item) => {
+    const extra = mockExtras.find((e) => e.id === item.id);
+    return total + (extra?.price || 0) * item.quantity;
+  }, 0);
+
+  // Calculate totals
+  const subtotal = stayCost + extrasCost;
+  const taxRate = 0.08; // 8% tax
+  const taxes = subtotal * taxRate;
+  const total = subtotal + taxes;
+
+  // Format card number with spaces
+  const formatCardNumber = (value: string) => {
+    const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
+    const matches = v.match(/\d{4,16}/g);
+    const match = (matches && matches[0]) || '';
+    const parts = [];
+
+    for (let i = 0, len = match.length; i < len; i += 4) {
+      parts.push(match.substring(i, i + 4));
+    }
+
+    if (parts.length) {
+      return parts.join(' ');
+    } else {
+      return value;
+    }
+  };
+
+  // Format expiry date
+  const formatExpiry = (value: string) => {
+    const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
+    if (v.length >= 2) {
+      return v.substring(0, 2) + '/' + v.substring(2, 4);
+    }
+    return v;
+  };
+
+  // Validate card details
+  const validateCard = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    // Validate card number (simple check - in production use Stripe)
+    const cleanCardNumber = cardNumber.replace(/\s/g, '');
+    if (!cleanCardNumber) {
+      newErrors.cardNumber = 'Card number is required';
+    } else if (cleanCardNumber.length < 13 || cleanCardNumber.length > 19) {
+      newErrors.cardNumber = 'Please enter a valid card number';
+    }
+
+    // Validate expiry
+    if (!cardExpiry) {
+      newErrors.cardExpiry = 'Expiry date is required';
+    } else {
+      const [month, year] = cardExpiry.split('/');
+      const currentYear = new Date().getFullYear() % 100;
+      const currentMonth = new Date().getMonth() + 1;
+      if (!month || !year || parseInt(month) < 1 || parseInt(month) > 12) {
+        newErrors.cardExpiry = 'Invalid expiry date';
+      } else if (
+        parseInt(year) < currentYear ||
+        (parseInt(year) === currentYear && parseInt(month) < currentMonth)
+      ) {
+        newErrors.cardExpiry = 'Card has expired';
+      }
+    }
+
+    // Validate CVC
+    if (!cardCvc) {
+      newErrors.cardCvc = 'CVC is required';
+    } else if (cardCvc.length < 3 || cardCvc.length > 4) {
+      newErrors.cardCvc = 'Invalid CVC';
+    }
+
+    // Validate name
+    if (!cardName.trim()) {
+      newErrors.cardName = 'Name on card is required';
+    }
+
+    setCardErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  // Handle payment submission
+  const handlePayment = async () => {
+    setPaymentError('');
+
+    if (!validateCard()) {
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // Simulate payment processing delay
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+
+      // In demo mode, accept test card numbers
+      const cleanCardNumber = cardNumber.replace(/\s/g, '');
+
+      // Check for test card numbers (Stripe test cards)
+      const testCards = [
+        '4242424242424242', // Success
+        '4000056655665556', // Success (Visa Debit)
+        '5555555555554444', // Success (Mastercard)
+        '378282246310005',  // Success (Amex)
+      ];
+
+      const declineCards = [
+        '4000000000000002', // Decline
+        '4000000000009995', // Insufficient funds
+      ];
+
+      if (declineCards.includes(cleanCardNumber)) {
+        throw new Error('Your card was declined. Please try a different card.');
+      }
+
+      // Accept test cards or any card starting with 4 (visa) in demo mode
+      if (!testCards.includes(cleanCardNumber) && !cleanCardNumber.startsWith('4')) {
+        // Still accept but show demo notice
+        console.log('Demo mode: Accepting non-test card');
+      }
+
+      // Payment successful - trigger callback
+      onPaymentComplete();
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : 'Payment failed. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <div>
+      <h2 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">Payment</h2>
+      <p className="mt-2 text-gray-600">Complete your reservation with secure payment.</p>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+        {/* Payment Form */}
+        <div>
+          {/* Demo Mode Notice */}
+          <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <Info className="h-5 w-5 flex-shrink-0 text-amber-600" />
+            <div className="text-sm text-amber-800">
+              <p className="font-medium">Demo Mode</p>
+              <p className="mt-1">
+                Use test card <span className="font-mono font-medium">4242 4242 4242 4242</span> with
+                any future expiry date and any CVC.
+              </p>
+            </div>
+          </div>
+
+          {/* Payment Error */}
+          {(paymentError || errors.payment) && (
+            <div className="mb-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              {paymentError || errors.payment}
+            </div>
+          )}
+
+          {/* Card Form */}
+          <div className="rounded-xl border border-gray-200 bg-white p-6">
+            <div className="flex items-center gap-2 mb-6">
+              <Lock className="h-4 w-4 text-gray-400" />
+              <span className="text-sm text-gray-500">Secure payment</span>
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs text-gray-400">Powered by</span>
+                <span className="font-semibold text-gray-600">Stripe</span>
+              </div>
+            </div>
+
+            {/* Card Number */}
+            <div className="mb-4">
+              <label htmlFor="cardNumber" className="block text-sm font-medium text-gray-700">
+                Card Number
+              </label>
+              <div className="relative mt-1">
+                <CreditCard className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  id="cardNumber"
+                  value={cardNumber}
+                  onChange={(e) => {
+                    setCardNumber(formatCardNumber(e.target.value));
+                    setCardErrors((prev) => ({ ...prev, cardNumber: '' }));
+                  }}
+                  placeholder="4242 4242 4242 4242"
+                  maxLength={19}
+                  className={`block w-full rounded-lg border py-3 pl-12 pr-4 font-mono shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                    cardErrors.cardNumber
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                  }`}
+                  aria-invalid={cardErrors.cardNumber ? 'true' : 'false'}
+                />
+              </div>
+              {cardErrors.cardNumber && (
+                <p className="mt-1 text-sm text-red-600">{cardErrors.cardNumber}</p>
+              )}
+            </div>
+
+            {/* Expiry and CVC */}
+            <div className="mb-4 grid grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="cardExpiry" className="block text-sm font-medium text-gray-700">
+                  Expiry Date
+                </label>
+                <input
+                  type="text"
+                  id="cardExpiry"
+                  value={cardExpiry}
+                  onChange={(e) => {
+                    setCardExpiry(formatExpiry(e.target.value));
+                    setCardErrors((prev) => ({ ...prev, cardExpiry: '' }));
+                  }}
+                  placeholder="MM/YY"
+                  maxLength={5}
+                  className={`mt-1 block w-full rounded-lg border py-3 px-4 font-mono shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                    cardErrors.cardExpiry
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                  }`}
+                  aria-invalid={cardErrors.cardExpiry ? 'true' : 'false'}
+                />
+                {cardErrors.cardExpiry && (
+                  <p className="mt-1 text-sm text-red-600">{cardErrors.cardExpiry}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="cardCvc" className="block text-sm font-medium text-gray-700">
+                  CVC
+                </label>
+                <input
+                  type="text"
+                  id="cardCvc"
+                  value={cardCvc}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/[^0-9]/g, '');
+                    setCardCvc(v.substring(0, 4));
+                    setCardErrors((prev) => ({ ...prev, cardCvc: '' }));
+                  }}
+                  placeholder="123"
+                  maxLength={4}
+                  className={`mt-1 block w-full rounded-lg border py-3 px-4 font-mono shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                    cardErrors.cardCvc
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                  }`}
+                  aria-invalid={cardErrors.cardCvc ? 'true' : 'false'}
+                />
+                {cardErrors.cardCvc && (
+                  <p className="mt-1 text-sm text-red-600">{cardErrors.cardCvc}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Name on Card */}
+            <div className="mb-6">
+              <label htmlFor="cardName" className="block text-sm font-medium text-gray-700">
+                Name on Card
+              </label>
+              <input
+                type="text"
+                id="cardName"
+                value={cardName}
+                onChange={(e) => {
+                  setCardName(e.target.value);
+                  setCardErrors((prev) => ({ ...prev, cardName: '' }));
+                }}
+                placeholder="John Smith"
+                className={`mt-1 block w-full rounded-lg border py-3 px-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                  cardErrors.cardName
+                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                    : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                }`}
+                aria-invalid={cardErrors.cardName ? 'true' : 'false'}
+              />
+              {cardErrors.cardName && (
+                <p className="mt-1 text-sm text-red-600">{cardErrors.cardName}</p>
+              )}
+            </div>
+
+            {/* Pay Button */}
+            <button
+              type="button"
+              onClick={handlePayment}
+              disabled={isProcessing}
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:scale-[1.02] hover:shadow-xl focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-70"
+              style={{
+                backgroundColor: config.primaryColor,
+                '--tw-ring-color': `${config.primaryColor}30`,
+              } as React.CSSProperties}
+            >
+              {isProcessing ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <Lock className="h-5 w-5" />
+                  Pay ${total.toFixed(2)}
+                </>
+              )}
+            </button>
+
+            {/* Security Note */}
+            <p className="mt-4 text-center text-xs text-gray-500">
+              Your payment information is encrypted and secure. We never store your full card
+              details.
+            </p>
+          </div>
+        </div>
+
+        {/* Order Summary */}
+        <div>
+          <div className="sticky top-24 rounded-xl border border-gray-200 bg-gray-50 p-6">
+            <h3 className="font-semibold text-gray-900">Order Summary</h3>
+
+            {/* Resource Info */}
+            <div className="mt-4 pb-4 border-b border-gray-200">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">{selectedType?.name}</span>
+                <span className="font-medium text-gray-900">
+                  {selectedResource?.name || 'Any Available'}
+                </span>
+              </div>
+              <div className="mt-1 text-sm text-gray-500">
+                {new Date(bookingState.checkInDate).toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                })}{' '}
+                -{' '}
+                {new Date(bookingState.checkOutDate).toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                })}
+              </div>
+              <div className="mt-1 text-sm text-gray-500">
+                {bookingState.adults} adult{bookingState.adults !== 1 ? 's' : ''}
+                {bookingState.children > 0 &&
+                  `, ${bookingState.children} child${bookingState.children !== 1 ? 'ren' : ''}`}
+              </div>
+            </div>
+
+            {/* Price Breakdown */}
+            <div className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-600">
+                  ${basePrice.toFixed(2)} x {nights} night{nights !== 1 ? 's' : ''}
+                </span>
+                <span className="text-gray-900">${stayCost.toFixed(2)}</span>
+              </div>
+
+              {/* Extras */}
+              {bookingState.extras.length > 0 && (
+                <>
+                  <div className="pt-2 border-t border-gray-200">
+                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                      Extras
+                    </span>
+                  </div>
+                  {bookingState.extras.map((item) => {
+                    const extra = mockExtras.find((e) => e.id === item.id);
+                    if (!extra) return null;
+                    return (
+                      <div key={item.id} className="flex justify-between">
+                        <span className="text-gray-600">
+                          {extra.name} x {item.quantity}
+                        </span>
+                        <span className="text-gray-900">
+                          ${(extra.price * item.quantity).toFixed(2)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+
+              {/* Subtotal */}
+              <div className="flex justify-between border-t border-gray-200 pt-2">
+                <span className="text-gray-600">Subtotal</span>
+                <span className="text-gray-900">${subtotal.toFixed(2)}</span>
+              </div>
+
+              {/* Taxes */}
+              <div className="flex justify-between">
+                <span className="text-gray-600">Taxes & fees (8%)</span>
+                <span className="text-gray-900">${taxes.toFixed(2)}</span>
+              </div>
+
+              {/* Total */}
+              <div className="flex justify-between border-t border-gray-200 pt-3">
+                <span className="font-semibold text-gray-900">Total</span>
+                <span
+                  className="text-xl font-bold"
+                  style={{ color: config.primaryColor }}
+                >
+                  ${total.toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            {/* Guest Info Summary */}
+            <div className="mt-6 pt-4 border-t border-gray-200">
+              <h4 className="text-sm font-medium text-gray-900">Guest Information</h4>
+              <div className="mt-2 space-y-1 text-sm text-gray-600">
+                <p>
+                  {bookingState.guestFirstName} {bookingState.guestLastName}
+                </p>
+                <p>{bookingState.guestEmail}</p>
+                <p>{bookingState.guestPhone}</p>
+              </div>
+            </div>
+
+            {/* Confirmation will be sent notice */}
+            <div className="mt-4 flex items-start gap-2 rounded-lg bg-white p-3 border border-gray-200">
+              <Check className="h-5 w-5 text-green-500 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-gray-600">
+                A confirmation email will be sent to{' '}
+                <span className="font-medium">{bookingState.guestEmail}</span> after payment.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

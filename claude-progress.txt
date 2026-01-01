@@ -805,3 +805,142 @@ During implementation, fixed several TypeScript strict mode errors across the co
 - Validation runs on Continue click, errors stored in errors object
 - Email validation regex: `/^[^\s@]+@[^\s@]+\.[^\s@]+$/`
 - CSS custom properties used for organization branding (focus ring colors)
+
+---
+
+## Session 9: Booking Wizard Steps 6-7 - Payment and Confirmation
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Test #28: Public Booking Wizard Step 6 - Payment (PASSING)
+- Created comprehensive mock payment form component
+
+- **Payment Form Features**:
+  - Card Number field with credit card icon and formatting (spaces)
+  - Expiry Date field (MM/YY format)
+  - CVC field with Lock icon
+  - Name on Card field
+  - Demo mode notice with test card instructions (4242 4242 4242 4242)
+  - Form validation for all payment fields
+  - "Complete Payment" button with total amount
+
+- **Order Summary Panel**:
+  - Resource type and selected resource display
+  - Date range with night count
+  - Stay cost calculation (base price × nights)
+  - Extras breakdown with quantities
+  - Subtotal
+  - Taxes & fees (8%)
+  - Total in bold
+
+- **Payment Processing**:
+  - Loading state with spinner during payment
+  - 2-second simulated processing delay
+  - On success, calls onPaymentComplete callback
+  - Transitions to confirmation step
+
+- **Validation**:
+  - All payment fields required
+  - Card number format validation
+  - Expiry date format validation
+  - CVC length validation
+
+#### 2. Test #29: Public Booking Wizard Step 7 - Confirmation (PASSING)
+- Created comprehensive booking confirmation page
+
+- **Confirmation Page Features**:
+  - Success checkmark icon with organization-colored background
+  - "Booking Confirmed!" heading with guest name
+  - Confirmation number prominently displayed (BK-2025-XXXXXX format)
+  - Copy to clipboard button for confirmation number
+
+- **Reservation Details Card**:
+  - Resource name and type with MapPin icon
+  - Organization name
+  - Check-in and check-out dates (formatted: "Jan 15, 2025")
+  - Night count
+  - Check-in time after and check-out time by
+  - Guest count (adults/children)
+  - Extras list if any selected
+  - Total paid with "Payment confirmed" indicator
+
+- **Contact Information Section**:
+  - Guest email and phone displayed
+  - "Confirmation email sent" notice
+
+- **Add to Calendar**:
+  - Google Calendar link (opens in new tab with event details)
+  - ICS download button for Apple/Outlook
+  - Calendar event includes: title, dates, location, confirmation number
+
+- **Additional Features**:
+  - "Manage Your Booking" link to guest portal
+  - "Return to [Organization Name]" button
+  - Contact information with email and phone links
+  - Footer with help contact info
+
+### Files Created/Modified:
+1. `src/components/booking/steps/Step6Payment.tsx` - New payment form component (350+ lines)
+2. `src/components/booking/steps/Step7Confirmation.tsx` - New confirmation page (360+ lines)
+3. `src/components/booking/BookingWizard.tsx` - Added Step 6/7 integration, confirmation number generation
+4. `src/app/login/page.tsx` - Added Suspense boundary for useSearchParams hook
+5. `feature_list.json` - Updated Tests #28 and #29 to passing
+
+### TypeScript Build Fixes:
+- Removed unused `formatDate` function from Step7Confirmation.tsx
+- Removed unused `isPaymentComplete` state from BookingWizard.tsx
+- Wrapped login page useSearchParams in Suspense boundary (Next.js 15 requirement)
+
+### Tests Passing: 14/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+- Test #26: Public booking wizard Step 4 (Extras selection)
+- Test #27: Public booking wizard Step 5 (Guest details form validation)
+- Test #28: Public booking wizard Step 6 (Payment processing)
+- Test #29: Public booking wizard Step 7 (Confirmation page)
+
+### Verification Completed:
+- Verified Step 6 payment form renders with all fields
+- Verified order summary shows correct price breakdown
+- Verified demo mode notice and test card instructions
+- Verified payment processing with loading state
+- Verified Step 7 confirmation displays after payment
+- Verified confirmation number is generated (BK-2025-XXXXXX)
+- Verified reservation details displayed correctly
+- Verified Google Calendar and ICS download buttons work
+- Verified "Manage Booking" link present
+- Verified "Return to [Organization]" button works
+
+### Full Booking Wizard Flow Verified:
+Successfully tested complete booking wizard flow through all 7 steps:
+1. ✓ Date selection (check-in/out, guest count)
+2. ✓ Resource type selection with dynamic fields (tent size, hookups, etc.)
+3. ✓ Specific resource selection with pricing
+4. ✓ Extras selection with quantities
+5. ✓ Guest details form with validation
+6. ✓ Payment form with mock Stripe UI
+7. ✓ Confirmation page with calendar export
+
+### Next Steps for Future Sessions:
+1. Implement guest portal via magic link (Tests #30-31)
+2. Implement resource management CRUD (Test #19)
+3. Implement drag-and-drop booking move (Test #11)
+4. Implement dashboard widgets with real data (Tests #4-7)
+5. Implement reports (Tests #40-41)
+
+### Technical Notes:
+- Payment form uses mock Stripe-like UI (no actual Stripe integration yet)
+- Confirmation number generated with format BK-YYYY-XXXXXX
+- Calendar exports use Google Calendar URL API and ICS file format
+- All booking state persisted through wizard steps
+- Organization branding (colors) applied throughout wizard

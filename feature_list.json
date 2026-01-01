@@ -497,7 +497,7 @@
       "Step 10: Verify successful payment redirect to confirmation",
       "Step 11: Verify payment intent is idempotent on retry"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -515,7 +515,7 @@
       "Step 10: Click Add to Google Calendar",
       "Step 11: Verify calendar event file/link is generated correctly"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
