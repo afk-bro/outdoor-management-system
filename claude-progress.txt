@@ -2192,3 +2192,62 @@ Systematically verified multiple style tests that were already implemented but n
 4. Continue with remaining functional tests
 
 ---
+
+## Session 19 (continued): Pricing Engine Implementation
+
+### Completed Tasks:
+
+#### 2. Tests #34 & #35: Pricing Engine with Modifiers and Discounts (BOTH PASSING)
+- Created comprehensive pricing engine at `/src/lib/engines/pricing.ts`
+
+**Pricing Engine Features Implemented**:
+- `calculatePricing()` - Main function to calculate booking price
+- `getNightlyRate()` - Get detailed rate for a single night
+- `calculateSimplePrice()` - Convenience function
+- Weekend night detection (Friday and Saturday nights)
+- Weekend multiplier (1.5× on weekends)
+- Seasonal pricing rules (Summer, Holiday rates)
+- Length-of-stay discounts (10% off for 7+ nights)
+- Extra guest fees
+- Tax calculation (8% default)
+
+**Pricing Rules Supported**:
+- Standard Rate: $100/night base, 1.5× weekend, 10% discount for 7+ nights
+- Summer Season (Jun-Aug): $120/night base
+- Holiday Peak (December): $150/night base
+
+**API Route Created**:
+- POST `/api/pricing` - Calculate pricing for a booking
+
+**Test Page Created**:
+- `/admin/pricing-test` - Interactive UI with 7 test scenarios
+- Visual price breakdown with line items
+- Shows applied pricing rule details
+
+**Verification Completed**:
+- Test #1: Weeknights (2 nights) = $200 base ✓
+- Test #2: Weekend (2 nights) = $300 base (1.5× applied) ✓
+- Test #3: Summer weeknights = $240 base ✓
+- Test #4: Summer weekend = $360 base ✓
+- Test #5: Extra guests = $230 base (includes guest fees) ✓
+- Test #6: 7-night discount = $720 base (10% off applied) ✓
+- Test #7: 5-night no discount = $500 base ✓
+
+### Files Created:
+1. `src/lib/engines/pricing.ts` - Pricing engine implementation (~400 lines)
+2. `src/app/api/pricing/route.ts` - Pricing API endpoint
+3. `src/app/admin/pricing-test/page.tsx` - Pricing test page UI (~400 lines)
+
+### Tests Passing: 52/79 (66%)
+- All previous 50 tests
+- Test #34: Pricing engine calculates correct totals with modifiers
+- Test #35: Pricing engine applies length-of-stay discounts
+
+### Technical Notes:
+- Weekend detection uses JavaScript Date.getDay() (5=Friday, 6=Saturday)
+- Pricing rules support seasonal ranges with month wrap-around
+- Discounts stack with other modifiers (weekend + discount)
+- Price breakdown shows each component as separate line item
+- 8% tax applied to subtotal
+
+---

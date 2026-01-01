@@ -600,7 +600,7 @@
       "Step 9: Verify both seasonal and weekend modifiers apply",
       "Step 10: Add extra guest fee and verify calculation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -616,7 +616,7 @@
       "Step 8: Verify price breakdown shows discount line item",
       "Step 9: Verify discount stacks correctly with other modifiers"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

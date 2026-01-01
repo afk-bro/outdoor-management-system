@@ -8,3 +8,10 @@ export {
   isResourceAvailable,
   mockData as availabilityMockData,
 } from './availability';
+
+export {
+  calculatePricing,
+  getNightlyRate,
+  calculateSimplePrice,
+  pricingMockData,
+} from './pricing';
