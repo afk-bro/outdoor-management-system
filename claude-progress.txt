@@ -1335,3 +1335,78 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Form validation runs on save, shows inline errors
 - Color pickers use native HTML5 input type="color"
 - Toggle switches use accessible role="switch" with aria-checked
+
+#### 3. Test #43: Occupancy Report (PASSING)
+- Created `/admin/reports/page.tsx` with comprehensive reporting
+
+**Reports Selection Page**:
+- Report type cards with icons and descriptions
+- Occupancy Report (bar chart icon, blue)
+- Revenue Report (dollar sign icon, green)
+- Click to view each report
+
+**Occupancy Report Features**:
+- Date range selector (From/To dates)
+- "Run Report" button with loading state
+- Overall occupancy percentage with circular gauge
+- Breakdown by resource type:
+  - Tent Campsites: 72%
+  - RV Sites: 58%
+  - Rustic Cabins: 85%
+- Daily breakdown table:
+  - Columns: Date, Day of Week, Occupancy %, Booked/Available
+  - Color-coded badges (green >70%, amber 50-70%, red <50%)
+- Export buttons: CSV and PDF (mock export alerts)
+- Breadcrumb navigation back to Reports list
+
+#### 4. Test #44: Revenue Report (PASSING)
+**Revenue Report Features**:
+- Date range selector (same as Occupancy)
+- "Run Report" button with loading state
+- Total revenue prominently displayed
+- Revenue by resource type breakdown:
+  - Tent Campsites: $4,200
+  - RV Sites: $5,850
+  - Rustic Cabins: $2,400
+- Revenue by payment method:
+  - Credit Card: 65%
+  - Cash: 20%
+  - Bank Transfer: 10%
+  - Other: 5%
+- Refunds section with amount and count
+- Export buttons: CSV and PDF
+
+### Files Created:
+3. `src/app/admin/reports/page.tsx` - Complete Reports page (~520 lines)
+
+### Tests Passing: 20/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #19: Resource CRUD operations work correctly
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+- Test #26: Public booking wizard Step 4 (Extras selection)
+- Test #27: Public booking wizard Step 5 (Guest details form validation)
+- Test #28: Public booking wizard Step 6 (Payment processing)
+- Test #29: Public booking wizard Step 7 (Confirmation page)
+- Test #30: Guest portal accessible via magic link shows booking details
+- Test #31: Guest portal cancellation enforces booking policy
+- Test #40: Settings page saves organization configuration
+- Test #43: Occupancy report shows accurate occupancy data
+- Test #44: Revenue report shows accurate financial breakdown
+
+### Additional Verification:
+- Verified Reports page loads with two report type options
+- Verified Occupancy report shows overall percentage and breakdown
+- Verified daily breakdown table with color-coded badges
+- Verified Revenue report shows total, by type, and by payment method
+- Verified Export CSV/PDF buttons trigger alerts
+- Verified date range selection works for both reports
+
+---

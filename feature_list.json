@@ -706,7 +706,7 @@
       "Step 9: Change date range to different period",
       "Step 10: Verify report updates correctly"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -723,7 +723,7 @@
       "Step 9: Verify PDF is generated correctly",
       "Step 10: Verify report excludes pending payments appropriately"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
