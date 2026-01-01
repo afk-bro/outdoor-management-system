@@ -1188,3 +1188,150 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Filtering uses computed filteredResources based on searchQuery, typeFilter, statusFilter
 - Modal system reuses pattern from other admin pages
 - ResourceTypeIcon component maps type IDs to Lucide icons
+
+---
+
+## Session 11: Blocks Management and Settings Pages
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Blocks Management Page (New)
+- Created `/admin/blocks/page.tsx` with comprehensive block management
+
+**Block Types Supported**:
+- Maintenance (scheduled repairs)
+- Closure (temporary closures)
+- Private Hold (reserved for private use)
+- Buffer (system-generated buffer time)
+
+**Block Scopes**:
+- Specific Resource (single resource blocked)
+- Resource Type (all resources of a type blocked)
+- Organization-wide (all resources blocked)
+
+**Features Implemented**:
+- Block list with color-coded type indicators
+- Summary cards (total, active/upcoming, maintenance, org-wide)
+- Search by reason or notes
+- Filter by block type and scope
+- Create block modal with:
+  - Block type selection (visual grid)
+  - Scope toggle buttons
+  - Dynamic resource/type selection based on scope
+  - Date range picker
+  - Reason code input
+  - Notes textarea
+- Edit block functionality
+- Delete block with confirmation modal
+- Past blocks shown with reduced opacity
+
+#### 2. Test #40: Settings Page (PASSING)
+- Created `/admin/settings/page.tsx` with 6 configuration tabs
+
+**Identity Tab**:
+- Organization name
+- URL slug with preview
+- Contact email
+- Phone number
+- Address
+- Website
+- Timezone selector
+
+**Booking Tab**:
+- Check-in time
+- Check-out time
+- Minimum advance booking days
+- Maximum advance booking days
+- Default booking status
+- Deposit percentage
+- Allow instant confirmation toggle
+- Require deposit toggle
+
+**UI Labels Tab**:
+- Resource singular/plural labels
+- Guest singular/plural labels
+- Check-in/check-out labels
+- Booking label
+- Info banner explaining customization
+
+**Branding Tab**:
+- Primary color picker with hex input
+- Accent color picker with hex input
+- Logo URL input with placeholder
+- Live preview showing color scheme
+
+**Notifications Tab**:
+- Booking confirmation email toggle
+- Check-in reminder email toggle with days setting
+- Cancellation notice email toggle
+
+**Payment Tab**:
+- Stripe integration toggle with API key field
+- Accept cash toggle
+- Accept card toggle
+- Tax rate setting
+
+**Save Functionality**:
+- Save Changes button
+- Loading state during save
+- Success state after save (green checkmark)
+- Form validation with error messages
+
+### Files Created:
+1. `src/app/admin/blocks/page.tsx` - Complete Blocks management page (~750 lines)
+2. `src/app/admin/settings/page.tsx` - Complete Settings page (~900 lines)
+
+### Files Modified:
+1. `feature_list.json` - Marked Test #40 as passing
+
+### Tests Passing: 18/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #19: Resource CRUD operations work correctly
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+- Test #26: Public booking wizard Step 4 (Extras selection)
+- Test #27: Public booking wizard Step 5 (Guest details form validation)
+- Test #28: Public booking wizard Step 6 (Payment processing)
+- Test #29: Public booking wizard Step 7 (Confirmation page)
+- Test #30: Guest portal accessible via magic link shows booking details
+- Test #31: Guest portal cancellation enforces booking policy
+- Test #40: Settings page saves organization configuration
+
+### Verification Completed:
+- Verified Blocks page loads with mock blocks
+- Verified create block modal with all field types
+- Verified block creation updates list
+- Verified block type and scope filtering
+- Verified Settings page Identity tab with all fields
+- Verified Booking tab with time pickers and toggles
+- Verified UI Labels tab with customizable terminology
+- Verified Branding tab with color pickers and live preview
+- Verified Notifications tab with email toggles
+- Verified Payment tab with Stripe settings
+- Verified Save Changes button with success state
+
+### Next Steps for Future Sessions:
+1. Integrate blocks with calendar display (Test #21 steps 8-12)
+2. Implement block scopes test (Test #22)
+3. Implement reports pages (Tests #43-44)
+4. Implement dashboard widgets with real data (Tests #4-7)
+5. Implement drag-and-drop booking move (Test #11)
+
+### Technical Notes:
+- Blocks page uses client-side state for CRUD operations
+- Block types defined with icons and colors
+- Scope selection dynamically shows resource or type picker
+- Settings page uses tab-based navigation
+- All settings tabs share single save button
+- Form validation runs on save, shows inline errors
+- Color pickers use native HTML5 input type="color"
+- Toggle switches use accessible role="switch" with aria-checked
