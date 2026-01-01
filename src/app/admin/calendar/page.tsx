@@ -22,6 +22,14 @@ import {
   Move,
   AlertCircle,
   GripVertical,
+  Eye,
+  Edit3,
+  XCircle,
+  Link2,
+  MoreHorizontal,
+  CheckSquare,
+  PlayCircle,
+  Ban,
 } from 'lucide-react';
 
 // Mock data for resources
@@ -202,6 +210,17 @@ function CalendarPageContent() {
     daysDiff: number;
   } | null>(null);
   const [isResizingBooking, setIsResizingBooking] = useState(false);
+
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState<{
+    bookingId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [showCancelConfirmation, setShowCancelConfirmation] = useState(false);
+  const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
+  const [isCancellingBooking, setIsCancellingBooking] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // Update URL when view mode changes
   const setViewMode = (mode: 'month' | 'week' | 'day') => {
@@ -724,6 +743,133 @@ function CalendarPageContent() {
     return mockResources.find(r => r.id === resizeBookingData.resourceId);
   }, [resizeBookingData]);
 
+  // Context menu handlers
+  const handleContextMenu = useCallback((e: React.MouseEvent, bookingId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({
+      bookingId,
+      x: e.clientX,
+      y: e.clientY,
+    });
+  }, []);
+
+  const handleCloseContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  // Close context menu on click outside
+  useEffect(() => {
+    if (!contextMenu) return;
+
+    const handleClick = () => setContextMenu(null);
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContextMenu(null);
+    };
+
+    window.addEventListener('click', handleClick);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      window.removeEventListener('click', handleClick);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [contextMenu]);
+
+  // Context menu actions
+  const handleViewDetails = useCallback(() => {
+    if (!contextMenu) return;
+    setSelectedBooking(contextMenu.bookingId);
+    setContextMenu(null);
+  }, [contextMenu]);
+
+  const handleEditBooking = useCallback(() => {
+    if (!contextMenu) return;
+    // Navigate to edit page
+    router.push(`/admin/bookings/${contextMenu.bookingId}/edit`);
+    setContextMenu(null);
+  }, [contextMenu, router]);
+
+  const handleCopyLink = useCallback(async () => {
+    if (!contextMenu) return;
+    const booking = bookings.find(b => b.id === contextMenu.bookingId);
+    if (!booking) return;
+
+    const link = `${window.location.origin}/admin/bookings/${booking.id}`;
+    await navigator.clipboard.writeText(link);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+    setContextMenu(null);
+  }, [contextMenu, bookings]);
+
+  const handleInitiateCancel = useCallback(() => {
+    if (!contextMenu) return;
+    setCancellingBookingId(contextMenu.bookingId);
+    setShowCancelConfirmation(true);
+    setContextMenu(null);
+  }, [contextMenu]);
+
+  const handleConfirmCancel = async () => {
+    if (!cancellingBookingId) return;
+
+    setIsCancellingBooking(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    setBookings(prev => prev.map(booking => {
+      if (booking.id !== cancellingBookingId) return booking;
+      return {
+        ...booking,
+        status: 'cancelled' as const,
+      };
+    }));
+
+    setIsCancellingBooking(false);
+    setShowCancelConfirmation(false);
+    setCancellingBookingId(null);
+  };
+
+  const handleCancelCancelFlow = () => {
+    setShowCancelConfirmation(false);
+    setCancellingBookingId(null);
+  };
+
+  const handleChangeStatus = useCallback((newStatus: string) => {
+    if (!contextMenu) return;
+
+    setBookings(prev => prev.map(booking => {
+      if (booking.id !== contextMenu.bookingId) return booking;
+      return {
+        ...booking,
+        status: newStatus as 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled',
+      };
+    }));
+
+    setContextMenu(null);
+  }, [contextMenu]);
+
+  // Get booking data for context menu
+  const contextMenuBooking = useMemo(() => {
+    if (!contextMenu) return null;
+    return bookings.find(b => b.id === contextMenu.bookingId);
+  }, [contextMenu, bookings]);
+
+  const contextMenuResource = useMemo(() => {
+    if (!contextMenuBooking) return null;
+    return mockResources.find(r => r.id === contextMenuBooking.resourceId);
+  }, [contextMenuBooking]);
+
+  // Get booking data for cancel confirmation
+  const cancellingBookingData = useMemo(() => {
+    if (!cancellingBookingId) return null;
+    return bookings.find(b => b.id === cancellingBookingId);
+  }, [cancellingBookingId, bookings]);
+
+  const cancellingBookingResource = useMemo(() => {
+    if (!cancellingBookingData) return null;
+    return mockResources.find(r => r.id === cancellingBookingData.resourceId);
+  }, [cancellingBookingData]);
+
   // Get move target resource and booking details
   const moveTargetResource = useMemo(() => {
     if (!moveTarget) return null;
@@ -1049,12 +1195,13 @@ function CalendarPageContent() {
                               draggable={!isResizing}
                               onDragStart={(e) => !isResizing && handleDragStart(e, booking.id)}
                               onDragEnd={handleDragEnd}
+                              onContextMenu={(e) => handleContextMenu(e, booking.id)}
                               className={`group pointer-events-auto relative flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
                                 selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
                               } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${isResizing ? 'ring-2 ring-blue-500 cursor-ew-resize' : ''} hover:shadow-md transition-shadow`}
                               style={previewStyle}
                               onClick={() => !isResizing && handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move, drag edge to resize)`}
+                              title={`${booking.guestName} - ${booking.confirmationNumber} (Right-click for options)`}
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
                               <span className="truncate flex-1">{booking.guestName}</span>
@@ -1240,12 +1387,13 @@ function CalendarPageContent() {
                               draggable={!isResizing}
                               onDragStart={(e) => !isResizing && handleDragStart(e, booking.id)}
                               onDragEnd={handleDragEnd}
+                              onContextMenu={(e) => handleContextMenu(e, booking.id)}
                               className={`group pointer-events-auto relative flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
                                 selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
                               } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${isResizing ? 'ring-2 ring-blue-500 cursor-ew-resize' : ''} hover:shadow-md transition-shadow`}
                               style={previewStyle}
                               onClick={() => !isResizing && handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move, drag edge to resize)`}
+                              title={`${booking.guestName} - ${booking.confirmationNumber} (Right-click for options)`}
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
                               <span className="truncate flex-1">{booking.guestName}</span>
@@ -2076,6 +2224,200 @@ function CalendarPageContent() {
                   <>
                     <GripVertical className="h-4 w-4" />
                     Confirm Resize
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Context Menu */}
+      {contextMenu && contextMenuBooking && contextMenuResource && (
+        <div
+          className="fixed z-50 min-w-48 bg-white rounded-lg shadow-xl border border-gray-200 py-1 animate-in fade-in zoom-in-95 duration-150"
+          style={{
+            left: Math.min(contextMenu.x, window.innerWidth - 200),
+            top: Math.min(contextMenu.y, window.innerHeight - 300),
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Booking Info Header */}
+          <div className="px-3 py-2 border-b border-gray-100">
+            <p className="font-medium text-sm text-gray-900">{contextMenuBooking.guestName}</p>
+            <p className="text-xs text-gray-500">{contextMenuBooking.confirmationNumber}</p>
+            <div className="flex items-center gap-1 mt-1">
+              <div
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: contextMenuResource.color }}
+              />
+              <span className="text-xs text-gray-500">{contextMenuResource.name}</span>
+            </div>
+          </div>
+
+          {/* Menu Items */}
+          <div className="py-1">
+            <button
+              onClick={handleViewDetails}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <Eye className="h-4 w-4 text-gray-500" />
+              View Details
+            </button>
+            <button
+              onClick={handleEditBooking}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <Edit3 className="h-4 w-4 text-gray-500" />
+              Edit Booking
+            </button>
+            <button
+              onClick={handleCopyLink}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+            >
+              <Link2 className="h-4 w-4 text-gray-500" />
+              {copiedLink ? 'Link Copied!' : 'Copy Link'}
+            </button>
+          </div>
+
+          {/* Status Change Section */}
+          <div className="border-t border-gray-100 py-1">
+            <div className="px-3 py-1.5">
+              <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Change Status</span>
+            </div>
+            {contextMenuBooking.status !== 'confirmed' && (
+              <button
+                onClick={() => handleChangeStatus('confirmed')}
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                <CheckSquare className="h-4 w-4 text-green-600" />
+                Confirm
+              </button>
+            )}
+            {contextMenuBooking.status !== 'active' && contextMenuBooking.status !== 'cancelled' && (
+              <button
+                onClick={() => handleChangeStatus('active')}
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                <PlayCircle className="h-4 w-4 text-blue-600" />
+                Check In
+              </button>
+            )}
+            {contextMenuBooking.status === 'active' && (
+              <button
+                onClick={() => handleChangeStatus('completed')}
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                <CheckCircle className="h-4 w-4 text-purple-600" />
+                Check Out
+              </button>
+            )}
+          </div>
+
+          {/* Cancel Section */}
+          {contextMenuBooking.status !== 'cancelled' && contextMenuBooking.status !== 'completed' && (
+            <div className="border-t border-gray-100 py-1">
+              <button
+                onClick={handleInitiateCancel}
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+              >
+                <XCircle className="h-4 w-4" />
+                Cancel Booking
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Cancel Confirmation Modal */}
+      {showCancelConfirmation && cancellingBookingData && cancellingBookingResource && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={handleCancelCancelFlow}
+          />
+
+          {/* Modal */}
+          <div className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[450px] max-h-[90vh] overflow-y-auto m-4">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                  <XCircle className="h-5 w-5 text-red-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Cancel Booking</h3>
+                  <p className="text-sm text-gray-500">This action cannot be undone</p>
+                </div>
+              </div>
+              <button
+                onClick={handleCancelCancelFlow}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-6">
+              {/* Booking Info */}
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="font-medium text-gray-900">{cancellingBookingData.guestName}</p>
+                <p className="text-sm text-gray-500">{cancellingBookingData.confirmationNumber}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <div
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: cancellingBookingResource.color }}
+                  />
+                  <span className="text-sm text-gray-600">{cancellingBookingResource.name}</span>
+                </div>
+                <p className="mt-2 text-sm text-gray-600">
+                  {cancellingBookingData.startDate.toLocaleDateString('default', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                  })} - {cancellingBookingData.endDate.toLocaleDateString('default', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </p>
+              </div>
+
+              {/* Warning */}
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
+                <AlertCircle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-red-800">
+                  <p className="font-medium">Are you sure you want to cancel this booking?</p>
+                  <p className="mt-1">This will free up the resource and notify the guest. Refund policies may apply based on your settings.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 border-t border-gray-200 px-6 py-4">
+              <button
+                onClick={handleCancelCancelFlow}
+                disabled={isCancellingBooking}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Keep Booking
+              </button>
+              <button
+                onClick={handleConfirmCancel}
+                disabled={isCancellingBooking}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-70"
+              >
+                {isCancellingBooking ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Cancelling...
+                  </>
+                ) : (
+                  <>
+                    <Ban className="h-4 w-4" />
+                    Cancel Booking
                   </>
                 )}
               </button>

@@ -217,7 +217,7 @@
       "Step 9: Verify status change options are appropriate for current status",
       "Step 10: Select 'Cancel' and verify cancellation flow starts"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
