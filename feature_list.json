@@ -671,7 +671,7 @@
       "Step 11: Verify public UI uses custom labels",
       "Step 12: Verify reports use custom labels"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
