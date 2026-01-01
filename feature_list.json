@@ -128,7 +128,7 @@
       "Step 11: Verify resource type filtering works",
       "Step 12: Verify search filters bookings by guest name"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
