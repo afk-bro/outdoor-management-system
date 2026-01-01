@@ -1280,6 +1280,8 @@ export default function BookingsPage() {
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${statusColors.bg} ${statusColors.text}`}
+                        role="status"
+                        aria-label={`Booking status: ${booking.status}`}
                       >
                         {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
                       </span>
@@ -1287,6 +1289,8 @@ export default function BookingsPage() {
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${paymentColors.bg} ${paymentColors.text}`}
+                        role="status"
+                        aria-label={`Payment status: ${booking.paymentStatus === 'deposit_paid' ? 'Deposit paid' : booking.paymentStatus}`}
                       >
                         {booking.paymentStatus === 'deposit_paid'
                           ? 'Deposit'
@@ -1311,21 +1315,25 @@ export default function BookingsPage() {
                         <button
                           onClick={() => setSelectedBooking(booking)}
                           className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                          title="View details"
+                          aria-label={`View details for booking ${booking.confirmationNumber}`}
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                          <span className="sr-only">View details</span>
                         </button>
                         <button
                           className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                          title="Edit"
+                          aria-label={`Edit booking ${booking.confirmationNumber}`}
                         >
-                          <Edit className="h-4 w-4" />
+                          <Edit className="h-4 w-4" aria-hidden="true" />
+                          <span className="sr-only">Edit</span>
                         </button>
                         <button
                           className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                          title="More actions"
+                          aria-label={`More actions for booking ${booking.confirmationNumber}`}
+                          aria-haspopup="true"
                         >
-                          <MoreHorizontal className="h-4 w-4" />
+                          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                          <span className="sr-only">More actions</span>
                         </button>
                       </div>
                     </td>
@@ -1388,45 +1396,49 @@ export default function BookingsPage() {
               onClick={handleFirstPage}
               disabled={currentPage === 1}
               className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
-              title="First page"
+              aria-label="Go to first page"
             >
-              <ChevronsLeft className="h-4 w-4" />
+              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">First page</span>
             </button>
             {/* Previous page button */}
             <button
               onClick={handlePreviousPage}
               disabled={currentPage === 1}
               className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              aria-label={`Go to previous page (page ${Math.max(1, currentPage - 1)})`}
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               Previous
             </button>
             {/* Page indicator */}
-            <div className="flex items-center gap-1 px-2">
-              <span className="text-sm text-gray-600 dark:text-gray-300">
+            <nav aria-label="Pagination" className="flex items-center gap-1 px-2">
+              <span className="text-sm text-gray-600 dark:text-gray-300" aria-current="page">
                 Page{' '}
                 <span className="font-medium text-gray-900 dark:text-white">{currentPage}</span>
                 {' '}of{' '}
                 <span className="font-medium text-gray-900 dark:text-white">{totalPages}</span>
               </span>
-            </div>
+            </nav>
             {/* Next page button */}
             <button
               onClick={handleNextPage}
               disabled={currentPage === totalPages}
               className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              aria-label={`Go to next page (page ${Math.min(totalPages, currentPage + 1)})`}
             >
               Next
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
             {/* Last page button */}
             <button
               onClick={handleLastPage}
               disabled={currentPage === totalPages}
               className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
-              title="Last page"
+              aria-label={`Go to last page (page ${totalPages})`}
             >
-              <ChevronsRight className="h-4 w-4" />
+              <ChevronsRight className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">Last page</span>
             </button>
           </div>
         </div>
@@ -1438,6 +1450,7 @@ export default function BookingsPage() {
           {/* Backdrop */}
           <div
             className="fixed inset-0 z-40 bg-black/30"
+            aria-hidden="true"
             onClick={() => {
               setSelectedBooking(null);
               setShowAuditHistory(false);
@@ -1445,23 +1458,32 @@ export default function BookingsPage() {
           />
 
           {/* Detail Panel */}
-          <div className="fixed inset-y-0 right-0 z-50 overflow-y-auto bg-white shadow-xl" style={{ width: '576px', maxWidth: '100vw' }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-detail-title"
+            aria-describedby="booking-detail-description"
+            className="fixed inset-y-0 right-0 z-50 overflow-y-auto bg-white shadow-xl"
+            style={{ width: '576px', maxWidth: '100vw' }}
+          >
             {/* Panel Header */}
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold text-gray-900">
+                  <h2 id="booking-detail-title" className="text-lg font-semibold text-gray-900">
                     {selectedBooking.confirmationNumber}
                   </h2>
                   <span
                     className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                       bookingStatusColors[selectedBooking.status]?.bg || 'bg-gray-100'
                     } ${bookingStatusColors[selectedBooking.status]?.text || 'text-gray-800'}`}
+                    role="status"
+                    aria-label={`Booking status: ${selectedBooking.status}`}
                   >
                     {selectedBooking.status.charAt(0).toUpperCase() + selectedBooking.status.slice(1)}
                   </span>
                 </div>
-                <p className="text-sm text-gray-500">Booking Details</p>
+                <p id="booking-detail-description" className="text-sm text-gray-500">Booking Details</p>
               </div>
               <button
                 onClick={() => {
@@ -1469,8 +1491,9 @@ export default function BookingsPage() {
                   setShowAuditHistory(false);
                 }}
                 className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                aria-label="Close booking details"
               >
-                <XIcon className="h-5 w-5" />
+                <XIcon className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -1769,6 +1792,7 @@ export default function BookingsPage() {
           {/* Backdrop */}
           <div
             className="fixed inset-0 z-40 bg-black/30"
+            aria-hidden="true"
             onClick={() => {
               if (!isCreatingBooking) {
                 setShowNewBookingModal(false);
@@ -1781,14 +1805,18 @@ export default function BookingsPage() {
           {/* Modal */}
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="new-booking-modal-title"
+              aria-describedby="new-booking-modal-description"
               className="w-full bg-white rounded-xl shadow-xl overflow-hidden"
               style={{ maxWidth: '600px', maxHeight: '90vh' }}
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">New Booking</h2>
-                  <p className="text-sm text-gray-500">Create a new reservation</p>
+                  <h2 id="new-booking-modal-title" className="text-lg font-semibold text-gray-900">New Booking</h2>
+                  <p id="new-booking-modal-description" className="text-sm text-gray-500">Create a new reservation</p>
                 </div>
                 <button
                   onClick={() => {
@@ -1800,8 +1828,9 @@ export default function BookingsPage() {
                   }}
                   className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
                   disabled={isCreatingBooking}
+                  aria-label="Close new booking modal"
                 >
-                  <XIcon className="h-5 w-5" />
+                  <XIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
 
@@ -1810,12 +1839,17 @@ export default function BookingsPage() {
                 <div className="space-y-6">
                   {/* Resource Type Selection */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Resource Type <span className="text-red-500">*</span>
+                    <label htmlFor="new-booking-resource-type" className="block text-sm font-medium text-gray-700 mb-1">
+                      Resource Type <span className="text-red-500" aria-hidden="true">*</span>
+                      <span className="sr-only">(required)</span>
                     </label>
                     <select
+                      id="new-booking-resource-type"
                       value={newBookingForm.resourceTypeId}
                       onChange={(e) => handleNewBookingChange('resourceTypeId', e.target.value)}
+                      aria-required="true"
+                      aria-invalid={!!newBookingErrors.resourceTypeId}
+                      aria-describedby={newBookingErrors.resourceTypeId ? 'resource-type-error' : undefined}
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                         newBookingErrors.resourceTypeId
                           ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1830,19 +1864,24 @@ export default function BookingsPage() {
                       ))}
                     </select>
                     {newBookingErrors.resourceTypeId && (
-                      <p className="mt-1 text-xs text-red-600">{newBookingErrors.resourceTypeId}</p>
+                      <p id="resource-type-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.resourceTypeId}</p>
                     )}
                   </div>
 
                   {/* Resource Selection */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Resource <span className="text-red-500">*</span>
+                    <label htmlFor="new-booking-resource" className="block text-sm font-medium text-gray-700 mb-1">
+                      Resource <span className="text-red-500" aria-hidden="true">*</span>
+                      <span className="sr-only">(required)</span>
                     </label>
                     <select
+                      id="new-booking-resource"
                       value={newBookingForm.resourceId}
                       onChange={(e) => handleNewBookingChange('resourceId', e.target.value)}
                       disabled={!newBookingForm.resourceTypeId}
+                      aria-required="true"
+                      aria-invalid={!!newBookingErrors.resourceId}
+                      aria-describedby={newBookingErrors.resourceId ? 'resource-error' : undefined}
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 disabled:bg-gray-100 disabled:cursor-not-allowed ${
                         newBookingErrors.resourceId
                           ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1859,21 +1898,26 @@ export default function BookingsPage() {
                       ))}
                     </select>
                     {newBookingErrors.resourceId && (
-                      <p className="mt-1 text-xs text-red-600">{newBookingErrors.resourceId}</p>
+                      <p id="resource-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.resourceId}</p>
                     )}
                   </div>
 
                   {/* Date Selection */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {labels.checkInLabel} Date <span className="text-red-500">*</span>
+                      <label htmlFor="new-booking-start-date" className="block text-sm font-medium text-gray-700 mb-1">
+                        {labels.checkInLabel} Date <span className="text-red-500" aria-hidden="true">*</span>
+                        <span className="sr-only">(required)</span>
                       </label>
                       <input
+                        id="new-booking-start-date"
                         type="date"
                         value={newBookingForm.startDate}
                         onChange={(e) => handleNewBookingChange('startDate', e.target.value)}
                         min={new Date().toISOString().split('T')[0]}
+                        aria-required="true"
+                        aria-invalid={!!newBookingErrors.startDate}
+                        aria-describedby={newBookingErrors.startDate ? 'start-date-error' : undefined}
                         className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                           newBookingErrors.startDate
                             ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1881,18 +1925,23 @@ export default function BookingsPage() {
                         }`}
                       />
                       {newBookingErrors.startDate && (
-                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.startDate}</p>
+                        <p id="start-date-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.startDate}</p>
                       )}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {labels.checkOutLabel} Date <span className="text-red-500">*</span>
+                      <label htmlFor="new-booking-end-date" className="block text-sm font-medium text-gray-700 mb-1">
+                        {labels.checkOutLabel} Date <span className="text-red-500" aria-hidden="true">*</span>
+                        <span className="sr-only">(required)</span>
                       </label>
                       <input
+                        id="new-booking-end-date"
                         type="date"
                         value={newBookingForm.endDate}
                         onChange={(e) => handleNewBookingChange('endDate', e.target.value)}
                         min={newBookingForm.startDate || new Date().toISOString().split('T')[0]}
+                        aria-required="true"
+                        aria-invalid={!!newBookingErrors.endDate}
+                        aria-describedby={newBookingErrors.endDate ? 'end-date-error' : undefined}
                         className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                           newBookingErrors.endDate
                             ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1900,7 +1949,7 @@ export default function BookingsPage() {
                         }`}
                       />
                       {newBookingErrors.endDate && (
-                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.endDate}</p>
+                        <p id="end-date-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.endDate}</p>
                       )}
                     </div>
                   </div>
@@ -1910,14 +1959,19 @@ export default function BookingsPage() {
                     <h3 className="text-sm font-medium text-gray-900 mb-3">Guest Information</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          First Name <span className="text-red-500">*</span>
+                        <label htmlFor="new-booking-first-name" className="block text-sm font-medium text-gray-700 mb-1">
+                          First Name <span className="text-red-500" aria-hidden="true">*</span>
+                          <span className="sr-only">(required)</span>
                         </label>
                         <input
+                          id="new-booking-first-name"
                           type="text"
                           value={newBookingForm.guestFirstName}
                           onChange={(e) => handleNewBookingChange('guestFirstName', e.target.value)}
                           placeholder="John"
+                          aria-required="true"
+                          aria-invalid={!!newBookingErrors.guestFirstName}
+                          aria-describedby={newBookingErrors.guestFirstName ? 'first-name-error' : undefined}
                           className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                             newBookingErrors.guestFirstName
                               ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1925,18 +1979,23 @@ export default function BookingsPage() {
                           }`}
                         />
                         {newBookingErrors.guestFirstName && (
-                          <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestFirstName}</p>
+                          <p id="first-name-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.guestFirstName}</p>
                         )}
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Last Name <span className="text-red-500">*</span>
+                        <label htmlFor="new-booking-last-name" className="block text-sm font-medium text-gray-700 mb-1">
+                          Last Name <span className="text-red-500" aria-hidden="true">*</span>
+                          <span className="sr-only">(required)</span>
                         </label>
                         <input
+                          id="new-booking-last-name"
                           type="text"
                           value={newBookingForm.guestLastName}
                           onChange={(e) => handleNewBookingChange('guestLastName', e.target.value)}
                           placeholder="Doe"
+                          aria-required="true"
+                          aria-invalid={!!newBookingErrors.guestLastName}
+                          aria-describedby={newBookingErrors.guestLastName ? 'last-name-error' : undefined}
                           className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                             newBookingErrors.guestLastName
                               ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1944,19 +2003,24 @@ export default function BookingsPage() {
                           }`}
                         />
                         {newBookingErrors.guestLastName && (
-                          <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestLastName}</p>
+                          <p id="last-name-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.guestLastName}</p>
                         )}
                       </div>
                     </div>
                     <div className="mt-4">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Email <span className="text-red-500">*</span>
+                      <label htmlFor="new-booking-email" className="block text-sm font-medium text-gray-700 mb-1">
+                        Email <span className="text-red-500" aria-hidden="true">*</span>
+                        <span className="sr-only">(required)</span>
                       </label>
                       <input
+                        id="new-booking-email"
                         type="email"
                         value={newBookingForm.guestEmail}
                         onChange={(e) => handleNewBookingChange('guestEmail', e.target.value)}
                         placeholder="john.doe@example.com"
+                        aria-required="true"
+                        aria-invalid={!!newBookingErrors.guestEmail}
+                        aria-describedby={newBookingErrors.guestEmail ? 'email-error' : undefined}
                         className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                           newBookingErrors.guestEmail
                             ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1964,18 +2028,23 @@ export default function BookingsPage() {
                         }`}
                       />
                       {newBookingErrors.guestEmail && (
-                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestEmail}</p>
+                        <p id="email-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.guestEmail}</p>
                       )}
                     </div>
                     <div className="mt-4">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Phone <span className="text-red-500">*</span>
+                      <label htmlFor="new-booking-phone" className="block text-sm font-medium text-gray-700 mb-1">
+                        Phone <span className="text-red-500" aria-hidden="true">*</span>
+                        <span className="sr-only">(required)</span>
                       </label>
                       <input
+                        id="new-booking-phone"
                         type="tel"
                         value={newBookingForm.guestPhone}
                         onChange={(e) => handleNewBookingChange('guestPhone', e.target.value)}
                         placeholder="(555) 123-4567"
+                        aria-required="true"
+                        aria-invalid={!!newBookingErrors.guestPhone}
+                        aria-describedby={newBookingErrors.guestPhone ? 'phone-error' : undefined}
                         className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
                           newBookingErrors.guestPhone
                             ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -1983,7 +2052,7 @@ export default function BookingsPage() {
                         }`}
                       />
                       {newBookingErrors.guestPhone && (
-                        <p className="mt-1 text-xs text-red-600">{newBookingErrors.guestPhone}</p>
+                        <p id="phone-error" className="mt-1 text-xs text-red-600" role="alert">{newBookingErrors.guestPhone}</p>
                       )}
                     </div>
                   </div>
@@ -2039,17 +2108,19 @@ export default function BookingsPage() {
 
                   {/* Admin Notes */}
                   <div className="border-t border-gray-200 pt-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="new-booking-admin-notes" className="block text-sm font-medium text-gray-700 mb-1">
                       Admin Notes
                     </label>
                     <textarea
+                      id="new-booking-admin-notes"
                       value={newBookingForm.adminNotes}
                       onChange={(e) => handleNewBookingChange('adminNotes', e.target.value)}
                       placeholder="Internal notes about this booking..."
                       rows={3}
+                      aria-describedby="admin-notes-description"
                       className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
                     />
-                    <p className="mt-1 text-xs text-gray-500">These notes are only visible to staff</p>
+                    <p id="admin-notes-description" className="mt-1 text-xs text-gray-500">These notes are only visible to staff</p>
                   </div>
                 </div>
               </div>

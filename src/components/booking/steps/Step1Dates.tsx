@@ -74,8 +74,8 @@ export function Step1Dates({
               aria-describedby={errors.checkInDate ? 'checkin-error' : undefined}
             />
             {errors.checkInDate && (
-              <div id="checkin-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-                <AlertCircle className="h-4 w-4" />
+              <div id="checkin-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 {errors.checkInDate}
               </div>
             )}
@@ -105,8 +105,8 @@ export function Step1Dates({
               aria-describedby={errors.checkOutDate ? 'checkout-error' : undefined}
             />
             {errors.checkOutDate && (
-              <div id="checkout-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-                <AlertCircle className="h-4 w-4" />
+              <div id="checkout-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 {errors.checkOutDate}
               </div>
             )}
@@ -136,7 +136,7 @@ export function Step1Dates({
               Adults
             </label>
             <div className="relative mt-1">
-              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" aria-hidden="true" />
               <input
                 type="number"
                 id="adults"
@@ -154,8 +154,8 @@ export function Step1Dates({
                 aria-describedby={errors.adults ? 'adults-error' : undefined}
               />
               {errors.adults && (
-                <div id="adults-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-                  <AlertCircle className="h-4 w-4" />
+                <div id="adults-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
                   {errors.adults}
                 </div>
               )}
@@ -167,7 +167,7 @@ export function Step1Dates({
               Children
             </label>
             <div className="relative mt-1">
-              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+              <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500" aria-hidden="true" />
               <input
                 type="number"
                 id="children"

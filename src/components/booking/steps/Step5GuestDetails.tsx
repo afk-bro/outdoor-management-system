@@ -33,7 +33,7 @@ export function Step5GuestDetails({
             First Name <span className="text-red-500">*</span>
           </label>
           <div className="relative mt-1">
-            <User className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <User className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             <input
               type="text"
               id="firstName"
@@ -41,6 +41,7 @@ export function Step5GuestDetails({
               value={bookingState.guestFirstName}
               onChange={(e) => updateBookingState({ guestFirstName: e.target.value })}
               placeholder="John"
+              autoComplete="given-name"
               className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
                 errors.guestFirstName
                   ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
@@ -48,10 +49,11 @@ export function Step5GuestDetails({
               }`}
               aria-invalid={errors.guestFirstName ? 'true' : 'false'}
               aria-describedby={errors.guestFirstName ? 'firstName-error' : undefined}
+              aria-required="true"
             />
             {errors.guestFirstName && (
-              <div id="firstName-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-                <AlertCircle className="h-4 w-4" />
+              <div id="firstName-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 {errors.guestFirstName}
               </div>
             )}
@@ -63,7 +65,7 @@ export function Step5GuestDetails({
             Last Name <span className="text-red-500">*</span>
           </label>
           <div className="relative mt-1">
-            <User className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <User className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
             <input
               type="text"
               id="lastName"
@@ -71,6 +73,7 @@ export function Step5GuestDetails({
               value={bookingState.guestLastName}
               onChange={(e) => updateBookingState({ guestLastName: e.target.value })}
               placeholder="Smith"
+              autoComplete="family-name"
               className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
                 errors.guestLastName
                   ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
@@ -78,10 +81,11 @@ export function Step5GuestDetails({
               }`}
               aria-invalid={errors.guestLastName ? 'true' : 'false'}
               aria-describedby={errors.guestLastName ? 'lastName-error' : undefined}
+              aria-required="true"
             />
             {errors.guestLastName && (
-              <div id="lastName-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-                <AlertCircle className="h-4 w-4" />
+              <div id="lastName-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 {errors.guestLastName}
               </div>
             )}
@@ -95,7 +99,7 @@ export function Step5GuestDetails({
           Email Address <span className="text-red-500">*</span>
         </label>
         <div className="relative mt-1">
-          <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
           <input
             type="email"
             id="email"
@@ -103,22 +107,24 @@ export function Step5GuestDetails({
             value={bookingState.guestEmail}
             onChange={(e) => updateBookingState({ guestEmail: e.target.value })}
             placeholder="john.smith@example.com"
+            autoComplete="email"
             className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
               errors.guestEmail
                 ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
                 : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
             }`}
             aria-invalid={errors.guestEmail ? 'true' : 'false'}
-            aria-describedby={errors.guestEmail ? 'email-error' : undefined}
+            aria-describedby={errors.guestEmail ? 'email-error email-hint' : 'email-hint'}
+            aria-required="true"
           />
           {errors.guestEmail && (
-            <div id="email-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-              <AlertCircle className="h-4 w-4" />
+            <div id="email-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
               {errors.guestEmail}
             </div>
           )}
         </div>
-        <p className="mt-1 text-sm text-gray-500">
+        <p id="email-hint" className="mt-1 text-sm text-gray-500">
           We'll send your booking confirmation to this email.
         </p>
       </div>
@@ -129,7 +135,7 @@ export function Step5GuestDetails({
           Phone Number <span className="text-red-500">*</span>
         </label>
         <div className="relative mt-1">
-          <Phone className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <Phone className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
           <input
             type="tel"
             id="phone"
@@ -137,22 +143,24 @@ export function Step5GuestDetails({
             value={bookingState.guestPhone}
             onChange={(e) => updateBookingState({ guestPhone: e.target.value })}
             placeholder="(555) 123-4567"
+            autoComplete="tel"
             className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
               errors.guestPhone
                 ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
                 : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
             }`}
             aria-invalid={errors.guestPhone ? 'true' : 'false'}
-            aria-describedby={errors.guestPhone ? 'phone-error' : undefined}
+            aria-describedby={errors.guestPhone ? 'phone-error phone-hint' : 'phone-hint'}
+            aria-required="true"
           />
           {errors.guestPhone && (
-            <div id="phone-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-              <AlertCircle className="h-4 w-4" />
+            <div id="phone-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
               {errors.guestPhone}
             </div>
           )}
         </div>
-        <p className="mt-1 text-sm text-gray-500">
+        <p id="phone-hint" className="mt-1 text-sm text-gray-500">
           We may contact you regarding your booking.
         </p>
       </div>
@@ -163,7 +171,7 @@ export function Step5GuestDetails({
           Address
         </label>
         <div className="relative mt-1">
-          <MapPin className="absolute left-4 top-3 h-5 w-5 text-gray-400" />
+          <MapPin className="absolute left-4 top-3 h-5 w-5 text-gray-400" aria-hidden="true" />
           <textarea
             id="address"
             name="address"
@@ -171,6 +179,7 @@ export function Step5GuestDetails({
             value={bookingState.guestAddress}
             onChange={(e) => updateBookingState({ guestAddress: e.target.value })}
             placeholder="123 Main St, City, State 12345"
+            autoComplete="street-address"
             className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
               errors.guestAddress
                 ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
@@ -180,8 +189,8 @@ export function Step5GuestDetails({
             aria-describedby={errors.guestAddress ? 'address-error' : undefined}
           />
           {errors.guestAddress && (
-            <div id="address-error" className="mt-2 flex items-center gap-1 text-sm text-red-600">
-              <AlertCircle className="h-4 w-4" />
+            <div id="address-error" className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
               {errors.guestAddress}
             </div>
           )}
@@ -194,7 +203,7 @@ export function Step5GuestDetails({
           Special Requests or Notes
         </label>
         <div className="relative mt-1">
-          <MessageSquare className="absolute left-4 top-3 h-5 w-5 text-gray-400" />
+          <MessageSquare className="absolute left-4 top-3 h-5 w-5 text-gray-400" aria-hidden="true" />
           <textarea
             id="notes"
             name="notes"
@@ -202,10 +211,11 @@ export function Step5GuestDetails({
             value={bookingState.guestNotes}
             onChange={(e) => updateBookingState({ guestNotes: e.target.value })}
             placeholder="Any special requests or information we should know about..."
+            aria-describedby="notes-hint"
             className="block w-full rounded-lg border border-gray-300 py-3 pl-12 pr-4 shadow-sm transition-colors focus:border-[var(--org-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--org-primary)]/20"
           />
         </div>
-        <p className="mt-1 text-sm text-gray-500">
+        <p id="notes-hint" className="mt-1 text-sm text-gray-500">
           Optional: Let us know if you have any special requests.
         </p>
       </div>
