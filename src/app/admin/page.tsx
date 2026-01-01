@@ -87,7 +87,33 @@ export default function AdminDashboard() {
     return () => clearInterval(timer);
   }, []);
 
-  // Demo search results
+  // Comprehensive searchable data
+  const searchableBookings = [
+    { id: 'b1', confirmationNumber: 'BK-2024-001', guestName: 'John Smith', email: 'john.smith@email.com', phone: '(555) 123-4567', resource: 'Site A1', resourceType: 'Tent Campsite' },
+    { id: 'b2', confirmationNumber: 'BK-2024-002', guestName: 'Sarah Johnson', email: 'sarah.j@email.com', phone: '(555) 234-5678', resource: 'Cabin 1', resourceType: 'Rustic Cabin' },
+    { id: 'b3', confirmationNumber: 'BK-2024-003', guestName: 'Mike Wilson', email: 'mike.w@email.com', phone: '(555) 345-6789', resource: 'RV Site 1', resourceType: 'RV Site' },
+    { id: 'b4', confirmationNumber: 'BK-2024-004', guestName: 'Emma Davis', email: 'emma.davis@email.com', phone: '(555) 456-7890', resource: 'Cabin 1', resourceType: 'Rustic Cabin' },
+    { id: 'b5', confirmationNumber: 'BK-2024-005', guestName: 'David Brown', email: 'david.b@email.com', phone: '(555) 567-8901', resource: 'Site A3', resourceType: 'Tent Campsite' },
+    { id: 'b6', confirmationNumber: 'BK-2024-006', guestName: 'Lisa Anderson', email: 'lisa.a@email.com', phone: '(555) 678-9012', resource: 'RV Site 2', resourceType: 'RV Site' },
+    { id: 'b7', confirmationNumber: 'BK-2024-007', guestName: 'Robert Taylor', email: 'robert.t@email.com', phone: '(555) 789-0123', resource: 'Cabin 2', resourceType: 'Rustic Cabin' },
+    { id: 'b8', confirmationNumber: 'BK-2024-008', guestName: 'Jennifer Martinez', email: 'jennifer.m@email.com', phone: '(555) 890-1234', resource: 'Site A1', resourceType: 'Tent Campsite' },
+    { id: 'b9', confirmationNumber: 'BK-2024-009', guestName: 'William Garcia', email: 'william.g@email.com', phone: '(555) 901-2345', resource: 'RV Site 1', resourceType: 'RV Site' },
+    { id: 'b10', confirmationNumber: 'BK-2024-010', guestName: 'Amanda Thompson', email: 'amanda.t@email.com', phone: '(555) 012-3456', resource: 'Cabin 1', resourceType: 'Rustic Cabin' },
+    { id: 'b11', confirmationNumber: 'BK-2024-011', guestName: 'Michael Williams', email: 'michael.williams@email.com', phone: '(555) 111-1011', resource: 'Site A1', resourceType: 'Tent Campsite' },
+    { id: 'b12', confirmationNumber: 'BK-2024-012', guestName: 'Sarah Jones', email: 'sarah.jones@email.com', phone: '(555) 112-1012', resource: 'Site A2', resourceType: 'Tent Campsite' },
+  ];
+
+  const searchableResources = [
+    { id: 'r1', name: 'Site A1', type: 'Tent Campsite', code: 'A1' },
+    { id: 'r2', name: 'Site A2', type: 'Tent Campsite', code: 'A2' },
+    { id: 'r3', name: 'Site A3', type: 'Tent Campsite', code: 'A3' },
+    { id: 'r4', name: 'RV Site 1', type: 'RV Site', code: 'RV01' },
+    { id: 'r5', name: 'RV Site 2', type: 'RV Site', code: 'RV02' },
+    { id: 'r6', name: 'Cabin 1', type: 'Rustic Cabin', code: 'CAB1' },
+    { id: 'r7', name: 'Cabin 2', type: 'Rustic Cabin', code: 'CAB2' },
+  ];
+
+  // Search handler
   const handleSearch = (query: string) => {
     setSearchQuery(query);
     if (query.length < 2) {
@@ -95,19 +121,67 @@ export default function AdminDashboard() {
       return;
     }
 
-    // Mock search results
-    const mockResults = [
-      { id: 'bk-001', type: 'booking', title: '#BK-2024-001', subtitle: 'John Smith - Site A5', href: '/admin/bookings/bk-001' },
-      { id: 'bk-002', type: 'booking', title: '#BK-2024-002', subtitle: 'Sarah Johnson - Cabin 3', href: '/admin/bookings/bk-002' },
-      { id: 'r-001', type: 'resource', title: 'Site A5', subtitle: 'Tent Campsite', href: '/admin/resources' },
-      { id: 'g-001', type: 'guest', title: 'John Smith', subtitle: 'john.smith@email.com', href: '/admin/bookings?search=john' },
-    ];
+    const q = query.toLowerCase();
+    const results: typeof searchResults = [];
 
-    const filtered = mockResults.filter(
-      r => r.title.toLowerCase().includes(query.toLowerCase()) ||
-           r.subtitle.toLowerCase().includes(query.toLowerCase())
-    );
-    setSearchResults(filtered);
+    // Search bookings by confirmation number, guest name, email, phone
+    searchableBookings.forEach(booking => {
+      if (
+        booking.confirmationNumber.toLowerCase().includes(q) ||
+        booking.guestName.toLowerCase().includes(q) ||
+        booking.email.toLowerCase().includes(q) ||
+        booking.phone.includes(q) ||
+        booking.resource.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: booking.id,
+          type: 'booking',
+          title: `#${booking.confirmationNumber}`,
+          subtitle: `${booking.guestName} - ${booking.resource}`,
+          href: `/admin/bookings?search=${encodeURIComponent(booking.confirmationNumber)}`,
+        });
+      }
+    });
+
+    // Search resources by name, type, or code
+    searchableResources.forEach(resource => {
+      if (
+        resource.name.toLowerCase().includes(q) ||
+        resource.type.toLowerCase().includes(q) ||
+        resource.code.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: resource.id,
+          type: 'resource',
+          title: resource.name,
+          subtitle: resource.type,
+          href: '/admin/resources',
+        });
+      }
+    });
+
+    // Also add guest results for unique guests
+    const addedGuests = new Set<string>();
+    searchableBookings.forEach(booking => {
+      if (
+        (booking.guestName.toLowerCase().includes(q) ||
+         booking.email.toLowerCase().includes(q) ||
+         booking.phone.includes(q)) &&
+        !addedGuests.has(booking.email)
+      ) {
+        addedGuests.add(booking.email);
+        results.push({
+          id: `guest-${booking.id}`,
+          type: 'guest',
+          title: booking.guestName,
+          subtitle: booking.email,
+          href: `/admin/bookings?search=${encodeURIComponent(booking.guestName)}`,
+        });
+      }
+    });
+
+    // Limit results to prevent overwhelming UI
+    setSearchResults(results.slice(0, 10));
   };
 
   // Close search on escape
@@ -380,7 +454,7 @@ export default function AdminDashboard() {
             onClick={() => setShowSearch(false)}
           />
           {/* Modal */}
-          <div className="fixed left-1/2 top-[15vh] z-[9999] w-full max-w-lg -translate-x-1/2 px-4">
+          <div className="fixed z-[9999]" style={{ left: '50%', top: '15vh', transform: 'translateX(-50%)', width: '100%', maxWidth: '512px', padding: '0 16px' }}>
             <div className="rounded-xl bg-white shadow-2xl dark:bg-gray-800">
               <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
                 <Search className="h-5 w-5 text-gray-400" />
