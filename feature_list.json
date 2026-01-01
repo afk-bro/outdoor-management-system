@@ -947,7 +947,7 @@
       "Step 11: Verify one step per screen on mobile",
       "Step 12: Verify touch targets are minimum 44px"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
