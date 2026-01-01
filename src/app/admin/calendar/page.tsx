@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,8 @@ import {
   Plus,
   LayoutGrid,
   List,
+  Clock,
+  X,
 } from 'lucide-react';
 
 // Mock data for resources
@@ -126,11 +129,50 @@ const statusColors: Record<string, { bg: string; text: string; border: string }>
 };
 
 export default function CalendarPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Get view mode from URL or default to month
+  const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | null;
+  const [viewMode, setViewModeState] = useState<'month' | 'week' | 'day'>(urlViewMode || 'month');
+
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<'month' | 'week' | 'day'>('month');
   const [selectedResourceType, setSelectedResourceType] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
+  const [showDetailPanel, setShowDetailPanel] = useState(false);
+
+  // Update URL when view mode changes
+  const setViewMode = (mode: 'month' | 'week' | 'day') => {
+    setViewModeState(mode);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('view', mode);
+    router.push(`/admin/calendar?${params.toString()}`, { scroll: false });
+  };
+
+  // Time slots for day view
+  const timeSlots = useMemo(() => {
+    const slots: string[] = [];
+    for (let hour = 0; hour < 24; hour++) {
+      slots.push(`${hour.toString().padStart(2, '0')}:00`);
+    }
+    return slots;
+  }, []);
+
+  // Calculate days for week view (7 days starting from Sunday of current week)
+  const daysInWeek = useMemo(() => {
+    const startOfWeek = new Date(currentDate);
+    const dayOfWeek = startOfWeek.getDay();
+    startOfWeek.setDate(startOfWeek.getDate() - dayOfWeek);
+
+    const days: Date[] = [];
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(startOfWeek);
+      day.setDate(day.getDate() + i);
+      days.push(day);
+    }
+    return days;
+  }, [currentDate]);
 
   // Calculate days in month
   const daysInMonth = useMemo(() => {
@@ -170,12 +212,47 @@ export default function CalendarPage() {
 
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
-  const goToPreviousMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+  // Get display title based on view mode
+  const getDisplayTitle = () => {
+    if (viewMode === 'month') {
+      return monthName;
+    } else if (viewMode === 'week') {
+      const startOfWeek = daysInWeek[0];
+      const endOfWeek = daysInWeek[6];
+      const startStr = startOfWeek.toLocaleDateString('default', { month: 'short', day: 'numeric' });
+      const endStr = endOfWeek.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' });
+      return `${startStr} - ${endStr}`;
+    } else {
+      return currentDate.toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    }
   };
 
-  const goToNextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+  const goToPrevious = () => {
+    if (viewMode === 'month') {
+      setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+    } else if (viewMode === 'week') {
+      const newDate = new Date(currentDate);
+      newDate.setDate(newDate.getDate() - 7);
+      setCurrentDate(newDate);
+    } else {
+      const newDate = new Date(currentDate);
+      newDate.setDate(newDate.getDate() - 1);
+      setCurrentDate(newDate);
+    }
+  };
+
+  const goToNext = () => {
+    if (viewMode === 'month') {
+      setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+    } else if (viewMode === 'week') {
+      const newDate = new Date(currentDate);
+      newDate.setDate(newDate.getDate() + 7);
+      setCurrentDate(newDate);
+    } else {
+      const newDate = new Date(currentDate);
+      newDate.setDate(newDate.getDate() + 1);
+      setCurrentDate(newDate);
+    }
   };
 
   const goToToday = () => {
@@ -190,6 +267,24 @@ export default function CalendarPage() {
       date.getFullYear() === today.getFullYear()
     );
   };
+
+  // Handle booking click to show detail panel
+  const handleBookingClick = (bookingId: string) => {
+    setSelectedBooking(bookingId);
+    setShowDetailPanel(true);
+  };
+
+  // Get selected booking details
+  const selectedBookingData = useMemo(() => {
+    if (!selectedBooking) return null;
+    return mockBookings.find(b => b.id === selectedBooking);
+  }, [selectedBooking]);
+
+  // Get resource for selected booking
+  const selectedBookingResource = useMemo(() => {
+    if (!selectedBookingData) return null;
+    return mockResources.find(r => r.id === selectedBookingData.resourceId);
+  }, [selectedBookingData]);
 
   // Calculate booking position and width
   const getBookingStyle = (booking: typeof mockBookings[0], days: Date[]) => {
@@ -269,9 +364,9 @@ export default function CalendarPage() {
         {/* Left: Navigation */}
         <div className="flex items-center gap-2">
           <button
-            onClick={goToPreviousMonth}
+            onClick={goToPrevious}
             className="rounded-lg border border-gray-200 p-2 hover:bg-gray-50"
-            aria-label="Previous month"
+            aria-label={`Previous ${viewMode}`}
           >
             <ChevronLeft className="h-5 w-5 text-gray-600" />
           </button>
@@ -284,14 +379,14 @@ export default function CalendarPage() {
           </button>
 
           <button
-            onClick={goToNextMonth}
+            onClick={goToNext}
             className="rounded-lg border border-gray-200 p-2 hover:bg-gray-50"
-            aria-label="Next month"
+            aria-label={`Next ${viewMode}`}
           >
             <ChevronRight className="h-5 w-5 text-gray-600" />
           </button>
 
-          <h2 className="ml-4 text-lg font-semibold text-gray-900">{monthName}</h2>
+          <h2 className="ml-4 text-lg font-semibold text-gray-900">{getDisplayTitle()}</h2>
         </div>
 
         {/* Center: View Mode Toggle */}
@@ -364,157 +459,446 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Calendar Grid */}
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        {/* Scrollable container */}
-        <div className="overflow-x-auto">
-          <div style={{ minWidth: `${daysInMonth.length * 40 + 150}px` }}>
-            {/* Header Row - Dates */}
-            <div
-              className="grid border-b border-gray-200 bg-gray-50"
-              style={{
-                gridTemplateColumns: `150px repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
-              }}
-            >
-              {/* Resource column header */}
-              <div className="sticky left-0 z-10 border-r border-gray-200 bg-gray-50 px-3 py-2">
-                <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
-                  Resources
-                </span>
+      {/* Calendar Grid - Month View */}
+      {viewMode === 'month' && (
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          {/* Scrollable container */}
+          <div className="overflow-x-auto">
+            <div style={{ minWidth: `${daysInMonth.length * 40 + 150}px` }}>
+              {/* Header Row - Dates */}
+              <div
+                className="grid border-b border-gray-200 bg-gray-50"
+                style={{
+                  gridTemplateColumns: `150px repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
+                }}
+              >
+                {/* Resource column header */}
+                <div className="sticky left-0 z-10 border-r border-gray-200 bg-gray-50 px-3 py-2">
+                  <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    Resources
+                  </span>
+                </div>
+
+                {/* Date headers */}
+                {daysInMonth.map((day, index) => {
+                  const dayOfWeek = day.toLocaleDateString('en-US', { weekday: 'short' });
+                  const dayNum = day.getDate();
+                  const today = isToday(day);
+
+                  return (
+                    <div
+                      key={index}
+                      className={`border-r border-gray-100 px-1 py-2 text-center ${
+                        today ? 'bg-[#06251c]/5' : ''
+                      }`}
+                    >
+                      <div className="text-xs text-gray-500">{dayOfWeek}</div>
+                      <div
+                        className={`text-sm font-medium ${
+                          today
+                            ? 'flex h-6 w-6 mx-auto items-center justify-center rounded-full bg-[#06251c] text-white'
+                            : 'text-gray-900'
+                        }`}
+                      >
+                        {dayNum}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
-              {/* Date headers */}
-              {daysInMonth.map((day, index) => {
-                const dayOfWeek = day.toLocaleDateString('en-US', { weekday: 'short' });
-                const dayNum = day.getDate();
-                const today = isToday(day);
+              {/* Resource Rows */}
+              {filteredResources.map((resource) => {
+                const resourceBookings = filteredBookings.filter(
+                  (b) => b.resourceId === resource.id
+                );
+                const resourceBlocks = mockBlocks.filter((b) => b.resourceId === resource.id);
 
                 return (
                   <div
-                    key={index}
-                    className={`border-r border-gray-100 px-1 py-2 text-center ${
-                      today ? 'bg-[#06251c]/5' : ''
-                    }`}
+                    key={resource.id}
+                    className="grid border-b border-gray-100"
+                    style={{
+                      gridTemplateColumns: `150px repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
+                    }}
                   >
-                    <div className="text-xs text-gray-500">{dayOfWeek}</div>
+                    {/* Resource name cell */}
+                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: resource.color }}
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">{resource.name}</div>
+                        <div className="text-xs text-gray-500">{resource.typeName}</div>
+                      </div>
+                    </div>
+
+                    {/* Calendar cells - relative container for bookings */}
                     <div
-                      className={`text-sm font-medium ${
-                        today
-                          ? 'flex h-6 w-6 mx-auto items-center justify-center rounded-full bg-[#06251c] text-white'
-                          : 'text-gray-900'
-                      }`}
+                      className="relative col-span-full col-start-2 grid"
+                      style={{
+                        gridTemplateColumns: `repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
+                      }}
                     >
-                      {dayNum}
+                      {/* Day cells */}
+                      {daysInMonth.map((day, index) => (
+                        <div
+                          key={index}
+                          className={`h-16 border-r border-gray-100 ${
+                            isToday(day) ? 'bg-[#06251c]/5' : ''
+                          } hover:bg-gray-50 cursor-pointer`}
+                        />
+                      ))}
+
+                      {/* Booking bars */}
+                      <div
+                        className="absolute inset-0 grid pointer-events-none"
+                        style={{
+                          gridTemplateColumns: `repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
+                        }}
+                      >
+                        {resourceBookings.map((booking) => {
+                          const style = getBookingStyle(booking, daysInMonth);
+                          if (!style) return null;
+
+                          const colors = statusColors[booking.status] || statusColors.confirmed;
+
+                          return (
+                            <div
+                              key={booking.id}
+                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-pointer truncate ${colors.bg} ${colors.text} ${colors.border} ${
+                                selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
+                              }`}
+                              style={style}
+                              onClick={() => handleBookingClick(booking.id)}
+                              title={`${booking.guestName} - ${booking.confirmationNumber}`}
+                            >
+                              <span className="truncate">{booking.guestName}</span>
+                            </div>
+                          );
+                        })}
+
+                        {/* Block bars */}
+                        {resourceBlocks.map((block) => {
+                          const style = getBlockStyle(block, daysInMonth);
+                          if (!style) return null;
+
+                          return (
+                            <div
+                              key={block.id}
+                              className="pointer-events-auto flex items-center m-1 rounded-md border border-dashed border-gray-400 bg-gray-200/50 px-2 py-1 text-xs font-medium text-gray-600 cursor-pointer truncate"
+                              style={{
+                                ...style,
+                                backgroundImage:
+                                  'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.05) 5px, rgba(0,0,0,0.05) 10px)',
+                              }}
+                              title={`${block.type}: ${block.reason}`}
+                            >
+                              <span className="truncate">{block.type}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 );
               })}
             </div>
-
-            {/* Resource Rows */}
-            {filteredResources.map((resource) => {
-              const resourceBookings = filteredBookings.filter(
-                (b) => b.resourceId === resource.id
-              );
-              const resourceBlocks = mockBlocks.filter((b) => b.resourceId === resource.id);
-
-              return (
-                <div
-                  key={resource.id}
-                  className="grid border-b border-gray-100"
-                  style={{
-                    gridTemplateColumns: `150px repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
-                  }}
-                >
-                  {/* Resource name cell */}
-                  <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3">
-                    <div
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: resource.color }}
-                    />
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">{resource.name}</div>
-                      <div className="text-xs text-gray-500">{resource.typeName}</div>
-                    </div>
-                  </div>
-
-                  {/* Calendar cells - relative container for bookings */}
-                  <div
-                    className="relative col-span-full col-start-2 grid"
-                    style={{
-                      gridTemplateColumns: `repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
-                    }}
-                  >
-                    {/* Day cells */}
-                    {daysInMonth.map((day, index) => (
-                      <div
-                        key={index}
-                        className={`h-16 border-r border-gray-100 ${
-                          isToday(day) ? 'bg-[#06251c]/5' : ''
-                        } hover:bg-gray-50 cursor-pointer`}
-                      />
-                    ))}
-
-                    {/* Booking bars */}
-                    <div
-                      className="absolute inset-0 grid pointer-events-none"
-                      style={{
-                        gridTemplateColumns: `repeat(${daysInMonth.length}, minmax(40px, 1fr))`,
-                      }}
-                    >
-                      {resourceBookings.map((booking) => {
-                        const style = getBookingStyle(booking, daysInMonth);
-                        if (!style) return null;
-
-                        const colors = statusColors[booking.status] || statusColors.confirmed;
-
-                        return (
-                          <div
-                            key={booking.id}
-                            className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-pointer truncate ${colors.bg} ${colors.text} ${colors.border} ${
-                              selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
-                            }`}
-                            style={style}
-                            onClick={() =>
-                              setSelectedBooking(
-                                selectedBooking === booking.id ? null : booking.id
-                              )
-                            }
-                            title={`${booking.guestName} - ${booking.confirmationNumber}`}
-                          >
-                            <span className="truncate">{booking.guestName}</span>
-                          </div>
-                        );
-                      })}
-
-                      {/* Block bars */}
-                      {resourceBlocks.map((block) => {
-                        const style = getBlockStyle(block, daysInMonth);
-                        if (!style) return null;
-
-                        return (
-                          <div
-                            key={block.id}
-                            className="pointer-events-auto flex items-center m-1 rounded-md border border-dashed border-gray-400 bg-gray-200/50 px-2 py-1 text-xs font-medium text-gray-600 cursor-pointer truncate"
-                            style={{
-                              ...style,
-                              backgroundImage:
-                                'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.05) 5px, rgba(0,0,0,0.05) 10px)',
-                            }}
-                            title={`${block.type}: ${block.reason}`}
-                          >
-                            <span className="truncate">{block.type}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Calendar Grid - Week View */}
+      {viewMode === 'week' && (
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          {/* Scrollable container */}
+          <div className="overflow-x-auto">
+            <div style={{ minWidth: `${7 * 120 + 150}px` }}>
+              {/* Header Row - Days of the week */}
+              <div
+                className="grid border-b border-gray-200 bg-gray-50"
+                style={{
+                  gridTemplateColumns: `150px repeat(7, minmax(120px, 1fr))`,
+                }}
+              >
+                {/* Resource column header */}
+                <div className="sticky left-0 z-10 border-r border-gray-200 bg-gray-50 px-3 py-2">
+                  <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    Resources
+                  </span>
+                </div>
+
+                {/* Date headers */}
+                {daysInWeek.map((day, index) => {
+                  const dayOfWeek = day.toLocaleDateString('en-US', { weekday: 'short' });
+                  const dayNum = day.getDate();
+                  const monthName = day.toLocaleDateString('en-US', { month: 'short' });
+                  const today = isToday(day);
+
+                  return (
+                    <div
+                      key={index}
+                      className={`border-r border-gray-100 px-2 py-2 text-center ${
+                        today ? 'bg-[#06251c]/5' : ''
+                      }`}
+                    >
+                      <div className="text-xs text-gray-500">{dayOfWeek}</div>
+                      <div
+                        className={`text-sm font-medium ${
+                          today
+                            ? 'flex h-7 w-7 mx-auto items-center justify-center rounded-full bg-[#06251c] text-white'
+                            : 'text-gray-900'
+                        }`}
+                      >
+                        {dayNum}
+                      </div>
+                      <div className="text-xs text-gray-400">{monthName}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Resource Rows */}
+              {filteredResources.map((resource) => {
+                const resourceBookings = filteredBookings.filter(
+                  (b) => b.resourceId === resource.id
+                );
+                const resourceBlocks = mockBlocks.filter((b) => b.resourceId === resource.id);
+
+                return (
+                  <div
+                    key={resource.id}
+                    className="grid border-b border-gray-100"
+                    style={{
+                      gridTemplateColumns: `150px repeat(7, minmax(120px, 1fr))`,
+                    }}
+                  >
+                    {/* Resource name cell */}
+                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: resource.color }}
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">{resource.name}</div>
+                        <div className="text-xs text-gray-500">{resource.typeName}</div>
+                      </div>
+                    </div>
+
+                    {/* Calendar cells - relative container for bookings */}
+                    <div
+                      className="relative col-span-full col-start-2 grid"
+                      style={{
+                        gridTemplateColumns: `repeat(7, minmax(120px, 1fr))`,
+                      }}
+                    >
+                      {/* Day cells */}
+                      {daysInWeek.map((day, index) => (
+                        <div
+                          key={index}
+                          className={`h-20 border-r border-gray-100 ${
+                            isToday(day) ? 'bg-[#06251c]/5' : ''
+                          } hover:bg-gray-50 cursor-pointer`}
+                        />
+                      ))}
+
+                      {/* Booking bars */}
+                      <div
+                        className="absolute inset-0 grid pointer-events-none"
+                        style={{
+                          gridTemplateColumns: `repeat(7, minmax(120px, 1fr))`,
+                        }}
+                      >
+                        {resourceBookings.map((booking) => {
+                          const style = getBookingStyle(booking, daysInWeek);
+                          if (!style) return null;
+
+                          const colors = statusColors[booking.status] || statusColors.confirmed;
+
+                          return (
+                            <div
+                              key={booking.id}
+                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-pointer truncate ${colors.bg} ${colors.text} ${colors.border} ${
+                                selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
+                              }`}
+                              style={style}
+                              onClick={() => handleBookingClick(booking.id)}
+                              title={`${booking.guestName} - ${booking.confirmationNumber}`}
+                            >
+                              <span className="truncate">{booking.guestName}</span>
+                            </div>
+                          );
+                        })}
+
+                        {/* Block bars */}
+                        {resourceBlocks.map((block) => {
+                          const style = getBlockStyle(block, daysInWeek);
+                          if (!style) return null;
+
+                          return (
+                            <div
+                              key={block.id}
+                              className="pointer-events-auto flex items-center m-1 rounded-md border border-dashed border-gray-400 bg-gray-200/50 px-2 py-1 text-xs font-medium text-gray-600 cursor-pointer truncate"
+                              style={{
+                                ...style,
+                                backgroundImage:
+                                  'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.05) 5px, rgba(0,0,0,0.05) 10px)',
+                              }}
+                              title={`${block.type}: ${block.reason}`}
+                            >
+                              <span className="truncate">{block.type}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Calendar Grid - Day View */}
+      {viewMode === 'day' && (
+        <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
+          {/* Header Row */}
+          <div
+            className="grid border-b border-gray-200 bg-gray-50"
+            style={{
+              gridTemplateColumns: '150px 1fr',
+            }}
+          >
+            {/* Resource column header */}
+            <div className="sticky left-0 z-10 border-r border-gray-200 bg-gray-50 px-3 py-2">
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                Resources
+              </span>
+            </div>
+
+            {/* Time slots header */}
+            <div className="flex items-center gap-2 px-4 py-2">
+              <Clock className="h-4 w-4 text-gray-500" />
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                {isToday(currentDate) ? "Today's Schedule" : currentDate.toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}
+              </span>
+            </div>
+          </div>
+
+          {/* Resource Rows */}
+          {filteredResources.map((resource) => {
+            // Find bookings that overlap with this day
+            const resourceBookings = filteredBookings.filter((booking) => {
+              const startOfDay = new Date(currentDate);
+              startOfDay.setHours(0, 0, 0, 0);
+              const endOfDay = new Date(currentDate);
+              endOfDay.setHours(23, 59, 59, 999);
+
+              return (
+                booking.resourceId === resource.id &&
+                booking.startDate <= endOfDay &&
+                booking.endDate >= startOfDay
+              );
+            });
+
+            const resourceBlocks = mockBlocks.filter((block) => {
+              const startOfDay = new Date(currentDate);
+              startOfDay.setHours(0, 0, 0, 0);
+              const endOfDay = new Date(currentDate);
+              endOfDay.setHours(23, 59, 59, 999);
+
+              return (
+                block.resourceId === resource.id &&
+                block.startDate <= endOfDay &&
+                block.endDate >= startOfDay
+              );
+            });
+
+            return (
+              <div
+                key={resource.id}
+                className="grid border-b border-gray-100"
+                style={{
+                  gridTemplateColumns: '150px 1fr',
+                }}
+              >
+                {/* Resource name cell */}
+                <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-4">
+                  <div
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: resource.color }}
+                  />
+                  <div>
+                    <div className="text-sm font-medium text-gray-900">{resource.name}</div>
+                    <div className="text-xs text-gray-500">{resource.typeName}</div>
+                  </div>
+                </div>
+
+                {/* Day content */}
+                <div className={`relative min-h-[80px] p-2 ${isToday(currentDate) ? 'bg-[#06251c]/5' : ''}`}>
+                  {resourceBookings.length === 0 && resourceBlocks.length === 0 && (
+                    <div className="flex h-full items-center justify-center text-sm text-gray-400">
+                      Available
+                    </div>
+                  )}
+
+                  {/* Booking cards for day view */}
+                  <div className="space-y-2">
+                    {resourceBookings.map((booking) => {
+                      const colors = statusColors[booking.status] || statusColors.confirmed;
+                      const startStr = booking.startDate.toLocaleDateString('default', { month: 'short', day: 'numeric' });
+                      const endStr = booking.endDate.toLocaleDateString('default', { month: 'short', day: 'numeric' });
+
+                      return (
+                        <div
+                          key={booking.id}
+                          className={`rounded-lg border p-3 cursor-pointer transition-shadow hover:shadow-md ${colors.bg} ${colors.border} ${
+                            selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
+                          }`}
+                          onClick={() => handleBookingClick(booking.id)}
+                        >
+                          <div className={`font-medium ${colors.text}`}>
+                            {booking.guestName}
+                          </div>
+                          <div className="mt-1 flex items-center gap-2 text-xs text-gray-600">
+                            <span>{startStr} - {endStr}</span>
+                            <span className="text-gray-400">•</span>
+                            <span className="uppercase">{booking.status}</span>
+                          </div>
+                          <div className="mt-1 text-xs text-gray-500">
+                            {booking.confirmationNumber}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Block cards for day view */}
+                    {resourceBlocks.map((block) => (
+                      <div
+                        key={block.id}
+                        className="rounded-lg border border-dashed border-gray-400 bg-gray-100 p-3"
+                        style={{
+                          backgroundImage:
+                            'repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(0,0,0,0.03) 5px, rgba(0,0,0,0.03) 10px)',
+                        }}
+                      >
+                        <div className="font-medium capitalize text-gray-700">
+                          {block.type}
+                        </div>
+                        <div className="mt-1 text-xs text-gray-500">
+                          {block.reason}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Legend */}
       <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
@@ -542,6 +926,115 @@ export default function CalendarPage() {
           <span className="text-gray-600">Block</span>
         </div>
       </div>
+
+      {/* Booking Detail Panel */}
+      {showDetailPanel && selectedBookingData && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/30"
+            onClick={() => {
+              setShowDetailPanel(false);
+              setSelectedBooking(null);
+            }}
+          />
+
+          {/* Panel */}
+          <div className="relative w-full bg-white shadow-xl sm:w-[400px] overflow-y-auto">
+            {/* Header */}
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Booking Details</h3>
+                <p className="text-sm text-gray-500">{selectedBookingData.confirmationNumber}</p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowDetailPanel(false);
+                  setSelectedBooking(null);
+                }}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-6">
+              {/* Status Badge */}
+              <div>
+                <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium capitalize ${statusColors[selectedBookingData.status]?.bg || 'bg-gray-100'} ${statusColors[selectedBookingData.status]?.text || 'text-gray-800'}`}>
+                  {selectedBookingData.status}
+                </span>
+              </div>
+
+              {/* Guest Information */}
+              <div>
+                <h4 className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">Guest</h4>
+                <p className="text-lg font-medium text-gray-900">{selectedBookingData.guestName}</p>
+              </div>
+
+              {/* Resource */}
+              <div>
+                <h4 className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">Resource</h4>
+                {selectedBookingResource && (
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: selectedBookingResource.color }}
+                    />
+                    <span className="font-medium text-gray-900">{selectedBookingResource.name}</span>
+                    <span className="text-gray-500">•</span>
+                    <span className="text-gray-600">{selectedBookingResource.typeName}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Dates */}
+              <div>
+                <h4 className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">Dates</h4>
+                <div className="flex items-center gap-4">
+                  <div>
+                    <p className="text-xs text-gray-500">Check-in</p>
+                    <p className="font-medium text-gray-900">
+                      {selectedBookingData.startDate.toLocaleDateString('default', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                      })}
+                    </p>
+                  </div>
+                  <div className="text-gray-300">→</div>
+                  <div>
+                    <p className="text-xs text-gray-500">Check-out</p>
+                    <p className="font-medium text-gray-900">
+                      {selectedBookingData.endDate.toLocaleDateString('default', {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-2 text-sm text-gray-600">
+                  {Math.ceil((selectedBookingData.endDate.getTime() - selectedBookingData.startDate.getTime()) / (1000 * 60 * 60 * 24))} nights
+                </p>
+              </div>
+
+              {/* Actions */}
+              <div className="pt-4 border-t border-gray-200 space-y-3">
+                <button className="w-full rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]">
+                  View Full Details
+                </button>
+                <button className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  Edit Booking
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

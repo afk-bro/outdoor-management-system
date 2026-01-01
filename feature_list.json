@@ -145,7 +145,7 @@
       "Step 9: Switch back to Month view",
       "Step 10: Verify URL updates to reflect view mode"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
