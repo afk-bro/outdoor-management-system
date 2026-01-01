@@ -1,0 +1,856 @@
+<project_specification>
+  <project_name>Outdoor Management System (OMS) - Resource Booking Platform</project_name>
+
+  <overview>
+    Build a configuration-driven platform for managing outdoor resource bookings across multiple domains:
+    campgrounds, RV parks, marinas, trail systems, outfitters, and park facilities. The application
+    provides a calendar-first admin interface and a self-service booking wizard for guests. A single
+    deployment supports multiple organizations with isolated data and per-org configuration. The system
+    uses neutral domain language (resources, bookings, blocks) that adapts via UI labels to any outdoor
+    operation without code changes.
+  </overview>
+
+  <technology_stack>
+    <api_key>
+        You can use an API key located at /tmp/api-key for testing. You will not be allowed to read this file, but you can reference it in code.
+    </api_key>
+    <frontend>
+      <framework>Next.js 16 with App Router and React Server Components</framework>
+      <ui>React 19 with TypeScript strict mode</ui>
+      <styling>Tailwind CSS 4 + PostCSS</styling>
+      <state_management>React hooks, context, URL state</state_management>
+      <forms>Zod validation + controlled inputs</forms>
+      <dates>date-fns for manipulation and formatting</dates>
+      <icons>lucide-react</icons>
+      <payments>Stripe Elements (@stripe/react-stripe-js)</payments>
+      <port>Development server on port 3000</port>
+    </frontend>
+    <backend>
+      <runtime>Node.js via Next.js API routes</runtime>
+      <database>PostgreSQL via Supabase with Row-Level Security (RLS)</database>
+      <auth>Supabase Auth with @supabase/ssr</auth>
+      <storage>Supabase Storage for images/documents</storage>
+      <payments>Stripe API + webhooks</payments>
+      <email>Resend API for transactional emails</email>
+      <rate_limiting>Upstash Redis (sliding window algorithm)</rate_limiting>
+    </backend>
+    <multi_tenancy>
+      <isolation>Row-Level Security per organization_id on all tables</isolation>
+      <resolution>URL slug (/org/{slug}) or subdomain ({slug}.domain.com)</resolution>
+      <user_mapping>user_organizations table with roles (owner, admin, member)</user_mapping>
+    </multi_tenancy>
+    <testing>
+      <unit>Vitest for engine logic</unit>
+      <ci>GitHub Actions with lint, type-check, test, build</ci>
+    </testing>
+  </technology_stack>
+
+  <prerequisites>
+    <environment_setup>
+      - pnpm for package management
+      - Node.js 20+ LTS
+      - Supabase project (hosted or local via Docker)
+      - Stripe account with test API keys
+      - Resend account for email
+      - Upstash Redis for rate limiting
+      - Environment variables configured in .env.local
+    </environment_setup>
+    <environment_variables>
+      NEXT_PUBLIC_SUPABASE_URL=
+      NEXT_PUBLIC_SUPABASE_ANON_KEY=
+      SUPABASE_SERVICE_ROLE_KEY=
+      STRIPE_SECRET_KEY=
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+      STRIPE_WEBHOOK_SECRET=
+      RESEND_API_KEY=
+      UPSTASH_REDIS_REST_URL=
+      UPSTASH_REDIS_REST_TOKEN=
+    </environment_variables>
+    <assumptions>
+      - Operators manage finite bookable resources with time-bound bookings
+      - Resources have capacity constraints and configurable pricing
+      - Calendar-driven mental model for staff; conflict detection required
+      - Guests complete bookings via self-service with optional admin override
+    </assumptions>
+    <constraints>
+      - No real-time inventory sync with external systems in v1
+      - No recurring/subscription bookings in v1
+      - No multi-currency per organization in v1
+      - No offline-first mobile app (responsive web only)
+    </constraints>
+  </prerequisites>
+
+  <core_features>
+    <availability_engine>
+      Determines resource availability for date ranges considering bookings, blocks, and rules.
+      - Inputs: start_at, end_at, organization_id, resource_type_id, guest_count, attributes
+      - Outputs: available (bool), available_resources[], recommended_resource_id, blocked_by
+      - Conflict detection: overlapping bookings/blocks, capacity exceeded
+      - Rule precedence: resource_override > resource_type > org_default
+      - Configurable: min/max duration, lead_time, buffer_days, allowed start/end days
+    </availability_engine>
+
+    <pricing_engine>
+      Calculates booking cost based on resource, duration, guests, extras, and pricing rules.
+      - Inputs: resource_id, start_at, end_at, guest_count, extras[]
+      - Outputs: line_items[], subtotal, taxes, fees, total, due_now, due_later
+      - Rate types: per_night, per_hour, per_person, flat
+      - Modifiers: seasonal adjustments, weekend multiplier, length-of-stay discounts
+      - Fallback to resource.base_price if no rule matches
+    </pricing_engine>
+
+    <booking_engine>
+      Orchestrates booking lifecycle from creation through completion.
+      - Status lifecycle: draft -> pending -> confirmed -> active -> completed
+      - Cancellation: any state -> cancelled (with refund handling)
+      - No-show: active -> no_show
+      - Validation order: schema, availability, policy, payment
+      - Policies: deposit (full/percent/fixed), cancellation windows, modification rules
+      - All transitions audited with before/after state
+    </booking_engine>
+
+    <block_engine>
+      Manages time-based holds on resources (maintenance, closures, private holds).
+      - Types: maintenance, closure, private_hold, buffer (system), overbooking_prevention
+      - Scope: resource_id (specific) | resource_type_id (all of type) | null (org-wide)
+      - Blocks flow through availability checks same as bookings
+      - reason_code + notes for categorization and search
+    </block_engine>
+
+    <resource_management>
+      CRUD for resources and resource_types with configurable schemas.
+      - resource_types: define field_schema, booking_field_schema, constraints, ui_config
+      - resources: name, code, capacity, base_price, attributes (validated against schema)
+      - Dynamic form rendering based on booking_field_schema
+      - Policy overrides at resource level
+    </resource_management>
+
+    <calendar_ui>
+      Time x resource grid visualization for admin booking management.
+      - Views: month (default), week, day, timeline (Gantt)
+      - Interactions: click cell (create), click booking (detail), drag (move), resize (extend)
+      - Context menu: create, edit, cancel, assign, copy link
+      - State machine: idle | selecting | dragging | resizing | contextmenu_open
+      - Escape key cancels any in-progress action; no stuck states
+      - Filters: resource type, status, date range, attributes, search
+    </calendar_ui>
+
+    <booking_wizard>
+      Multi-step guest booking flow with dynamic form fields.
+      - Step 1: Dates - check-in/out, guest count
+      - Step 2: Resource params - type-specific fields from booking_field_schema
+      - Step 3: Results - available resources with pricing, "any available" option
+      - Step 4: Extras - optional add-ons if org has them
+      - Step 5: Guest details - name, email, phone, address
+      - Step 6: Payment - Stripe Elements, deposit or full per policy
+      - Step 7: Confirmation - number, summary, calendar links, manage link
+      - Idempotent payment intents keyed by session_id
+    </booking_wizard>
+
+    <booking_list>
+      Tabular view with search, filter, and bulk actions.
+      - Columns: checkbox, confirmation#, guest, resource, dates, status, payment, amount, actions
+      - Search: name, email, phone, confirmation number
+      - Filters: status, payment status, resource type, date range, archived
+      - Bulk actions: change status, assign resource, archive, export
+      - Context menu: open, copy, status change, assign, cancel, audit log
+      - Keyboard: arrows, Enter to open, Space to toggle, Escape to close
+    </booking_list>
+
+    <admin_dashboard>
+      Central command surface with summary widgets.
+      - Today summary: check-ins, check-outs, active, new bookings
+      - Occupancy: current %, next 7 days chart, by resource type
+      - Revenue: today, week, month, outstanding balances
+      - Pending actions: pending bookings, unassigned, payment failures, upcoming blocks
+      - Recent activity: last 10 audit entries
+      - Quick actions: new booking, new block, global search
+    </admin_dashboard>
+
+    <settings_configuration>
+      Organization-level config stored in org_config JSONB.
+      - Identity: name, slug, logo, timezone, currency, locale
+      - Contact: email, phone, address, website
+      - Booking: check-in/out times, same-day allowed, max advance days
+      - Payments: stripe enabled, pay on arrival, tax rates, fees
+      - Notifications: confirmation, reminder, cancellation email templates
+      - UI labels: resource/booking/guest singular/plural, check-in/out labels
+      - UI theme: colors, logo position
+      - Features: extras enabled, blocks enabled, reports enabled
+    </settings_configuration>
+
+    <guest_portal>
+      Self-service booking management for guests via magic link.
+      - View booking details and confirmation
+      - Cancel booking (with policy enforcement)
+      - Request modification (pending admin approval)
+      - Add to calendar (Google, Apple, Outlook)
+      - View payment history
+    </guest_portal>
+
+    <reports>
+      Operational reporting for org admins.
+      - Occupancy: by resource, by type, by date range
+      - Revenue: by period, by resource type, by payment method
+      - Bookings: volume, conversion, cancellation rate
+      - Export: CSV, PDF
+    </reports>
+
+    <notifications>
+      Email notifications via Resend with configurable templates.
+      - Booking confirmation with details and manage link
+      - Payment receipt
+      - Reminder (configurable days before check-in)
+      - Cancellation confirmation with refund details
+      - Admin alerts: new booking, payment failure, upcoming block
+    </notifications>
+    <responsive_design>
+      - Mobile-first responsive layout
+      - Touch-optimized interface
+      - Collapsible sidebar/navbar on mobile
+      - Swipe gestures for navigation
+      - Adaptive artifact display
+      - Progressive Web App (PWA) support
+    </responsive_design>
+  </core_features>
+
+  <database_schema>
+    <tables>
+      <organizations>
+        - id (uuid PK), name, slug (unique), config (JSONB)
+        - is_active, created_at, updated_at
+        - RLS: users can only access orgs they belong to
+      </organizations>
+
+      <user_organizations>
+        - user_id (uuid FK), organization_id (uuid FK)
+        - role (owner | admin | member), created_at
+        - PRIMARY KEY (user_id, organization_id)
+      </user_organizations>
+
+      <resource_types>
+        - id (uuid PK), organization_id (FK), name, code (unique/org)
+        - description, icon, color
+        - field_schema (JSONB) - resource attribute definitions
+        - booking_field_schema (JSONB) - guest input field definitions
+        - constraints (JSONB) - resource-side limits
+        - booking_constraints (JSONB) - booking-side limits
+        - ui_config (JSONB) - duration_unit, calendar settings
+        - is_active, sort_order, created_at, updated_at
+        - RLS: organization_id scoped
+      </resource_types>
+
+      <resources>
+        - id (uuid PK), organization_id (FK), resource_type_id (FK)
+        - name, code (unique/org), capacity, base_price
+        - attributes (JSONB) - validated against field_schema
+        - policy_overrides (JSONB) - resource-level rule overrides
+        - external_ref, image_url, notes
+        - is_active, sort_order, created_at, updated_at
+        - RLS: organization_id scoped
+      </resources>
+
+      <bookings>
+        - id (uuid PK), organization_id (FK), confirmation_number (unique/org)
+        - start_at (timestamptz), end_at (timestamptz)
+        - status (draft | pending | confirmed | active | completed | cancelled | no_show)
+        - guest_first_name, guest_last_name, guest_email, guest_phone, guest_address
+        - guest_count_adults, guest_count_children
+        - attributes (JSONB) - dynamic fields from booking_field_schema
+        - notes (guest visible), admin_notes (staff only)
+        - total_amount, amount_paid, balance_due (generated)
+        - payment_status (pending | deposit_paid | paid | refunded | pay_on_arrival)
+        - policy_snapshot (JSONB), price_breakdown (JSONB)
+        - stripe_payment_intent_id, session_id, public_edit_token_hash
+        - email_sent_at, archived_at, archived_by
+        - created_at, updated_at
+        - CHECK (end_at > start_at)
+        - RLS: organization_id scoped
+      </bookings>
+
+      <booking_resources>
+        - id (uuid PK), organization_id (FK), booking_id (FK), resource_id (FK)
+        - start_at (nullable), end_at (nullable), quantity (default 1)
+        - CHECK (start_at IS NULL OR end_at IS NULL OR end_at > start_at)
+        - RLS: organization_id scoped
+      </booking_resources>
+
+      <blocks>
+        - id (uuid PK), organization_id (FK)
+        - resource_id (nullable FK), resource_type_id (nullable FK)
+        - start_at (timestamptz), end_at (timestamptz)
+        - type (maintenance | closure | private_hold | buffer | overbooking_prevention)
+        - reason_code, notes, is_system_generated
+        - created_by (FK), created_at, updated_at
+        - CHECK (end_at > start_at)
+        - Scope: resource_id set = specific resource; resource_type_id set = all of type; both null = org-wide
+        - RLS: organization_id scoped
+      </blocks>
+
+      <extras>
+        - id (uuid PK), organization_id (FK), name, description, price
+        - category, resource_type_ids (uuid[]), image_url
+        - is_active, sort_order, created_at, updated_at
+        - RLS: organization_id scoped
+      </extras>
+
+      <booking_extras>
+        - id (uuid PK), organization_id (FK), booking_id (FK), extra_id (FK)
+        - quantity, price_at_booking, created_at
+        - RLS: organization_id scoped
+      </booking_extras>
+
+      <pricing_rules>
+        - id (uuid PK), organization_id (FK), name
+        - resource_id (nullable FK), resource_type_id (nullable FK)
+        - rate_type (per_night | per_hour | per_person | flat)
+        - base_rate, start_month, end_month
+        - weekend_multiplier, min_nights_for_discount, discount_percent
+        - extra_guest_fee, priority, is_active
+        - created_at, updated_at
+        - Resolution: highest priority matching rule wins
+      </pricing_rules>
+
+      <booking_policies>
+        - id (uuid PK), organization_id (FK), name
+        - resource_id (nullable FK), resource_type_id (nullable FK)
+        - deposit_type (full | percent | fixed), deposit_value
+        - due_days_before_start
+        - cancellation_windows (JSONB) - [{days_before, refund_percent}]
+        - modification_allowed, modification_fee
+        - priority, is_active, created_at, updated_at
+      </booking_policies>
+
+      <availability_rules>
+        - id (uuid PK), organization_id (FK), name
+        - resource_id (nullable FK), resource_type_id (nullable FK)
+        - min_duration, max_duration, lead_time_hours, buffer_duration
+        - allowed_start_days (int[]), allowed_end_days (int[])
+        - start_month, end_month, priority, is_active
+        - created_at, updated_at
+      </availability_rules>
+
+      <payment_transactions>
+        - id (uuid PK), organization_id (FK), booking_id (FK)
+        - amount, currency, type (charge | refund | adjustment)
+        - status (pending | succeeded | failed)
+        - stripe_payment_intent_id, stripe_charge_id
+        - error_message, metadata (JSONB)
+        - created_at, updated_at
+      </payment_transactions>
+
+      <audit_logs>
+        - id (uuid PK), organization_id (FK)
+        - action, entity_type, entity_id
+        - old_data (JSONB), new_data (JSONB)
+        - changed_by (FK), ip_address, user_agent
+        - created_at
+        - Retention: configurable per org (default 365 days)
+      </audit_logs>
+    </tables>
+
+    <functions>
+      - get_user_organization(auth.uid()) -> organization_id for RLS
+      - generate_confirmation_number() -> unique per org
+      - check_booking_overlap() -> conflict detection safeguard
+    </functions>
+
+    <triggers>
+      - audit_bookings: log changes to audit_logs on INSERT/UPDATE/DELETE
+      - audit_blocks: log changes to audit_logs
+      - audit_resources: log changes to audit_logs
+      - update_timestamps: set updated_at on UPDATE
+    </triggers>
+
+    <indexes>
+      - bookings: (organization_id, start_at, end_at), (organization_id, status)
+      - booking_resources: (organization_id, resource_id, start_at, end_at)
+      - blocks: (organization_id, resource_id, start_at, end_at)
+      - resources: (organization_id, resource_type_id, is_active)
+    </indexes>
+  </database_schema>
+
+  <api_endpoints_summary>
+    <public_endpoints>
+      - GET  /api/public/{org_slug}/config - sanitized org config for public display
+      - POST /api/public/{org_slug}/availability/search - check availability for dates
+      - GET  /api/public/{org_slug}/availability/calendar - month heatmap for guest calendar
+      - GET  /api/public/{org_slug}/resource-types - types with booking_field_schema
+      - GET  /api/public/{org_slug}/extras - active extras for booking wizard
+      - POST /api/public/{org_slug}/payment-intent - create Stripe intent (idempotent)
+      - POST /api/public/{org_slug}/bookings - create guest booking
+      - GET  /api/public/{org_slug}/bookings/{token} - guest portal view
+      - PATCH /api/public/{org_slug}/bookings/{token} - guest cancel/modify
+      - POST /api/webhooks/stripe - Stripe payment webhook
+    </public_endpoints>
+
+    <admin_endpoints>
+      <dashboard>
+        - GET /api/admin/dashboard - widget data with ETag support
+      </dashboard>
+      <calendar>
+        - GET /api/admin/calendar - resources, bookings, blocks for date range
+      </calendar>
+      <bookings>
+        - GET    /api/admin/bookings - list with search/filter/pagination
+        - POST   /api/admin/bookings - admin create (can bypass payment)
+        - GET    /api/admin/bookings/{id} - full details + audit history
+        - PATCH  /api/admin/bookings/{id} - update booking
+        - POST   /api/admin/bookings/{id}/assign - assign/reassign resource
+        - POST   /api/admin/bookings/{id}/cancel - cancel with refund calculation
+        - POST   /api/admin/bookings/bulk-status - batch status change
+        - POST   /api/admin/bookings/bulk-assign - auto-assign unassigned
+      </bookings>
+      <resources>
+        - GET    /api/admin/resources - list all resources
+        - POST   /api/admin/resources - create resource
+        - GET    /api/admin/resources/{id} - resource details
+        - PATCH  /api/admin/resources/{id} - update resource
+        - DELETE /api/admin/resources/{id} - soft delete (set inactive)
+      </resources>
+      <resource_types>
+        - GET    /api/admin/resource-types - list all types (owner only for write)
+        - POST   /api/admin/resource-types - create type
+        - PATCH  /api/admin/resource-types/{id} - update type
+      </resource_types>
+      <blocks>
+        - GET    /api/admin/blocks - list blocks
+        - POST   /api/admin/blocks - create block
+        - PATCH  /api/admin/blocks/{id} - update block
+        - DELETE /api/admin/blocks/{id} - delete block
+      </blocks>
+      <extras>
+        - GET    /api/admin/extras - list extras
+        - POST   /api/admin/extras - create extra
+        - PATCH  /api/admin/extras/{id} - update extra
+      </extras>
+      <rules>
+        - GET/POST/PATCH/DELETE /api/admin/pricing-rules
+        - GET/POST/PATCH/DELETE /api/admin/booking-policies
+        - GET/POST/PATCH/DELETE /api/admin/availability-rules
+      </rules>
+      <settings>
+        - GET  /api/admin/settings - org config
+        - PATCH /api/admin/settings - update org config
+      </settings>
+      <reports>
+        - GET /api/admin/reports/occupancy - occupancy report
+        - GET /api/admin/reports/revenue - revenue report
+        - GET /api/admin/reports/bookings - booking volume report
+      </reports>
+      <audit>
+        - GET /api/admin/audit-logs - audit log with filters
+      </audit>
+    </admin_endpoints>
+
+    <rate_limits>
+      - Public availability: 30 requests/minute
+      - Public payment-intent: 5 requests/minute
+      - Public bookings: 10 requests/minute
+      - Admin endpoints: 100 requests/minute per user
+      - Implementation: Upstash Redis sliding window; fails open
+    </rate_limits>
+
+    <security>
+      - Public endpoints return sanitized fields only
+      - Never expose: audit_logs, admin_notes, policy internals, staff IDs
+      - private_hold blocks never expose details publicly
+      - All admin endpoints require Supabase Auth session
+      - RLS enforced at database level as secondary protection
+    </security>
+  </api_endpoints_summary>
+
+  <ui_layout>
+    <public_booking>
+      - Booking wizard: step-by-step with progress indicator
+      - Mobile: one step per screen; Desktop: horizontal tabs
+      - Guest portal: magic link access for view/cancel/modify
+      - Responsive: mobile-first with progressive enhancement
+    </public_booking>
+
+    <admin_layout>
+      - Top nav: org selector (if multi-org), navigation, user menu, logout
+      - Main area: content based on current route
+      - Dashboard: widget grid (2x2 on mobile, 4x2 on desktop)
+      - Calendar: resource rows x date columns, booking/block bars with color coding
+      - Lists: data table with search, filters, bulk selection
+      - Settings: tabbed sections with save confirmation
+    </admin_layout>
+
+    <navigation>
+      - Dashboard (home)
+      - Calendar
+      - Bookings
+      - Resources
+      - Blocks
+      - Reports
+      - Settings
+      - Help
+    </navigation>
+
+    <responsive_breakpoints>
+      - Mobile (<640px): single column, touch-optimized, bottom nav
+      - Tablet (640-1024px): two column, collapsible sidebar
+      - Desktop (>1024px): full layout with sidebar + calendar + detail panel
+    </responsive_breakpoints>
+  </ui_layout>
+
+  <design_system>
+    <color_palette>
+      - Primary: Configurable per org (default forest green #06251c)
+      - Accent: Configurable (default gold #c8a75a)
+      - Background: Light mode white, dark mode near-black
+      - Surface: Elevated cards with subtle shadows
+      - Status colors: confirmed (green), pending (amber), cancelled (red)
+      - Resource type colors: assigned per type for calendar visualization
+    </color_palette>
+
+    <typography>
+      - Headings: Serif font (Cormorant Garamond or configurable)
+      - Body: Sans-serif (Inter)
+      - Monospace: For codes and technical data
+      - Responsive scaling with clamp()
+    </typography>
+
+    <components>
+      <calendar_cell>
+        - Day number, availability indicator
+        - Booking bars spanning cells
+        - Block overlays with pattern/opacity
+        - Hover state showing details
+        - Click to select/create
+      </calendar_cell>
+
+      <booking_card>
+        - Guest name, confirmation number
+        - Resource assignment
+        - Date range, guest count
+        - Status badge, payment badge
+        - Action buttons
+      </booking_card>
+
+      <form_controls>
+        - Text inputs with validation states
+        - Date pickers (single and range)
+        - Select dropdowns with search
+        - Toggles for boolean settings
+        - Dynamic field rendering from JSONB schema
+      </form_controls>
+    </components>
+  </design_system>
+
+  <key_interactions>
+    <booking_flow>
+      1. Guest selects check-in/out dates and guest count
+      2. System shows available resource types
+      3. Guest selects type and enters type-specific params
+      4. System displays available resources with pricing
+      5. Guest selects specific resource or "assign any"
+      6. Guest optionally adds extras
+      7. Guest enters contact information
+      8. Guest completes payment via Stripe
+      9. System creates booking, sends confirmation email
+      10. Guest receives confirmation with manage link
+    </booking_flow>
+
+    <calendar_admin>
+      1. Admin views calendar (default: current month)
+      2. Click empty cell to create booking or block
+      3. Click existing booking to view/edit in side panel
+      4. Drag booking to different resource or date (validates availability)
+      5. Resize booking to extend/shorten duration
+      6. Right-click for context menu with quick actions
+      7. Escape cancels any in-progress drag/resize
+      8. All mutations validate via engines, audit logged
+    </calendar_admin>
+
+    <resource_assignment>
+      1. Booking created with status "pending" (may be unassigned)
+      2. Admin views unassigned bookings in list or dashboard widget
+      3. Admin opens booking and selects resource from available options
+      4. System validates availability and assigns resource
+      5. Booking status can advance to "confirmed"
+      6. Calendar updates to show resource assignment
+    </resource_assignment>
+
+    <block_management>
+      1. Admin clicks "New Block" or right-clicks calendar cell
+      2. Selects block type and scope (specific resource, type, or org-wide)
+      3. Sets date range, reason code, notes
+      4. Block appears on calendar with distinct styling
+      5. Availability engine excludes blocked resources
+      6. Block can be edited or deleted as needed
+    </block_management>
+  </key_interactions>
+
+  <implementation_steps>
+    <step number="1">
+      <title>Project Setup and Database Schema</title>
+      <tasks>
+        - Initialize Next.js 16 project with TypeScript
+        - Configure Tailwind CSS 4 and PostCSS
+        - Set up Supabase project and database
+        - Create all tables with RLS policies
+        - Implement database functions and triggers
+        - Set up migrations directory structure
+        - Configure environment variables
+        - Create type definitions from database schema
+      </tasks>
+    </step>
+
+    <step number="2">
+      <title>Authentication and Multi-Tenancy</title>
+      <tasks>
+        - Configure Supabase Auth with @supabase/ssr
+        - Create auth callback handler for all flows
+        - Implement user_organizations table and RLS
+        - Build login, logout, forgot password pages
+        - Create org context provider with slug resolution
+        - Implement get_user_organization database function
+        - Add auth middleware for admin routes
+        - Create E2E test setup with saved auth state
+      </tasks>
+    </step>
+
+    <step number="3">
+      <title>Core Engines</title>
+      <tasks>
+        - Build availability engine with rule resolution
+        - Implement pricing engine with rate calculations
+        - Create booking engine with status state machine
+        - Build block engine with scope handling
+        - Add rule precedence resolver
+        - Implement audit logging for all entities
+        - Write unit tests for each engine
+        - Create engine TypeScript interfaces
+      </tasks>
+    </step>
+
+    <step number="4">
+      <title>Admin Layout and Dashboard</title>
+      <tasks>
+        - Create admin layout with navigation
+        - Build responsive sidebar and top nav
+        - Implement dashboard with widget components
+        - Add today summary, occupancy, revenue widgets
+        - Create pending actions and recent activity widgets
+        - Implement ETag-based dashboard refresh
+        - Add quick action buttons
+        - Build org settings context
+      </tasks>
+    </step>
+
+    <step number="5">
+      <title>Resource Management</title>
+      <tasks>
+        - Create resource_types CRUD pages
+        - Build resources CRUD pages
+        - Implement JSONB schema editor for field definitions
+        - Add attribute validation against schemas
+        - Create resource type icon and color picker
+        - Build resource list with filters
+        - Implement resource detail view
+        - Add resource import/export
+      </tasks>
+    </step>
+
+    <step number="6">
+      <title>Calendar UI</title>
+      <tasks>
+        - Build calendar grid component (month view)
+        - Implement resource rows and date columns
+        - Create booking bar rendering
+        - Add block overlay rendering
+        - Implement click to select/create
+        - Build drag-and-drop for moving bookings
+        - Add resize handles for duration changes
+        - Create context menu with actions
+        - Implement calendar state machine
+        - Add view switcher (month, week, day)
+        - Build filters and search
+      </tasks>
+    </step>
+
+    <step number="7">
+      <title>Booking Management</title>
+      <tasks>
+        - Create booking list with data table
+        - Implement search and filter functionality
+        - Build booking detail panel
+        - Add booking create/edit forms
+        - Implement status change workflow
+        - Create resource assignment interface
+        - Build bulk actions (status, assign, archive)
+        - Add booking export (CSV, PDF)
+        - Implement admin notes and audit history view
+      </tasks>
+    </step>
+
+    <step number="8">
+      <title>Block Management</title>
+      <tasks>
+        - Create block list view
+        - Build block create/edit forms
+        - Implement scope selector (resource, type, org-wide)
+        - Add reason code dropdown with custom option
+        - Integrate blocks into calendar view
+        - Create block detail panel
+        - Add recurring block support (optional)
+      </tasks>
+    </step>
+
+    <step number="9">
+      <title>Public Booking Wizard</title>
+      <tasks>
+        - Build multi-step wizard layout
+        - Create date selection step with availability calendar
+        - Implement resource params step with dynamic fields
+        - Build results step with pricing display
+        - Create extras selection step
+        - Build guest details form with validation
+        - Integrate Stripe Elements for payment
+        - Create confirmation page
+        - Implement session management and idempotency
+        - Add mobile-optimized flow
+      </tasks>
+    </step>
+
+    <step number="10">
+      <title>Payment Integration</title>
+      <tasks>
+        - Configure Stripe API integration
+        - Implement payment intent creation
+        - Build Stripe Elements payment form
+        - Create webhook handler for payment events
+        - Implement deposit vs full payment logic
+        - Add refund processing for cancellations
+        - Create payment transaction logging
+        - Build payment history view
+      </tasks>
+    </step>
+
+    <step number="11">
+      <title>Email Notifications</title>
+      <tasks>
+        - Configure Resend API integration
+        - Create email template system with variables
+        - Build confirmation email template
+        - Implement reminder email with scheduling
+        - Create cancellation email template
+        - Add admin alert emails
+        - Implement email preview in settings
+        - Add email logging and retry
+      </tasks>
+    </step>
+
+    <step number="12">
+      <title>Guest Portal</title>
+      <tasks>
+        - Create magic link token generation
+        - Build guest portal layout
+        - Implement booking detail view for guests
+        - Add cancel booking with policy display
+        - Create modification request form
+        - Add calendar export (ics file)
+        - Implement payment history view
+      </tasks>
+    </step>
+
+    <step number="13">
+      <title>Settings and Configuration</title>
+      <tasks>
+        - Build settings page with tabs
+        - Create identity settings section
+        - Implement booking settings section
+        - Build payment settings section
+        - Add notification settings with templates
+        - Create UI labels customization
+        - Implement theme/color settings
+        - Build pricing rules management
+        - Create booking policies management
+        - Add availability rules management
+      </tasks>
+    </step>
+
+    <step number="14">
+      <title>Reports and Analytics</title>
+      <tasks>
+        - Build reports page layout
+        - Create occupancy report with charts
+        - Implement revenue report with breakdowns
+        - Add booking volume report
+        - Create date range picker for reports
+        - Implement CSV export for all reports
+        - Add PDF export option
+      </tasks>
+    </step>
+
+    <step number="15">
+      <title>Testing and Polish</title>
+      <tasks>
+        - Write E2E tests for critical flows
+        - Add unit tests for engine edge cases
+        - Implement rate limiting with Upstash
+        - Add comprehensive error handling
+        - Create loading and error states
+        - Implement keyboard navigation
+        - Add accessibility improvements (ARIA)
+        - Performance optimization
+        - Mobile responsiveness testing
+        - Security audit and hardening
+      </tasks>
+    </step>
+  </implementation_steps>
+
+  <success_criteria>
+    <functionality>
+      - Single deployment supports multiple organizations with isolated data
+      - Resource types fully configurable without code changes
+      - Booking flow adapts to booking_field_schema dynamically
+      - Pricing/availability/policies resolve via rule precedence
+      - Calendar renders any resource type with drag-drop
+      - All CRUD operations work for bookings, resources, blocks, extras
+      - Payment flow completes with Stripe integration
+      - Email notifications send correctly
+    </functionality>
+
+    <domain_neutrality>
+      - No domain-specific terms hardcoded in codebase
+      - UI labels configurable via org_config
+      - Same deployment works for campground, marina, outfitter
+      - Resource types define all domain-specific behavior
+    </domain_neutrality>
+
+    <technical>
+      - All E2E tests pass
+      - TypeScript strict mode, zero warnings
+      - API p95 latency <200ms for availability checks
+      - Calendar renders 100 resources x 31 days in <500ms
+      - Lighthouse performance score >80
+    </technical>
+
+    <security>
+      - RLS enforced on all org-scoped tables
+      - Public API never exposes admin-only fields
+      - Payment intents idempotent per session
+      - Rate limiting on all public endpoints
+      - Secure token generation for guest portal
+    </security>
+
+    <ux>
+      - Booking flow completable in <3 minutes on mobile
+      - Calendar drag/drop reliable with no stuck states
+      - Escape cancels any in-progress interaction
+      - Context menus provide all common actions
+      - Responsive layout works on all device sizes
+    </ux>
+    <design_polish>
+      - Consistent with modern visual design principles
+      - Beautiful typography and spacing
+      - Smooth animations and micro-interactions
+      - Excellent contrast and accessibility
+      - Professional, polished appearance
+      - Dark mode fully implemented
+    </design_polish>
+  </success_criteria>
+</project_specification>
