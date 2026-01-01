@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Calendar, Home, CheckCircle, Gift, User, CreditCard } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getStoredLabels } from '@/lib/context/org-settings';
@@ -11,6 +12,9 @@ import { Step4Extras } from './steps/Step4Extras';
 import { Step5GuestDetails } from './steps/Step5GuestDetails';
 import { Step6Payment } from './steps/Step6Payment';
 import { Step7Confirmation } from './steps/Step7Confirmation';
+
+// Session storage key for wizard state
+const WIZARD_STATE_KEY = 'booking_wizard_state';
 
 export interface BookingState {
   // Step 1: Dates
@@ -75,11 +79,93 @@ function generateConfirmationNumber(): string {
   return `BK-${year}-${random}`;
 }
 
+// Helper functions for session storage
+function saveWizardState(state: BookingState, slug: string) {
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem(`${WIZARD_STATE_KEY}_${slug}`, JSON.stringify(state));
+  }
+}
+
+function loadWizardState(slug: string): BookingState | null {
+  if (typeof window !== 'undefined') {
+    const saved = sessionStorage.getItem(`${WIZARD_STATE_KEY}_${slug}`);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function clearWizardState(slug: string) {
+  if (typeof window !== 'undefined') {
+    sessionStorage.removeItem(`${WIZARD_STATE_KEY}_${slug}`);
+  }
+}
+
 export function BookingWizard({ config, slug }: BookingWizardProps) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [bookingState, setBookingState] = useState<BookingState>(initialBookingState);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isInitialMount = useRef(true);
+  const isNavigating = useRef(false);
+
+  // Get step from URL or default to 0
+  const stepParam = searchParams.get('step');
+  const urlStep = stepParam ? Math.max(0, Math.min(parseInt(stepParam, 10) - 1, WIZARD_STEPS.length - 1)) : 0;
+
+  const [currentStep, setCurrentStep] = useState(urlStep);
+  const [bookingState, setBookingState] = useState<BookingState>(() => {
+    // Try to load from session storage first
+    const saved = loadWizardState(slug);
+    return saved || initialBookingState;
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [storedLabels, setStoredLabels] = useState<typeof config.labels | null>(null);
+
+  // Sync URL step to state on mount and when URL changes (browser back/forward)
+  useEffect(() => {
+    if (!isNavigating.current) {
+      setCurrentStep(urlStep);
+    }
+  }, [urlStep]);
+
+  // Update URL when step changes (but not on initial mount)
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      // On mount, ensure URL reflects current step
+      if (!stepParam) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('step', '1');
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      }
+      return;
+    }
+
+    // When step changes programmatically, update URL
+    const newStep = currentStep + 1;
+    const currentUrlStep = stepParam ? parseInt(stepParam, 10) : 1;
+
+    if (newStep !== currentUrlStep) {
+      isNavigating.current = true;
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('step', newStep.toString());
+      router.push(`${pathname}?${params.toString()}`, { scroll: false });
+      // Reset navigation flag after a short delay
+      setTimeout(() => {
+        isNavigating.current = false;
+      }, 100);
+    }
+  }, [currentStep, pathname, router, searchParams, stepParam]);
+
+  // Save wizard state to session storage whenever it changes
+  useEffect(() => {
+    saveWizardState(bookingState, slug);
+  }, [bookingState, slug]);
 
   // Load stored labels from localStorage (admin settings override)
   useEffect(() => {
@@ -234,9 +320,11 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
   const handlePaymentComplete = useCallback(() => {
     const newConfirmationNumber = generateConfirmationNumber();
     setConfirmationNumber(newConfirmationNumber);
+    // Clear wizard state on successful completion
+    clearWizardState(slug);
     setCurrentStep(6); // Move to confirmation step
     window.scrollTo(0, 0);
-  }, []);
+  }, [slug]);
 
   const renderStepContent = () => {
     switch (currentStep) {
