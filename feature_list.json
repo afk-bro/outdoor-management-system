@@ -460,7 +460,7 @@
       "Step 11: Verify total updates",
       "Step 12: Click 'Continue'"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

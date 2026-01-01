@@ -6,6 +6,7 @@ import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { Step1Dates } from './steps/Step1Dates';
 import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
 import { Step3ResourceSelect } from './steps/Step3ResourceSelect';
+import { Step4Extras } from './steps/Step4Extras';
 
 export interface BookingState {
   // Step 1: Dates
@@ -184,6 +185,15 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 2:
         return (
           <Step3ResourceSelect
+            config={config}
+            bookingState={bookingState}
+            updateBookingState={updateBookingState}
+            errors={errors}
+          />
+        );
+      case 3:
+        return (
+          <Step4Extras
             config={config}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
