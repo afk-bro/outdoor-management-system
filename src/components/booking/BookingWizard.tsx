@@ -435,22 +435,26 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       {/* Progress Steps */}
       <div className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <div className="mx-auto max-w-4xl px-4 py-4 sm:px-6 lg:px-8">
-          <nav aria-label="Progress">
-            <ol className="flex items-center justify-between">
+          <nav aria-label={`Booking wizard progress: Step ${currentStep + 1} of ${WIZARD_STEPS.length}`}>
+            <ol className="flex items-center justify-between" role="list">
               {WIZARD_STEPS.map((step, index) => {
                 const StepIcon = step.icon;
                 const isActive = index === currentStep;
                 const isCompleted = index < currentStep;
 
                 return (
-                  <li key={step.id} className="flex flex-col items-center">
+                  <li
+                    key={step.id}
+                    className="flex flex-col items-center"
+                    aria-label={`${step.label}: ${isCompleted ? 'Completed' : isActive ? 'Current step' : 'Not yet started'}`}
+                  >
                     <div
                       className={`flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors ${
                         isActive
                           ? 'border-transparent text-white'
                           : isCompleted
                           ? 'border-transparent text-white'
-                          : 'border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500'
+                          : 'border-gray-400 dark:border-gray-500 text-gray-500 dark:text-gray-400'
                       }`}
                       style={{
                         backgroundColor: isActive || isCompleted ? config.primaryColor : undefined,
@@ -462,7 +466,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
                     </div>
                     <span
                       className={`mt-2 hidden text-xs font-medium sm:block ${
-                        isActive ? '' : 'text-gray-500 dark:text-gray-400'
+                        isActive ? '' : 'text-gray-600 dark:text-gray-300'
                       }`}
                       style={{ color: isActive ? config.primaryColor : undefined }}
                     >

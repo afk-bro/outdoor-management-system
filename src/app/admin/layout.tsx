@@ -104,7 +104,7 @@ export default function AdminLayout({
             </div>
             <div className="hidden lg:block">
               <span className="text-sm font-semibold text-white">OMS</span>
-              <span className="block text-xs text-gray-400">Admin Panel</span>
+              <span className="block text-xs text-gray-300">Admin Panel</span>
             </div>
           </Link>
           <button
@@ -122,9 +122,9 @@ export default function AdminLayout({
               <p className="text-sm font-medium text-white">
                 {user.organizationName}
               </p>
-              <p className="text-xs text-gray-400 capitalize">{user.role}</p>
+              <p className="text-xs text-gray-300 capitalize">{user.role}</p>
             </div>
-            <ChevronDown className="h-4 w-4 text-gray-400" />
+            <ChevronDown className="h-4 w-4 text-gray-300" />
           </button>
         </div>
 

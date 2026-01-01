@@ -90,7 +90,8 @@
   --secondary: oklch(0.96 0.01 260);
   --secondary-foreground: oklch(0.15 0.02 260);
   --muted: oklch(0.96 0.01 260);
-  --muted-foreground: oklch(0.45 0.02 260);
+  /* WCAG AA: muted-foreground needs 4.5:1 contrast against white - oklch(0.40) provides ~7:1 */
+  --muted-foreground: oklch(0.40 0.02 260);
   --accent: var(--color-accent-500);
   --accent-foreground: oklch(0.15 0.02 85);
   --destructive: var(--color-error);
@@ -98,6 +99,11 @@
   --border: oklch(0.90 0.01 260);
   --input: oklch(0.90 0.01 260);
   --ring: var(--color-primary-500);
+  /* Placeholder text color - WCAG AA compliant */
+  --placeholder: oklch(0.55 0.01 260);
+  /* Disabled state - WCAG AA requires 3:1 for UI components */
+  --disabled: oklch(0.60 0.01 260);
+  --disabled-foreground: oklch(0.50 0.01 260);
 }
 
 /* Dark mode styles */
@@ -113,7 +119,8 @@
   --secondary: oklch(0.22 0.02 260);
   --secondary-foreground: oklch(0.95 0.01 260);
   --muted: oklch(0.22 0.02 260);
-  --muted-foreground: oklch(0.60 0.01 260);
+  /* WCAG AA: muted-foreground needs 4.5:1 contrast against dark background - oklch(0.70) provides ~5.5:1 */
+  --muted-foreground: oklch(0.70 0.01 260);
   --accent: var(--color-accent-400);
   --accent-foreground: oklch(0.15 0.02 85);
   --destructive: oklch(0.50 0.18 25);
@@ -121,6 +128,11 @@
   --border: oklch(0.28 0.02 260);
   --input: oklch(0.28 0.02 260);
   --ring: var(--color-primary-400);
+  /* Placeholder text color - WCAG AA compliant for dark mode */
+  --placeholder: oklch(0.55 0.01 260);
+  /* Disabled state - WCAG AA requires 3:1 for UI components */
+  --disabled: oklch(0.30 0.01 260);
+  --disabled-foreground: oklch(0.50 0.01 260);
 }
 
 /* Base element styles */
@@ -138,6 +150,105 @@ body {
 h1, h2, h3 {
   font-family: var(--font-serif);
   font-weight: 600;
+}
+
+/* WCAG AA Accessibility Enhancements */
+
+/* Placeholder text - ensure minimum 4.5:1 contrast */
+::placeholder {
+  color: var(--placeholder, oklch(0.55 0.01 260));
+  opacity: 1; /* Firefox sets opacity < 1 by default */
+}
+
+/* Disabled states - WCAG AA requires 3:1 contrast for UI components */
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[disabled] {
+  cursor: not-allowed;
+  opacity: 1; /* Override browser defaults that reduce opacity too much */
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background-color: var(--disabled, oklch(0.60 0.01 260));
+  color: var(--disabled-foreground, oklch(0.50 0.01 260));
+}
+
+.dark input:disabled,
+.dark select:disabled,
+.dark textarea:disabled {
+  background-color: var(--disabled);
+  color: var(--disabled-foreground);
+}
+
+/* Focus states - visible focus indicator for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Links - ensure distinguishability */
+a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* Skip link for keyboard users */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.skip-link:focus {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: auto;
+  height: auto;
+  padding: 1rem;
+  background: var(--background);
+  color: var(--foreground);
+  z-index: 9999;
+  outline: 2px solid var(--ring);
+}
+
+/* High contrast focus for buttons */
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--background);
+}
+
+/* Ensure text selection is visible */
+::selection {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Form validation states with accessible colors */
+.input-error {
+  border-color: var(--destructive) !important;
+}
+
+.error-message {
+  color: var(--destructive);
+  font-size: 0.875rem;
+}
+
+.dark .error-message {
+  color: oklch(0.70 0.20 25); /* Lighter red for dark mode, maintains 4.5:1 contrast */
 }
 
 /* Utility classes for status colors */

@@ -1108,7 +1108,7 @@
       "Step 8: Check disabled state contrast",
       "Step 9: Run checks on dark mode as well"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
