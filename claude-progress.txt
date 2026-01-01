@@ -2251,3 +2251,65 @@ Systematically verified multiple style tests that were already implemented but n
 - 8% tax applied to subtotal
 
 ---
+
+---
+
+## Session 20: Availability Engine Rule Precedence
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Verification Test
+- Verified admin login flow is working correctly
+- Dashboard displays all widgets properly
+- Calendar view shows bookings and blocks correctly
+
+#### 2. Test #33: Availability Engine Rule Precedence (PASSING)
+- Fixed rule resolution logic to properly merge constraints from multiple levels
+- Each constraint (min_duration, max_duration, lead_time) is now resolved independently
+
+**Key Changes to Availability Engine**:
+1. Created new `MergedRule` interface to track constraints from different sources
+2. Updated `resolveAvailabilityRule()` to collect constraints hierarchically
+3. Rule precedence: resource-specific > resource_type > organization-wide
+4. Fixed bug where type-level rules without min_duration would override org rules
+
+**Mock Rules Added**:
+- Org rule: min 2 nights (all resources)
+- Type rule: min 3 nights (tent campsites)
+- Type rule: 24h lead time (RV sites)
+- Resource rule: min 1 night (Site A1 only)
+
+**Test Scenarios Added to UI**:
+1. Site A1 - 1 night → Available (resource rule: 1 night min)
+2. Site A2 - 1 night → Not Available (type rule: 3 nights min)
+3. Site A2 - 3 nights → Available (type rule satisfied)
+4. RV Site - 1 night → Not Available (org rule: 2 nights min)
+5. RV Site - 2 nights → Available (org rule satisfied)
+
+**Verification Completed**:
+- All 5 precedence tests passing
+- UI shows rule hierarchy explanation
+- Conflict reasons show correct rule source (org vs type vs resource)
+
+### Files Modified:
+1. `src/lib/engines/availability.ts` - Rule merging logic (~80 lines added)
+2. `src/app/admin/availability-test/page.tsx` - Precedence test scenarios (~100 lines added)
+
+### Tests Passing: 53/79 (67%)
+- All previous 52 tests
+- Test #33: Availability engine applies rule precedence correctly
+
+### Technical Notes:
+- Constraints are merged independently, not as a single rule
+- Most specific rule wins for each constraint type
+- Applied rules list shows all rules that contributed to the final result
+- Rule source tracked in `min_duration_source`, `max_duration_source`, etc.
+
+### Next Steps for Future Sessions:
+1. Continue with remaining functional tests (26 remaining)
+2. Focus on booking creation and payment flows
+3. Implement public booking wizard tests
+4. Complete guest portal features
+
