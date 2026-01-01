@@ -68,7 +68,7 @@ export default function LoginPage() {
       </div>
 
       {/* Login Form */}
-      <div className="w-full max-w-md">
+      <div className="w-full" style={{ maxWidth: '28rem' }}>
         <div className="rounded-2xl bg-white p-8 shadow-2xl">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Error Message */}
