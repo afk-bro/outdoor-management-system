@@ -2461,3 +2461,65 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Audit log infrastructure in src/lib/engines/booking.ts with in-memory storage
 - Booking status test page at /admin/booking-status-test shows live audit log
 
+---
+
+## Session 23: Dark Mode Implementation
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Verification Test
+- Verified admin login flow is working correctly
+- Dashboard displays all widgets properly
+- Calendar view shows bookings and blocks correctly
+
+#### 2. Test #51: Dark Mode Applies Consistently (PASSING)
+- Enhanced dark mode support across public and booking wizard pages
+
+**Files Modified:**
+1. `src/app/org/[slug]/page.tsx` - Public landing page dark mode
+   - Info cards (Check-in, Check-out, Phone, Email) with dark backgrounds
+   - Feature cards with dark surfaces
+   - Address pill with dark background
+   - Text contrast updated for readability
+
+2. `src/components/booking/BookingWizard.tsx` - Booking wizard dark mode
+   - Progress steps with dark border styling
+   - Main content card with dark background
+   - Footer with dark styling
+   - Navigation buttons with dark theme variants
+
+3. `src/components/booking/steps/Step1Dates.tsx` - Form component dark mode
+   - Labels with dark text colors
+   - Inputs with dark backgrounds and borders
+   - Summary cards with dark backgrounds
+   - Disabled state styling for dark mode
+
+**Files Already Present (existing implementation):**
+1. `src/lib/context/theme-provider.tsx` - Theme context and state management
+2. `src/components/ui/theme-toggle.tsx` - Theme toggle dropdown component
+3. `src/app/globals.css` - Dark mode CSS variables
+4. `src/app/admin/layout.tsx` - Admin layout with dark mode classes
+
+**Verification Completed:**
+- ✅ Dashboard: dark cards, chart bars (gold/accent), activity feed
+- ✅ Calendar: grid visible, booking bars readable in all status colors
+- ✅ Bookings list: table rows, status badges visible
+- ✅ Public landing page: info section, features section, footer
+- ✅ Booking wizard: progress steps, form card, footer
+- ✅ Theme toggle: Light/Dark/System options work correctly
+- ✅ Theme persists across page navigation
+- ✅ No hardcoded light colors breaking the dark theme
+- ✅ Form inputs visible in dark mode with proper contrast
+
+### Tests Passing: 59/79 (75%)
+- All previous 58 tests
+- Test #51: Dark mode applies consistently across all pages
+
+### Next Steps for Future Sessions:
+1. Continue with remaining functional tests (20 remaining)
+2. Consider implementing Test #79 (Pagination) - simpler to implement
+3. Consider implementing Test #71 (API error responses) - straightforward
+4. Consider implementing Test #68 (Quick search) - may already work
+
