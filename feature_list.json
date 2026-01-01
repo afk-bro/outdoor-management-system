@@ -163,7 +163,7 @@
       "Step 10: Verify booking appears on calendar",
       "Step 11: Verify confirmation number is generated"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

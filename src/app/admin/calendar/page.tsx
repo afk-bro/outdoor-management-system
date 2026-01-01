@@ -13,6 +13,12 @@ import {
   List,
   Clock,
   X,
+  User,
+  Mail,
+  Phone,
+  Users,
+  Loader2,
+  CheckCircle,
 } from 'lucide-react';
 
 // Mock data for resources
@@ -142,6 +148,30 @@ export default function CalendarPage() {
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
   const [showDetailPanel, setShowDetailPanel] = useState(false);
 
+  // Bookings state (initialized with mock data, can be added to)
+  const [bookings, setBookings] = useState(mockBookings);
+
+  // Create booking modal state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createBookingData, setCreateBookingData] = useState<{
+    resourceId: string;
+    startDate: Date;
+  } | null>(null);
+
+  // New booking form state
+  const [newBookingForm, setNewBookingForm] = useState({
+    guestFirstName: '',
+    guestLastName: '',
+    guestEmail: '',
+    guestPhone: '',
+    endDate: '',
+    adults: 1,
+    children: 0,
+  });
+  const [isCreatingBooking, setIsCreatingBooking] = useState(false);
+  const [bookingCreatedSuccess, setBookingCreatedSuccess] = useState(false);
+  const [newlyCreatedBookingId, setNewlyCreatedBookingId] = useState<string | null>(null);
+
   // Update URL when view mode changes
   const setViewMode = (mode: 'month' | 'week' | 'day') => {
     setViewModeState(mode);
@@ -201,14 +231,14 @@ export default function CalendarPage() {
 
   // Filter bookings by search query
   const filteredBookings = useMemo(() => {
-    if (!searchQuery) return mockBookings;
+    if (!searchQuery) return bookings;
     const query = searchQuery.toLowerCase();
-    return mockBookings.filter(
+    return bookings.filter(
       (booking) =>
         booking.guestName.toLowerCase().includes(query) ||
         booking.confirmationNumber.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, bookings]);
 
   const monthName = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
@@ -277,14 +307,105 @@ export default function CalendarPage() {
   // Get selected booking details
   const selectedBookingData = useMemo(() => {
     if (!selectedBooking) return null;
-    return mockBookings.find(b => b.id === selectedBooking);
-  }, [selectedBooking]);
+    return bookings.find(b => b.id === selectedBooking);
+  }, [selectedBooking, bookings]);
 
   // Get resource for selected booking
   const selectedBookingResource = useMemo(() => {
     if (!selectedBookingData) return null;
     return mockResources.find(r => r.id === selectedBookingData.resourceId);
   }, [selectedBookingData]);
+
+  // Handle clicking an empty cell to create a booking
+  const handleCellClick = (resourceId: string, date: Date) => {
+    // Check if there's already a booking for this resource on this date
+    const hasBooking = bookings.some(booking => {
+      return (
+        booking.resourceId === resourceId &&
+        booking.startDate <= date &&
+        booking.endDate >= date
+      );
+    });
+
+    // Check if there's a block
+    const hasBlock = mockBlocks.some(block => {
+      return (
+        block.resourceId === resourceId &&
+        block.startDate <= date &&
+        block.endDate >= date
+      );
+    });
+
+    if (!hasBooking && !hasBlock) {
+      setCreateBookingData({ resourceId, startDate: date });
+      // Set default end date to next day
+      const nextDay = new Date(date);
+      nextDay.setDate(nextDay.getDate() + 1);
+      setNewBookingForm(prev => ({
+        ...prev,
+        endDate: nextDay.toISOString().split('T')[0],
+      }));
+      setShowCreateModal(true);
+      setBookingCreatedSuccess(false);
+      setNewlyCreatedBookingId(null);
+    }
+  };
+
+  // Generate confirmation number
+  const generateConfirmationNumber = () => {
+    const year = new Date().getFullYear();
+    const num = String(bookings.length + 1).padStart(3, '0');
+    return `BK-${year}-${num}`;
+  };
+
+  // Handle form submission to create booking
+  const handleCreateBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!createBookingData) return;
+
+    setIsCreatingBooking(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    const resource = mockResources.find(r => r.id === createBookingData.resourceId);
+    const newBooking = {
+      id: `b${Date.now()}`,
+      resourceId: createBookingData.resourceId,
+      guestName: `${newBookingForm.guestFirstName} ${newBookingForm.guestLastName}`.trim(),
+      startDate: createBookingData.startDate,
+      endDate: new Date(newBookingForm.endDate),
+      status: 'confirmed' as const,
+      confirmationNumber: generateConfirmationNumber(),
+    };
+
+    setBookings(prev => [...prev, newBooking]);
+    setNewlyCreatedBookingId(newBooking.id);
+    setIsCreatingBooking(false);
+    setBookingCreatedSuccess(true);
+
+    // Reset form after short delay to show success
+    setTimeout(() => {
+      setShowCreateModal(false);
+      setCreateBookingData(null);
+      setNewBookingForm({
+        guestFirstName: '',
+        guestLastName: '',
+        guestEmail: '',
+        guestPhone: '',
+        endDate: '',
+        adults: 1,
+        children: 0,
+      });
+      setBookingCreatedSuccess(false);
+    }, 2000);
+  };
+
+  // Get resource for create modal
+  const createModalResource = useMemo(() => {
+    if (!createBookingData) return null;
+    return mockResources.find(r => r.id === createBookingData.resourceId);
+  }, [createBookingData]);
 
   // Calculate booking position and width
   const getBookingStyle = (booking: typeof mockBookings[0], days: Date[]) => {
@@ -548,6 +669,7 @@ export default function CalendarPage() {
                           className={`h-16 border-r border-gray-100 ${
                             isToday(day) ? 'bg-[#06251c]/5' : ''
                           } hover:bg-gray-50 cursor-pointer`}
+                          onClick={() => handleCellClick(resource.id, day)}
                         />
                       ))}
 
@@ -700,6 +822,7 @@ export default function CalendarPage() {
                           className={`h-20 border-r border-gray-100 ${
                             isToday(day) ? 'bg-[#06251c]/5' : ''
                           } hover:bg-gray-50 cursor-pointer`}
+                          onClick={() => handleCellClick(resource.id, day)}
                         />
                       ))}
 
@@ -1032,6 +1155,248 @@ export default function CalendarPage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Booking Modal */}
+      {showCreateModal && createBookingData && createModalResource && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => {
+              if (!isCreatingBooking && !bookingCreatedSuccess) {
+                setShowCreateModal(false);
+                setCreateBookingData(null);
+              }
+            }}
+          />
+
+          {/* Modal */}
+          <div className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[500px] max-h-[90vh] overflow-y-auto m-4">
+            {/* Success State */}
+            {bookingCreatedSuccess ? (
+              <div className="p-8 text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">Booking Created!</h3>
+                <p className="text-gray-600 mb-4">
+                  Confirmation: <span className="font-mono font-semibold">{bookings.find(b => b.id === newlyCreatedBookingId)?.confirmationNumber}</span>
+                </p>
+                <p className="text-sm text-gray-500">
+                  The booking has been added to the calendar.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Header */}
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4 rounded-t-xl">
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900">Create Booking</h3>
+                    <p className="text-sm text-gray-500">Fill in the details to create a new booking</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowCreateModal(false);
+                      setCreateBookingData(null);
+                    }}
+                    className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Form */}
+                <form onSubmit={handleCreateBooking} className="p-6 space-y-6">
+                  {/* Pre-selected Resource and Date */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-3">
+                    <div>
+                      <label className="text-xs font-medium uppercase tracking-wide text-gray-500">Resource</label>
+                      <div className="mt-1 flex items-center gap-2">
+                        <div
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: createModalResource.color }}
+                        />
+                        <span className="font-medium text-gray-900">{createModalResource.name}</span>
+                        <span className="text-gray-500">•</span>
+                        <span className="text-gray-600">{createModalResource.typeName}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium uppercase tracking-wide text-gray-500">Start Date</label>
+                      <p className="mt-1 font-medium text-gray-900">
+                        {createBookingData.startDate.toLocaleDateString('default', {
+                          weekday: 'long',
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* End Date */}
+                  <div>
+                    <label htmlFor="endDate" className="block text-sm font-medium text-gray-700">
+                      End Date (Check-out) *
+                    </label>
+                    <input
+                      type="date"
+                      id="endDate"
+                      required
+                      value={newBookingForm.endDate}
+                      onChange={(e) => setNewBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
+                      min={createBookingData.startDate.toISOString().split('T')[0]}
+                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+
+                  {/* Guest Information */}
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      <User className="h-4 w-4" />
+                      Guest Information
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="firstName" className="block text-sm font-medium text-gray-700">
+                          First Name *
+                        </label>
+                        <input
+                          type="text"
+                          id="firstName"
+                          required
+                          value={newBookingForm.guestFirstName}
+                          onChange={(e) => setNewBookingForm(prev => ({ ...prev, guestFirstName: e.target.value }))}
+                          placeholder="John"
+                          className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="lastName" className="block text-sm font-medium text-gray-700">
+                          Last Name *
+                        </label>
+                        <input
+                          type="text"
+                          id="lastName"
+                          required
+                          value={newBookingForm.guestLastName}
+                          onChange={(e) => setNewBookingForm(prev => ({ ...prev, guestLastName: e.target.value }))}
+                          placeholder="Smith"
+                          className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+                        <span className="flex items-center gap-1">
+                          <Mail className="h-3.5 w-3.5" />
+                          Email
+                        </span>
+                      </label>
+                      <input
+                        type="email"
+                        id="email"
+                        value={newBookingForm.guestEmail}
+                        onChange={(e) => setNewBookingForm(prev => ({ ...prev, guestEmail: e.target.value }))}
+                        placeholder="john@example.com"
+                        className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="phone" className="block text-sm font-medium text-gray-700">
+                        <span className="flex items-center gap-1">
+                          <Phone className="h-3.5 w-3.5" />
+                          Phone
+                        </span>
+                      </label>
+                      <input
+                        type="tel"
+                        id="phone"
+                        value={newBookingForm.guestPhone}
+                        onChange={(e) => setNewBookingForm(prev => ({ ...prev, guestPhone: e.target.value }))}
+                        placeholder="(555) 123-4567"
+                        className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 placeholder:text-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Guest Count */}
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                      <Users className="h-4 w-4" />
+                      Guest Count
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="adults" className="block text-sm font-medium text-gray-700">
+                          Adults *
+                        </label>
+                        <input
+                          type="number"
+                          id="adults"
+                          required
+                          min={1}
+                          value={newBookingForm.adults}
+                          onChange={(e) => setNewBookingForm(prev => ({ ...prev, adults: parseInt(e.target.value) || 1 }))}
+                          className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="children" className="block text-sm font-medium text-gray-700">
+                          Children
+                        </label>
+                        <input
+                          type="number"
+                          id="children"
+                          min={0}
+                          value={newBookingForm.children}
+                          onChange={(e) => setNewBookingForm(prev => ({ ...prev, children: parseInt(e.target.value) || 0 }))}
+                          className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex gap-3 pt-4 border-t border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCreateModal(false);
+                        setCreateBookingData(null);
+                      }}
+                      className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isCreatingBooking}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e] disabled:opacity-70"
+                    >
+                      {isCreatingBooking ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Creating...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-4 w-4" />
+                          Create Booking
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}
