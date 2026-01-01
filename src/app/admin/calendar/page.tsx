@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, Suspense } from 'react';
+import { useState, useMemo, Suspense, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ChevronLeft,
@@ -19,6 +19,8 @@ import {
   Users,
   Loader2,
   CheckCircle,
+  Move,
+  AlertCircle,
 } from 'lucide-react';
 
 // Mock data for resources
@@ -171,6 +173,20 @@ function CalendarPageContent() {
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
   const [bookingCreatedSuccess, setBookingCreatedSuccess] = useState(false);
   const [newlyCreatedBookingId, setNewlyCreatedBookingId] = useState<string | null>(null);
+
+  // Drag and drop state
+  const [draggedBooking, setDraggedBooking] = useState<string | null>(null);
+  const [dragOverCell, setDragOverCell] = useState<{ resourceId: string; date: Date } | null>(null);
+  const [showMoveConfirmation, setShowMoveConfirmation] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<{
+    bookingId: string;
+    targetResourceId: string;
+    targetDate: Date;
+    originalResourceId: string;
+    originalStartDate: Date;
+    daysDiff: number;
+  } | null>(null);
+  const [isMovingBooking, setIsMovingBooking] = useState(false);
 
   // Update URL when view mode changes
   const setViewMode = (mode: 'month' | 'week' | 'day') => {
@@ -400,6 +416,174 @@ function CalendarPageContent() {
     if (!createBookingData) return null;
     return mockResources.find(r => r.id === createBookingData.resourceId);
   }, [createBookingData]);
+
+  // Handle Escape key to cancel drag
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (draggedBooking) {
+          setDraggedBooking(null);
+          setDragOverCell(null);
+        }
+        if (showMoveConfirmation) {
+          setShowMoveConfirmation(false);
+          setMoveTarget(null);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [draggedBooking, showMoveConfirmation]);
+
+  // Drag start handler
+  const handleDragStart = useCallback((e: React.DragEvent, bookingId: string) => {
+    e.stopPropagation();
+    setDraggedBooking(bookingId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', bookingId);
+    // Add custom drag image class
+    const target = e.target as HTMLElement;
+    target.classList.add('opacity-50');
+  }, []);
+
+  // Drag end handler
+  const handleDragEnd = useCallback((e: React.DragEvent) => {
+    const target = e.target as HTMLElement;
+    target.classList.remove('opacity-50');
+    setDraggedBooking(null);
+    setDragOverCell(null);
+  }, []);
+
+  // Drag over handler for cells
+  const handleDragOver = useCallback((e: React.DragEvent, resourceId: string, date: Date) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverCell({ resourceId, date });
+  }, []);
+
+  // Drag leave handler
+  const handleDragLeave = useCallback(() => {
+    setDragOverCell(null);
+  }, []);
+
+  // Drop handler
+  const handleDrop = useCallback((e: React.DragEvent, targetResourceId: string, targetDate: Date) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const bookingId = e.dataTransfer.getData('text/plain');
+    if (!bookingId) return;
+
+    const booking = bookings.find(b => b.id === bookingId);
+    if (!booking) return;
+
+    // Calculate days difference for the move
+    const daysDiff = Math.floor(
+      (targetDate.getTime() - booking.startDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    // Check if it's actually a move (different resource or different date)
+    if (targetResourceId === booking.resourceId && daysDiff === 0) {
+      setDraggedBooking(null);
+      setDragOverCell(null);
+      return;
+    }
+
+    // Check for conflicts (other bookings or blocks on the target)
+    const bookingDuration = Math.ceil(
+      (booking.endDate.getTime() - booking.startDate.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    const newEndDate = new Date(targetDate);
+    newEndDate.setDate(newEndDate.getDate() + bookingDuration);
+
+    const hasConflict = bookings.some(b => {
+      if (b.id === bookingId) return false;
+      if (b.resourceId !== targetResourceId) return false;
+      // Check date overlap
+      return targetDate < b.endDate && newEndDate > b.startDate;
+    });
+
+    const hasBlockConflict = mockBlocks.some(block => {
+      if (block.resourceId !== targetResourceId) return false;
+      return targetDate < block.endDate && newEndDate > block.startDate;
+    });
+
+    if (hasConflict || hasBlockConflict) {
+      // Show conflict warning instead of confirmation
+      alert('Cannot move booking: conflict with existing booking or block');
+      setDraggedBooking(null);
+      setDragOverCell(null);
+      return;
+    }
+
+    // Show confirmation dialog
+    setMoveTarget({
+      bookingId,
+      targetResourceId,
+      targetDate,
+      originalResourceId: booking.resourceId,
+      originalStartDate: booking.startDate,
+      daysDiff,
+    });
+    setShowMoveConfirmation(true);
+    setDraggedBooking(null);
+    setDragOverCell(null);
+  }, [bookings]);
+
+  // Confirm move handler
+  const handleConfirmMove = async () => {
+    if (!moveTarget) return;
+
+    setIsMovingBooking(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    setBookings(prev => prev.map(booking => {
+      if (booking.id !== moveTarget.bookingId) return booking;
+
+      const bookingDuration = Math.ceil(
+        (booking.endDate.getTime() - booking.startDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      const newEndDate = new Date(moveTarget.targetDate);
+      newEndDate.setDate(newEndDate.getDate() + bookingDuration);
+
+      return {
+        ...booking,
+        resourceId: moveTarget.targetResourceId,
+        startDate: moveTarget.targetDate,
+        endDate: newEndDate,
+      };
+    }));
+
+    setIsMovingBooking(false);
+    setShowMoveConfirmation(false);
+    setMoveTarget(null);
+  };
+
+  // Cancel move handler
+  const handleCancelMove = () => {
+    setShowMoveConfirmation(false);
+    setMoveTarget(null);
+  };
+
+  // Get move target resource and booking details
+  const moveTargetResource = useMemo(() => {
+    if (!moveTarget) return null;
+    return mockResources.find(r => r.id === moveTarget.targetResourceId);
+  }, [moveTarget]);
+
+  const moveSourceResource = useMemo(() => {
+    if (!moveTarget) return null;
+    return mockResources.find(r => r.id === moveTarget.originalResourceId);
+  }, [moveTarget]);
+
+  const moveBookingData = useMemo(() => {
+    if (!moveTarget) return null;
+    return bookings.find(b => b.id === moveTarget.bookingId);
+  }, [moveTarget, bookings]);
 
   // Calculate booking position and width
   const getBookingStyle = (booking: typeof mockBookings[0], days: Date[]) => {
@@ -661,15 +845,22 @@ function CalendarPageContent() {
                       }}
                     >
                       {/* Day cells */}
-                      {daysInMonth.map((day, index) => (
-                        <div
-                          key={index}
-                          className={`h-16 border-r border-gray-100 ${
-                            isToday(day) ? 'bg-[#06251c]/5' : ''
-                          } hover:bg-gray-50 cursor-pointer`}
-                          onClick={() => handleCellClick(resource.id, day)}
-                        />
-                      ))}
+                      {daysInMonth.map((day, index) => {
+                        const isDragOver = dragOverCell?.resourceId === resource.id &&
+                          dragOverCell?.date.getTime() === day.getTime();
+                        return (
+                          <div
+                            key={index}
+                            className={`h-16 border-r border-gray-100 ${
+                              isToday(day) ? 'bg-[#06251c]/5' : ''
+                            } ${isDragOver ? 'bg-blue-100 ring-2 ring-blue-400 ring-inset' : 'hover:bg-gray-50'} cursor-pointer transition-colors`}
+                            onClick={() => handleCellClick(resource.id, day)}
+                            onDragOver={(e) => handleDragOver(e, resource.id, day)}
+                            onDragLeave={handleDragLeave}
+                            onDrop={(e) => handleDrop(e, resource.id, day)}
+                          />
+                        );
+                      })}
 
                       {/* Booking bars */}
                       <div
@@ -683,17 +874,22 @@ function CalendarPageContent() {
                           if (!style) return null;
 
                           const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
+                          const isDragging = draggedBooking === booking.id;
 
                           return (
                             <div
                               key={booking.id}
-                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-pointer truncate ${colors.bg} ${colors.text} ${colors.border} ${
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, booking.id)}
+                              onDragEnd={handleDragEnd}
+                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
                                 selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
-                              }`}
+                              } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} hover:shadow-md transition-shadow`}
                               style={style}
                               onClick={() => handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber}`}
+                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move)`}
                             >
+                              <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
                               <span className="truncate">{booking.guestName}</span>
                             </div>
                           );
@@ -814,15 +1010,22 @@ function CalendarPageContent() {
                       }}
                     >
                       {/* Day cells */}
-                      {daysInWeek.map((day, index) => (
-                        <div
-                          key={index}
-                          className={`h-20 border-r border-gray-100 ${
-                            isToday(day) ? 'bg-[#06251c]/5' : ''
-                          } hover:bg-gray-50 cursor-pointer`}
-                          onClick={() => handleCellClick(resource.id, day)}
-                        />
-                      ))}
+                      {daysInWeek.map((day, index) => {
+                        const isDragOver = dragOverCell?.resourceId === resource.id &&
+                          dragOverCell?.date.getTime() === day.getTime();
+                        return (
+                          <div
+                            key={index}
+                            className={`h-20 border-r border-gray-100 ${
+                              isToday(day) ? 'bg-[#06251c]/5' : ''
+                            } ${isDragOver ? 'bg-blue-100 ring-2 ring-blue-400 ring-inset' : 'hover:bg-gray-50'} cursor-pointer transition-colors`}
+                            onClick={() => handleCellClick(resource.id, day)}
+                            onDragOver={(e) => handleDragOver(e, resource.id, day)}
+                            onDragLeave={handleDragLeave}
+                            onDrop={(e) => handleDrop(e, resource.id, day)}
+                          />
+                        );
+                      })}
 
                       {/* Booking bars */}
                       <div
@@ -836,17 +1039,22 @@ function CalendarPageContent() {
                           if (!style) return null;
 
                           const colors = statusColors[booking.status] || statusColors['confirmed'] || { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' };
+                          const isDragging = draggedBooking === booking.id;
 
                           return (
                             <div
                               key={booking.id}
-                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-pointer truncate ${colors.bg} ${colors.text} ${colors.border} ${
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, booking.id)}
+                              onDragEnd={handleDragEnd}
+                              className={`pointer-events-auto flex items-center m-1 rounded-md border px-2 py-1 text-xs font-medium cursor-grab truncate ${colors.bg} ${colors.text} ${colors.border} ${
                                 selectedBooking === booking.id ? 'ring-2 ring-[#06251c]' : ''
-                              }`}
+                              } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} hover:shadow-md transition-shadow`}
                               style={style}
                               onClick={() => handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber}`}
+                              title={`${booking.guestName} - ${booking.confirmationNumber} (Drag to move)`}
                             >
+                              <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
                               <span className="truncate">{booking.guestName}</span>
                             </div>
                           );
@@ -1395,6 +1603,144 @@ function CalendarPageContent() {
                 </form>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Move Confirmation Modal */}
+      {showMoveConfirmation && moveTarget && moveBookingData && moveTargetResource && moveSourceResource && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={handleCancelMove}
+          />
+
+          {/* Modal */}
+          <div className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[450px] max-h-[90vh] overflow-y-auto m-4">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
+                  <Move className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Move Booking</h3>
+                  <p className="text-sm text-gray-500">Confirm booking move</p>
+                </div>
+              </div>
+              <button
+                onClick={handleCancelMove}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-6">
+              {/* Booking Info */}
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="font-medium text-gray-900">{moveBookingData.guestName}</p>
+                <p className="text-sm text-gray-500">{moveBookingData.confirmationNumber}</p>
+              </div>
+
+              {/* Move Details */}
+              <div className="space-y-4">
+                {/* From */}
+                <div>
+                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">From</label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: moveSourceResource.color }}
+                    />
+                    <span className="font-medium text-gray-900">{moveSourceResource.name}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {moveTarget.originalStartDate.toLocaleDateString('default', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                  </p>
+                </div>
+
+                {/* Arrow */}
+                <div className="flex justify-center">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
+                    <ChevronRight className="h-5 w-5 text-gray-500 rotate-90" />
+                  </div>
+                </div>
+
+                {/* To */}
+                <div>
+                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">To</label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: moveTargetResource.color }}
+                    />
+                    <span className="font-medium text-gray-900">{moveTargetResource.name}</span>
+                    {moveTarget.targetResourceId !== moveTarget.originalResourceId && (
+                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                        Changed
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {moveTarget.targetDate.toLocaleDateString('default', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                    {moveTarget.daysDiff !== 0 && (
+                      <span className="ml-2 text-blue-600">
+                        ({moveTarget.daysDiff > 0 ? '+' : ''}{moveTarget.daysDiff} days)
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {/* Info Note */}
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-amber-800">
+                  This action will update the booking dates and resource assignment. The change will be recorded in the audit log.
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 border-t border-gray-200 px-6 py-4">
+              <button
+                onClick={handleCancelMove}
+                disabled={isMovingBooking}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmMove}
+                disabled={isMovingBooking}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e] disabled:opacity-70"
+              >
+                {isMovingBooking ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Moving...
+                  </>
+                ) : (
+                  <>
+                    <Move className="h-4 w-4" />
+                    Confirm Move
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

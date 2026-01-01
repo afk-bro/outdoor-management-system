@@ -182,7 +182,7 @@
       "Step 11: Verify dates update correctly",
       "Step 12: Press Escape during drag and verify operation is cancelled"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
