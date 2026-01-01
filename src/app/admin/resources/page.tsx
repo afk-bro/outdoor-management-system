@@ -5,10 +5,8 @@ import {
   Plus,
   Search,
   Filter,
-  MoreHorizontal,
   Edit,
   Trash2,
-  Eye,
   MapPin,
   Users,
   DollarSign,
@@ -189,8 +187,10 @@ export default function ResourcesPage() {
   };
 
   // Handle edit resource
-  const handleEditResource = (updatedResource: Resource) => {
-    setResources(resources.map((r) => (r.id === updatedResource.id ? updatedResource : r)));
+  const handleEditResource = (updatedResource: Resource | Omit<Resource, 'id' | 'sortOrder'>) => {
+    if ('id' in updatedResource) {
+      setResources(resources.map((r) => (r.id === updatedResource.id ? updatedResource : r)));
+    }
     setShowEditModal(false);
     setEditingResource(null);
   };

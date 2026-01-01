@@ -13,10 +13,52 @@ import {
   Calendar,
   Download,
   CheckSquare,
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  CreditCard,
+  Clock,
+  FileText,
+  DollarSign,
+  AlertCircle,
+  CheckCircle,
+  History,
+  Package,
+  MessageSquare,
 } from 'lucide-react';
 
+// Extended booking type for detail view
+interface Booking {
+  id: string;
+  confirmationNumber: string;
+  guestFirstName: string;
+  guestLastName: string;
+  guestEmail: string;
+  guestPhone: string;
+  guestAddress?: string;
+  resourceId: string;
+  resourceName: string;
+  resourceTypeName: string;
+  startDate: Date;
+  endDate: Date;
+  status: string;
+  paymentStatus: string;
+  totalAmount: number;
+  amountPaid: number;
+  guestCount: number;
+  adults: number;
+  children: number;
+  createdAt: Date;
+  extras?: { name: string; quantity: number; price: number }[];
+  guestNotes?: string;
+  adminNotes?: string;
+  payments?: { id: string; date: Date; amount: number; method: string; status: string }[];
+  auditHistory?: { action: string; timestamp: Date; user: string; details: string }[];
+}
+
 // Mock bookings data - more comprehensive for the list view
-const mockBookings = [
+const mockBookings: Booking[] = [
   {
     id: 'b1',
     confirmationNumber: 'BK-2024-001',
@@ -24,6 +66,7 @@ const mockBookings = [
     guestLastName: 'Smith',
     guestEmail: 'john.smith@email.com',
     guestPhone: '(555) 123-4567',
+    guestAddress: '123 Main Street, Portland, OR 97201',
     resourceId: '1',
     resourceName: 'Site A1',
     resourceTypeName: 'Tent Campsite',
@@ -34,7 +77,26 @@ const mockBookings = [
     totalAmount: 450,
     amountPaid: 450,
     guestCount: 4,
+    adults: 2,
+    children: 2,
     createdAt: new Date(2025, 11, 15),
+    extras: [
+      { name: 'Firewood Bundle', quantity: 3, price: 24 },
+      { name: 'Late Checkout (2pm)', quantity: 1, price: 30 },
+    ],
+    guestNotes: 'Celebrating our anniversary! Would love a lakefront spot if possible.',
+    adminNotes: 'VIP guest - returning customer, 3rd visit',
+    payments: [
+      { id: 'p1', date: new Date(2025, 11, 15), amount: 225, method: 'Credit Card', status: 'completed' },
+      { id: 'p2', date: new Date(2025, 11, 20), amount: 225, method: 'Credit Card', status: 'completed' },
+    ],
+    auditHistory: [
+      { action: 'created', timestamp: new Date(2025, 11, 15, 10, 30), user: 'System', details: 'Booking created via online wizard' },
+      { action: 'payment', timestamp: new Date(2025, 11, 15, 10, 31), user: 'System', details: 'Deposit payment of $225.00 received' },
+      { action: 'confirmed', timestamp: new Date(2025, 11, 15, 10, 32), user: 'System', details: 'Booking auto-confirmed after deposit' },
+      { action: 'payment', timestamp: new Date(2025, 11, 20, 14, 15), user: 'Admin User', details: 'Final payment of $225.00 received' },
+      { action: 'note', timestamp: new Date(2025, 11, 21, 9, 0), user: 'Admin User', details: 'Added admin note about VIP status' },
+    ],
   },
   {
     id: 'b2',
@@ -53,7 +115,15 @@ const mockBookings = [
     totalAmount: 550,
     amountPaid: 550,
     guestCount: 3,
+    adults: 2,
+    children: 1,
     createdAt: new Date(2025, 11, 18),
+    extras: [
+      { name: 'S\'mores Kit', quantity: 2, price: 20 },
+    ],
+    payments: [
+      { id: 'p3', date: new Date(2025, 11, 18), amount: 550, method: 'Credit Card', status: 'completed' },
+    ],
   },
   {
     id: 'b3',
@@ -62,6 +132,7 @@ const mockBookings = [
     guestLastName: 'Wilson',
     guestEmail: 'mike.w@email.com',
     guestPhone: '(555) 345-6789',
+    guestAddress: '456 Oak Ave, Seattle, WA 98101',
     resourceId: '4',
     resourceName: 'RV Site 1',
     resourceTypeName: 'RV Site',
@@ -72,7 +143,17 @@ const mockBookings = [
     totalAmount: 320,
     amountPaid: 160,
     guestCount: 2,
+    adults: 2,
+    children: 0,
     createdAt: new Date(2025, 11, 20),
+    guestNotes: 'Will be arriving late (after 8pm). Please hold our spot.',
+    payments: [
+      { id: 'p4', date: new Date(2025, 11, 20), amount: 160, method: 'Credit Card', status: 'completed' },
+    ],
+    auditHistory: [
+      { action: 'created', timestamp: new Date(2025, 11, 20, 16, 45), user: 'System', details: 'Booking created via online wizard' },
+      { action: 'payment', timestamp: new Date(2025, 11, 20, 16, 46), user: 'System', details: 'Deposit payment of $160.00 received' },
+    ],
   },
   {
     id: 'b4',
@@ -91,7 +172,16 @@ const mockBookings = [
     totalAmount: 750,
     amountPaid: 750,
     guestCount: 6,
+    adults: 4,
+    children: 2,
     createdAt: new Date(2025, 11, 10),
+    extras: [
+      { name: 'Premium Bedding Package', quantity: 2, price: 70 },
+      { name: 'Breakfast Basket', quantity: 3, price: 75 },
+    ],
+    payments: [
+      { id: 'p5', date: new Date(2025, 11, 10), amount: 750, method: 'Credit Card', status: 'completed' },
+    ],
   },
   {
     id: 'b5',
@@ -110,7 +200,12 @@ const mockBookings = [
     totalAmount: 500,
     amountPaid: 500,
     guestCount: 4,
+    adults: 2,
+    children: 2,
     createdAt: new Date(2025, 11, 22),
+    payments: [
+      { id: 'p6', date: new Date(2025, 11, 22), amount: 500, method: 'Credit Card', status: 'completed' },
+    ],
   },
   {
     id: 'b6',
@@ -129,7 +224,12 @@ const mockBookings = [
     totalAmount: 280,
     amountPaid: 280,
     guestCount: 2,
+    adults: 2,
+    children: 0,
     createdAt: new Date(2025, 11, 25),
+    payments: [
+      { id: 'p7', date: new Date(2025, 11, 25), amount: 280, method: 'Cash', status: 'completed' },
+    ],
   },
   {
     id: 'b7',
@@ -148,7 +248,10 @@ const mockBookings = [
     totalAmount: 600,
     amountPaid: 0,
     guestCount: 5,
+    adults: 3,
+    children: 2,
     createdAt: new Date(2025, 11, 28),
+    adminNotes: 'Waiting for payment - follow up if not received by Dec 30',
   },
   {
     id: 'b8',
@@ -167,7 +270,19 @@ const mockBookings = [
     totalAmount: 400,
     amountPaid: 400,
     guestCount: 3,
+    adults: 2,
+    children: 1,
     createdAt: new Date(2025, 11, 5),
+    payments: [
+      { id: 'p8', date: new Date(2025, 11, 5), amount: 400, method: 'Credit Card', status: 'completed' },
+    ],
+    auditHistory: [
+      { action: 'created', timestamp: new Date(2025, 11, 5, 11, 0), user: 'System', details: 'Booking created via online wizard' },
+      { action: 'payment', timestamp: new Date(2025, 11, 5, 11, 1), user: 'System', details: 'Full payment of $400.00 received' },
+      { action: 'confirmed', timestamp: new Date(2025, 11, 5, 11, 1), user: 'System', details: 'Booking auto-confirmed after payment' },
+      { action: 'checked_in', timestamp: new Date(2025, 11, 20, 15, 30), user: 'Admin User', details: 'Guest checked in' },
+      { action: 'checked_out', timestamp: new Date(2025, 11, 24, 10, 45), user: 'Admin User', details: 'Guest checked out - no issues' },
+    ],
   },
   {
     id: 'b9',
@@ -186,7 +301,18 @@ const mockBookings = [
     totalAmount: 240,
     amountPaid: 0,
     guestCount: 2,
+    adults: 2,
+    children: 0,
     createdAt: new Date(2025, 11, 1),
+    payments: [
+      { id: 'p9', date: new Date(2025, 11, 1), amount: 240, method: 'Credit Card', status: 'refunded' },
+    ],
+    auditHistory: [
+      { action: 'created', timestamp: new Date(2025, 11, 1, 9, 0), user: 'System', details: 'Booking created via online wizard' },
+      { action: 'payment', timestamp: new Date(2025, 11, 1, 9, 1), user: 'System', details: 'Full payment of $240.00 received' },
+      { action: 'cancelled', timestamp: new Date(2025, 11, 10, 14, 0), user: 'Guest', details: 'Cancelled by guest - emergency' },
+      { action: 'refund', timestamp: new Date(2025, 11, 10, 14, 5), user: 'System', details: 'Full refund of $240.00 processed' },
+    ],
   },
   {
     id: 'b10',
@@ -195,6 +321,7 @@ const mockBookings = [
     guestLastName: 'Thompson',
     guestEmail: 'amanda.t@email.com',
     guestPhone: '(555) 012-3456',
+    guestAddress: '789 Pine St, Denver, CO 80201',
     resourceId: '6',
     resourceName: 'Cabin 1',
     resourceTypeName: 'Rustic Cabin',
@@ -205,7 +332,22 @@ const mockBookings = [
     totalAmount: 875,
     amountPaid: 437.50,
     guestCount: 4,
+    adults: 2,
+    children: 2,
     createdAt: new Date(2025, 11, 29),
+    extras: [
+      { name: 'Early Check-in (11am)', quantity: 1, price: 30 },
+      { name: 'Kayak Rental (per day)', quantity: 5, price: 225 },
+    ],
+    guestNotes: 'Kids are excited for the kayaks! Looking forward to it.',
+    payments: [
+      { id: 'p10', date: new Date(2025, 11, 29), amount: 437.50, method: 'Credit Card', status: 'completed' },
+    ],
+    auditHistory: [
+      { action: 'created', timestamp: new Date(2025, 11, 29, 20, 15), user: 'System', details: 'Booking created via online wizard' },
+      { action: 'payment', timestamp: new Date(2025, 11, 29, 20, 16), user: 'System', details: 'Deposit payment of $437.50 received' },
+      { action: 'confirmed', timestamp: new Date(2025, 11, 29, 20, 16), user: 'System', details: 'Booking auto-confirmed after deposit' },
+    ],
   },
 ];
 
@@ -255,6 +397,30 @@ function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+// Helper function for audit action icons
+function getAuditActionIcon(action: string) {
+  switch (action) {
+    case 'created':
+      return <FileText className="h-4 w-4 text-blue-500" />;
+    case 'payment':
+      return <DollarSign className="h-4 w-4 text-green-500" />;
+    case 'confirmed':
+      return <CheckCircle className="h-4 w-4 text-green-500" />;
+    case 'cancelled':
+      return <XIcon className="h-4 w-4 text-red-500" />;
+    case 'refund':
+      return <CreditCard className="h-4 w-4 text-amber-500" />;
+    case 'checked_in':
+      return <CheckCircle className="h-4 w-4 text-blue-500" />;
+    case 'checked_out':
+      return <CheckCircle className="h-4 w-4 text-gray-500" />;
+    case 'note':
+      return <MessageSquare className="h-4 w-4 text-purple-500" />;
+    default:
+      return <History className="h-4 w-4 text-gray-500" />;
+  }
+}
+
 export default function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -262,6 +428,8 @@ export default function BookingsPage() {
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
   const [sortField, _setSortField] = useState<string>('createdAt');
   const [sortDirection, _setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [showAuditHistory, setShowAuditHistory] = useState(false);
 
   // Filter and search bookings
   const filteredBookings = useMemo(() => {
@@ -561,6 +729,7 @@ export default function BookingsPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
+                          onClick={() => setSelectedBooking(booking)}
                           className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
                           title="View details"
                         >
@@ -629,6 +798,327 @@ export default function BookingsPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {/* Booking Detail Panel */}
+      {selectedBooking && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-40 bg-black/30"
+            onClick={() => {
+              setSelectedBooking(null);
+              setShowAuditHistory(false);
+            }}
+          />
+
+          {/* Detail Panel */}
+          <div className="fixed inset-y-0 right-0 z-50 overflow-y-auto bg-white shadow-xl" style={{ width: '576px', maxWidth: '100vw' }}>
+            {/* Panel Header */}
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-gray-900">
+                    {selectedBooking.confirmationNumber}
+                  </h2>
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                      bookingStatusColors[selectedBooking.status]?.bg || 'bg-gray-100'
+                    } ${bookingStatusColors[selectedBooking.status]?.text || 'text-gray-800'}`}
+                  >
+                    {selectedBooking.status.charAt(0).toUpperCase() + selectedBooking.status.slice(1)}
+                  </span>
+                </div>
+                <p className="text-sm text-gray-500">Booking Details</p>
+              </div>
+              <button
+                onClick={() => {
+                  setSelectedBooking(null);
+                  setShowAuditHistory(false);
+                }}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <XIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Guest Information */}
+              <div className="rounded-lg border border-gray-200 bg-white p-4">
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <User className="h-4 w-4 text-gray-500" />
+                  Guest Information
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#06251c] text-white font-medium">
+                      {selectedBooking.guestFirstName.charAt(0)}{selectedBooking.guestLastName.charAt(0)}
+                    </div>
+                    <div>
+                      <p className="font-medium text-gray-900">
+                        {selectedBooking.guestFirstName} {selectedBooking.guestLastName}
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        {selectedBooking.adults} adult{selectedBooking.adults !== 1 ? 's' : ''}
+                        {selectedBooking.children > 0 && `, ${selectedBooking.children} child${selectedBooking.children !== 1 ? 'ren' : ''}`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-2 text-sm">
+                    <div className="flex items-center gap-2 text-gray-600">
+                      <Mail className="h-4 w-4" />
+                      <a href={`mailto:${selectedBooking.guestEmail}`} className="hover:text-[#06251c] hover:underline">
+                        {selectedBooking.guestEmail}
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-2 text-gray-600">
+                      <Phone className="h-4 w-4" />
+                      <a href={`tel:${selectedBooking.guestPhone}`} className="hover:text-[#06251c] hover:underline">
+                        {selectedBooking.guestPhone}
+                      </a>
+                    </div>
+                    {selectedBooking.guestAddress && (
+                      <div className="flex items-start gap-2 text-gray-600">
+                        <MapPin className="h-4 w-4 mt-0.5" />
+                        <span>{selectedBooking.guestAddress}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Resource & Dates */}
+              <div className="rounded-lg border border-gray-200 bg-white p-4">
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <Calendar className="h-4 w-4 text-gray-500" />
+                  Reservation Details
+                </h3>
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500">Resource</span>
+                    <div className="text-right">
+                      <p className="font-medium text-gray-900">{selectedBooking.resourceName}</p>
+                      <p className="text-gray-500">{selectedBooking.resourceTypeName}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500">Check-in</span>
+                    <div className="text-right">
+                      <p className="font-medium text-gray-900">{formatDate(selectedBooking.startDate)}</p>
+                      <p className="text-gray-500">After 3:00 PM</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500">Check-out</span>
+                    <div className="text-right">
+                      <p className="font-medium text-gray-900">{formatDate(selectedBooking.endDate)}</p>
+                      <p className="text-gray-500">By 11:00 AM</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500">Duration</span>
+                    <p className="font-medium text-gray-900">
+                      {Math.round((selectedBooking.endDate.getTime() - selectedBooking.startDate.getTime()) / (1000 * 60 * 60 * 24))} nights
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Price Breakdown */}
+              <div className="rounded-lg border border-gray-200 bg-white p-4">
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <DollarSign className="h-4 w-4 text-gray-500" />
+                  Price Breakdown
+                </h3>
+                <div className="space-y-2 text-sm">
+                  {selectedBooking.extras && selectedBooking.extras.length > 0 ? (
+                    <>
+                      <div className="flex items-center justify-between text-gray-600">
+                        <span>Stay cost</span>
+                        <span>{formatCurrency(selectedBooking.totalAmount - selectedBooking.extras.reduce((sum, e) => sum + e.price, 0))}</span>
+                      </div>
+                      {selectedBooking.extras.map((extra, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-gray-600">
+                          <span className="flex items-center gap-1">
+                            <Package className="h-3 w-3" />
+                            {extra.name} {extra.quantity > 1 && `(×${extra.quantity})`}
+                          </span>
+                          <span>{formatCurrency(extra.price)}</span>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between text-gray-600">
+                      <span>Stay cost</span>
+                      <span>{formatCurrency(selectedBooking.totalAmount)}</span>
+                    </div>
+                  )}
+                  <div className="border-t border-gray-100 pt-2 mt-2">
+                    <div className="flex items-center justify-between font-medium text-gray-900">
+                      <span>Total</span>
+                      <span>{formatCurrency(selectedBooking.totalAmount)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment Status */}
+              <div className="rounded-lg border border-gray-200 bg-white p-4">
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <CreditCard className="h-4 w-4 text-gray-500" />
+                  Payment Information
+                </h3>
+                <div className="space-y-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500">Payment Status</span>
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                        paymentStatusColors[selectedBooking.paymentStatus]?.bg || 'bg-gray-100'
+                      } ${paymentStatusColors[selectedBooking.paymentStatus]?.text || 'text-gray-800'}`}
+                    >
+                      {selectedBooking.paymentStatus === 'deposit_paid'
+                        ? 'Deposit Paid'
+                        : selectedBooking.paymentStatus.charAt(0).toUpperCase() + selectedBooking.paymentStatus.slice(1)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-500">Amount Paid</span>
+                    <span className="font-medium text-green-600">{formatCurrency(selectedBooking.amountPaid)}</span>
+                  </div>
+                  {selectedBooking.amountPaid < selectedBooking.totalAmount && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-500">Balance Due</span>
+                      <span className="font-medium text-amber-600">
+                        {formatCurrency(selectedBooking.totalAmount - selectedBooking.amountPaid)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Payment Transactions */}
+                  {selectedBooking.payments && selectedBooking.payments.length > 0 && (
+                    <div className="mt-4 border-t border-gray-100 pt-4">
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Transaction History</p>
+                      <div className="space-y-2">
+                        {selectedBooking.payments.map((payment) => (
+                          <div key={payment.id} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+                            <div>
+                              <p className="text-sm font-medium text-gray-900">{formatCurrency(payment.amount)}</p>
+                              <p className="text-xs text-gray-500">{payment.method} • {formatDate(payment.date)}</p>
+                            </div>
+                            <span className={`text-xs font-medium ${
+                              payment.status === 'completed' ? 'text-green-600' :
+                              payment.status === 'refunded' ? 'text-amber-600' : 'text-gray-600'
+                            }`}>
+                              {payment.status === 'completed' ? (
+                                <span className="flex items-center gap-1">
+                                  <CheckCircle className="h-3 w-3" />
+                                  Completed
+                                </span>
+                              ) : payment.status === 'refunded' ? (
+                                <span className="flex items-center gap-1">
+                                  <AlertCircle className="h-3 w-3" />
+                                  Refunded
+                                </span>
+                              ) : (
+                                payment.status
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Notes Section */}
+              {(selectedBooking.guestNotes || selectedBooking.adminNotes) && (
+                <div className="rounded-lg border border-gray-200 bg-white p-4">
+                  <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
+                    <MessageSquare className="h-4 w-4 text-gray-500" />
+                    Notes
+                  </h3>
+                  <div className="space-y-3">
+                    {selectedBooking.guestNotes && (
+                      <div className="rounded-lg bg-blue-50 p-3">
+                        <p className="text-xs font-medium text-blue-800 mb-1">Guest Notes</p>
+                        <p className="text-sm text-blue-900">{selectedBooking.guestNotes}</p>
+                      </div>
+                    )}
+                    {selectedBooking.adminNotes && (
+                      <div className="rounded-lg bg-amber-50 p-3">
+                        <p className="text-xs font-medium text-amber-800 mb-1">Admin Notes</p>
+                        <p className="text-sm text-amber-900">{selectedBooking.adminNotes}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Audit History */}
+              {selectedBooking.auditHistory && selectedBooking.auditHistory.length > 0 && (
+                <div className="rounded-lg border border-gray-200 bg-white p-4">
+                  <button
+                    onClick={() => setShowAuditHistory(!showAuditHistory)}
+                    className="flex w-full items-center justify-between"
+                  >
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                      <History className="h-4 w-4 text-gray-500" />
+                      Audit History
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                        {selectedBooking.auditHistory.length}
+                      </span>
+                    </h3>
+                    <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${showAuditHistory ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {showAuditHistory && (
+                    <div className="mt-4 space-y-3">
+                      {selectedBooking.auditHistory.map((entry, idx) => (
+                        <div key={idx} className="flex gap-3">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
+                            {getAuditActionIcon(entry.action)}
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm text-gray-900">{entry.details}</p>
+                            <p className="text-xs text-gray-500">
+                              {entry.user} • {entry.timestamp.toLocaleString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                                hour: 'numeric',
+                                minute: '2-digit',
+                                hour12: true,
+                              })}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Booking Meta */}
+              <div className="rounded-lg bg-gray-50 p-4">
+                <div className="flex items-center gap-2 text-sm text-gray-500">
+                  <Clock className="h-4 w-4" />
+                  <span>Created {formatDate(selectedBooking.createdAt)}</span>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-3">
+                <button className="flex-1 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  Edit Booking
+                </button>
+                <button className="flex-1 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0a3d2e]">
+                  Send Confirmation
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

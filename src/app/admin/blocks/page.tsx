@@ -20,8 +20,17 @@ import {
   Home,
 } from 'lucide-react';
 
+// Block type interface
+interface BlockTypeInfo {
+  id: string;
+  name: string;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  color: string;
+  description: string;
+}
+
 // Block types
-const blockTypes = [
+const blockTypes: BlockTypeInfo[] = [
   { id: 'maintenance', name: 'Maintenance', icon: Wrench, color: '#f59e0b', description: 'Scheduled maintenance or repairs' },
   { id: 'closure', name: 'Closure', icon: Ban, color: '#ef4444', description: 'Temporary closure' },
   { id: 'private_hold', name: 'Private Hold', icon: Lock, color: '#8b5cf6', description: 'Reserved for private use' },
@@ -122,8 +131,9 @@ interface Block {
 }
 
 // Get block type info
-function getBlockType(typeId: string) {
-  return blockTypes.find(t => t.id === typeId) || blockTypes[0];
+function getBlockType(typeId: string): BlockTypeInfo {
+  const found = blockTypes.find(t => t.id === typeId);
+  return found ?? blockTypes[0]!;
 }
 
 // Get resource info
@@ -211,8 +221,11 @@ export default function BlocksPage() {
   };
 
   // Handle edit block
-  const handleEditBlock = (updatedBlock: Block) => {
-    setBlocks(blocks.map((b) => (b.id === updatedBlock.id ? updatedBlock : b)));
+  const handleEditBlock = (updatedBlock: Block | Omit<Block, 'id' | 'createdAt' | 'createdBy' | 'isSystemGenerated'>) => {
+    // When editing, updatedBlock will have an id
+    if ('id' in updatedBlock) {
+      setBlocks(blocks.map((b) => (b.id === updatedBlock.id ? updatedBlock : b)));
+    }
     setShowEditModal(false);
     setEditingBlock(null);
   };
@@ -549,18 +562,30 @@ function BlockFormModal({
   const today = new Date();
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const formatDateValue = (d: Date) => d.toISOString().split('T')[0];
+  const formatDateValue = (d: Date): string => d.toISOString().split('T')[0] ?? '';
 
-  const [formData, setFormData] = useState({
-    type: block?.type || 'maintenance',
-    scope: block?.scope || 'resource' as 'resource' | 'resource_type' | 'org',
-    resourceId: block?.resourceId || resources[0]?.id || null,
-    resourceTypeId: block?.resourceTypeId || null,
-    startAt: block?.startAt || formatDateValue(today),
-    endAt: block?.endAt || formatDateValue(tomorrow),
-    reasonCode: block?.reasonCode || '',
-    notes: block?.notes || '',
-  });
+  const defaultStartAt: string = formatDateValue(today);
+  const defaultEndAt: string = formatDateValue(tomorrow);
+
+  const [formData, setFormData] = useState<{
+    type: string;
+    scope: 'resource' | 'resource_type' | 'org';
+    resourceId: string | null;
+    resourceTypeId: string | null;
+    startAt: string;
+    endAt: string;
+    reasonCode: string;
+    notes: string;
+  }>(() => ({
+    type: block ? block.type : 'maintenance',
+    scope: block ? block.scope : 'resource',
+    resourceId: block ? block.resourceId : (resources[0]?.id ?? null),
+    resourceTypeId: block ? block.resourceTypeId : null,
+    startAt: block ? block.startAt : defaultStartAt,
+    endAt: block ? block.endAt : defaultEndAt,
+    reasonCode: block ? block.reasonCode : '',
+    notes: block ? block.notes : '',
+  }));
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 

@@ -302,10 +302,10 @@ END:VCALENDAR`;
       completed: { bg: 'bg-gray-100', text: 'text-gray-800', icon: <CheckCircle className="h-4 w-4" /> },
       cancelled: { bg: 'bg-red-100', text: 'text-red-800', icon: <XCircle className="h-4 w-4" /> },
     };
-    const style = statusStyles[status] || statusStyles.pending;
+    const style = statusStyles[status] ?? statusStyles.pending;
     return (
-      <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${style.bg} ${style.text}`}>
-        {style.icon}
+      <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${style?.bg ?? 'bg-gray-100'} ${style?.text ?? 'text-gray-800'}`}>
+        {style?.icon}
         {status.charAt(0).toUpperCase() + status.slice(1)}
       </span>
     );
