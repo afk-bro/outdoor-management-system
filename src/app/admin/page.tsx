@@ -1,0 +1,325 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  ArrowUpRight,
+  ArrowDownRight,
+  Calendar,
+  DollarSign,
+  Users,
+  AlertTriangle,
+  Plus,
+  ChevronRight,
+  Clock,
+  MapPin,
+  CreditCard,
+  CalendarPlus,
+  Square,
+  Search,
+} from 'lucide-react';
+
+// Demo data for the dashboard
+const demoStats = {
+  today: {
+    checkIns: 4,
+    checkOuts: 2,
+    active: 12,
+    newBookings: 3,
+  },
+  occupancy: {
+    current: 68,
+    change: 5.2,
+    byType: [
+      { name: 'Tent Campsites', occupancy: 75, total: 20, occupied: 15 },
+      { name: 'RV Sites', occupancy: 60, total: 10, occupied: 6 },
+      { name: 'Rustic Cabins', occupancy: 80, total: 5, occupied: 4 },
+    ],
+  },
+  revenue: {
+    today: 1250,
+    week: 8750,
+    month: 34500,
+    outstanding: 2150,
+    change: 12.5,
+  },
+  pendingActions: [
+    { type: 'pending', count: 3, label: 'Pending Bookings' },
+    { type: 'unassigned', count: 2, label: 'Unassigned Bookings' },
+    { type: 'payment', count: 1, label: 'Payment Failures' },
+    { type: 'blocks', count: 2, label: 'Upcoming Blocks' },
+  ],
+  recentActivity: [
+    { id: 1, action: 'Booking created', entity: '#BK-2024-001', user: 'John Smith', time: '5 min ago' },
+    { id: 2, action: 'Payment received', entity: '#BK-2024-002', user: 'Sarah Johnson', time: '12 min ago' },
+    { id: 3, action: 'Check-in completed', entity: '#BK-2024-003', user: 'Mike Wilson', time: '1 hour ago' },
+    { id: 4, action: 'Booking modified', entity: '#BK-2024-004', user: 'Emma Davis', time: '2 hours ago' },
+    { id: 5, action: 'Block created', entity: 'Site A5', user: 'Admin', time: '3 hours ago' },
+  ],
+  forecast: [
+    { day: 'Mon', occupancy: 65 },
+    { day: 'Tue', occupancy: 72 },
+    { day: 'Wed', occupancy: 78 },
+    { day: 'Thu', occupancy: 82 },
+    { day: 'Fri', occupancy: 90 },
+    { day: 'Sat', occupancy: 95 },
+    { day: 'Sun', occupancy: 85 },
+  ],
+};
+
+export default function AdminDashboard() {
+  const [stats] = useState(demoStats);
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      {/* Page header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-gray-500">
+            {currentTime.toLocaleDateString('en-US', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+            })}
+          </p>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="flex gap-2">
+          <Link
+            href="/admin/bookings/new"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e]"
+          >
+            <CalendarPlus className="h-4 w-4" />
+            New Booking
+          </Link>
+          <Link
+            href="/admin/blocks/new"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          >
+            <Square className="h-4 w-4" />
+            New Block
+          </Link>
+          <button className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+            <Search className="h-4 w-4" />
+            Search
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Today Summary */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-gray-500">Today Summary</h3>
+            <Calendar className="h-5 w-5 text-gray-400" />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-4">
+            <Link href="/admin/bookings?filter=check-in-today" className="group">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+                {stats.today.checkIns}
+              </p>
+              <p className="text-xs text-gray-500">Check-ins</p>
+            </Link>
+            <Link href="/admin/bookings?filter=check-out-today" className="group">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+                {stats.today.checkOuts}
+              </p>
+              <p className="text-xs text-gray-500">Check-outs</p>
+            </Link>
+            <Link href="/admin/bookings?filter=active" className="group">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+                {stats.today.active}
+              </p>
+              <p className="text-xs text-gray-500">Active</p>
+            </Link>
+            <Link href="/admin/bookings?filter=new-today" className="group">
+              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c]">
+                {stats.today.newBookings}
+              </p>
+              <p className="text-xs text-gray-500">New today</p>
+            </Link>
+          </div>
+        </div>
+
+        {/* Occupancy */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-gray-500">Current Occupancy</h3>
+            <MapPin className="h-5 w-5 text-gray-400" />
+          </div>
+          <div className="mt-4">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-gray-900">
+                {stats.occupancy.current}%
+              </span>
+              <span className={`flex items-center text-sm ${stats.occupancy.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {stats.occupancy.change >= 0 ? (
+                  <ArrowUpRight className="h-4 w-4" />
+                ) : (
+                  <ArrowDownRight className="h-4 w-4" />
+                )}
+                {Math.abs(stats.occupancy.change)}%
+              </span>
+            </div>
+            {/* Mini bar chart */}
+            <div className="mt-4 space-y-2">
+              {stats.occupancy.byType.map((type) => (
+                <div key={type.name} className="text-xs">
+                  <div className="flex justify-between text-gray-500">
+                    <span>{type.name}</span>
+                    <span>{type.occupied}/{type.total}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-full bg-gray-100">
+                    <div
+                      className="h-1.5 rounded-full bg-[#06251c]"
+                      style={{ width: `${type.occupancy}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Revenue */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-gray-500">Revenue</h3>
+            <DollarSign className="h-5 w-5 text-gray-400" />
+          </div>
+          <div className="mt-4">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-gray-900">
+                ${stats.revenue.today.toLocaleString()}
+              </span>
+              <span className="text-sm text-gray-500">today</span>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="font-medium text-gray-900">
+                  ${stats.revenue.week.toLocaleString()}
+                </p>
+                <p className="text-xs text-gray-500">This week</p>
+              </div>
+              <div>
+                <p className="font-medium text-gray-900">
+                  ${stats.revenue.month.toLocaleString()}
+                </p>
+                <p className="text-xs text-gray-500">This month</p>
+              </div>
+            </div>
+            <Link
+              href="/admin/bookings?filter=outstanding"
+              className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 p-2 text-sm text-amber-800 hover:bg-amber-100"
+            >
+              <span>Outstanding: ${stats.revenue.outstanding.toLocaleString()}</span>
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Pending Actions */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-gray-500">Pending Actions</h3>
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+          </div>
+          <div className="mt-4 space-y-3">
+            {stats.pendingActions.map((action) => (
+              <Link
+                key={action.type}
+                href={`/admin/bookings?filter=${action.type}`}
+                className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50"
+              >
+                <span className="text-gray-700">{action.label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                  action.type === 'payment'
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-amber-100 text-amber-700'
+                }`}>
+                  {action.count}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Lower Section */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* 7-Day Forecast */}
+        <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-gray-900">7-Day Occupancy Forecast</h3>
+            <Link
+              href="/admin/reports/occupancy"
+              className="text-sm text-[#06251c] hover:underline"
+            >
+              View report
+            </Link>
+          </div>
+          <div className="mt-6 flex h-40 items-end justify-between gap-2">
+            {stats.forecast.map((day) => (
+              <div key={day.day} className="flex flex-1 flex-col items-center gap-2">
+                <div className="relative w-full">
+                  <div
+                    className="w-full rounded-t bg-[#06251c] transition-all hover:bg-[#0a3d2e]"
+                    style={{ height: `${day.occupancy * 1.4}px` }}
+                  />
+                </div>
+                <span className="text-xs text-gray-500">{day.day}</span>
+                <span className="text-xs font-medium text-gray-900">{day.occupancy}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Activity */}
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-gray-900">Recent Activity</h3>
+            <Link
+              href="/admin/audit-log"
+              className="text-sm text-[#06251c] hover:underline"
+            >
+              View all
+            </Link>
+          </div>
+          <div className="mt-4 space-y-4">
+            {stats.recentActivity.map((activity) => (
+              <div
+                key={activity.id}
+                className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100">
+                  <Clock className="h-4 w-4 text-gray-500" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-gray-900">
+                    {activity.action}{' '}
+                    <span className="font-medium text-[#06251c]">{activity.entity}</span>
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {activity.user} • {activity.time}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

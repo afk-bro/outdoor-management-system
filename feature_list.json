@@ -27,7 +27,7 @@
       "Step 9: Navigate to a protected route to confirm auth persists",
       "Step 10: Refresh the page and verify session remains active"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
