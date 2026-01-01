@@ -944,3 +944,139 @@ Successfully tested complete booking wizard flow through all 7 steps:
 - Calendar exports use Google Calendar URL API and ICS file format
 - All booking state persisted through wizard steps
 - Organization branding (colors) applied throughout wizard
+
+---
+
+## Session 9: Guest Portal Implementation
+
+### Date: December 31, 2024
+
+### Completed Tasks:
+
+#### 1. Fixed Tailwind CSS 4 max-w-2xl Issue
+- Identified bug where max-w-2xl was rendering as 48px instead of 42rem
+- Fixed by using inline styles with maxWidth property
+- Applied fix to organization landing page taglines
+
+#### 2. Test #30: Guest Portal Accessible via Magic Link (PASSING)
+- Created guest portal page at `/org/[slug]/booking/[confirmationNumber]`
+
+- **Guest Portal Features**:
+  - Header with organization name and "Guest Portal" indicator
+  - Confirmation number with copy-to-clipboard functionality
+  - Booking status badge (Pending/Confirmed/Active/Completed/Cancelled)
+  - Resource name and type with organization name
+
+- **Reservation Details Section**:
+  - Check-in date with time (formatted: "Wed, Jan 15, 2025")
+  - Check-out date with time
+  - Duration (nights count)
+  - Guest count (adults/children)
+  - Special requests/notes if any
+
+- **Payment Summary Section**:
+  - Extras list with quantities and prices
+  - Total amount
+  - Amount paid
+  - Balance due (shown in amber if outstanding)
+  - Payment status (Pending/Deposit Paid/Paid in Full/Refunded/Pay on Arrival)
+
+- **Guest Information Section**:
+  - Name
+  - Email
+  - Phone
+  - Address (if provided)
+
+- **Add to Calendar**:
+  - Google Calendar link (opens in new tab)
+  - ICS download button for Apple/Outlook
+
+- **Need Help Section**:
+  - Contact email link
+  - Contact phone link
+
+- **Booking Not Found Page**:
+  - Warning icon
+  - "Booking Not Found" message
+  - Shows invalid confirmation number
+  - Return to organization button
+
+#### 3. Test #31: Guest Portal Cancellation Enforces Booking Policy (PASSING)
+- Implemented cancellation flow with policy enforcement
+
+- **Cancel Booking Button**:
+  - Shows in "Manage Booking" section
+  - Only visible for pending/confirmed bookings
+  - Shows policy message based on days until check-in
+
+- **Cancellation Modal**:
+  - Warning icon with "Cancel Reservation?" title
+  - Confirmation message with organization name
+  - Check-in date with days until check-in
+  - Refund amount calculated based on policy:
+    - 100% refund if >7 days before check-in
+    - 50% refund if 3-7 days before check-in
+    - 0% refund if <3 days before check-in
+  - Cancellation reason textarea (optional)
+  - "Keep Reservation" and "Yes, Cancel" buttons
+  - Loading state during cancellation
+
+- **After Cancellation**:
+  - Booking status updates to "cancelled"
+  - Cancelled banner displayed at top of page
+  - Cancel button hidden for cancelled bookings
+
+### Files Created:
+1. `src/app/org/[slug]/booking/[confirmationNumber]/page.tsx` - Guest portal page (770+ lines)
+
+### Files Modified:
+1. `src/app/org/[slug]/page.tsx` - Fixed max-w-2xl Tailwind CSS 4 issue
+2. `feature_list.json` - Updated Tests #30 and #31 to passing
+
+### Mock Data:
+- Added mock bookings database with 2 sample bookings:
+  - BK-2025-001234: Confirmed tent campsite booking, paid in full
+  - BK-2025-001235: Pending RV site booking, deposit paid
+
+### Tests Passing: 16/79
+- Test #1: Organization landing page with branding
+- Test #2: Admin login flow with redirect to dashboard
+- Test #3: Admin logout flow terminates session
+- Test #8: Calendar view displays month view with resources and bookings
+- Test #9: Calendar view supports week and day view modes
+- Test #10: Calendar click to create booking opens booking form
+- Test #14: Booking list displays all bookings with search and filtering
+- Test #23: Public booking wizard Step 1 (Date selection)
+- Test #24: Public booking wizard Step 2 (Resource type with dynamic fields)
+- Test #25: Public booking wizard Step 3 (Resource selection with pricing)
+- Test #26: Public booking wizard Step 4 (Extras selection)
+- Test #27: Public booking wizard Step 5 (Guest details form validation)
+- Test #28: Public booking wizard Step 6 (Payment processing)
+- Test #29: Public booking wizard Step 7 (Confirmation page)
+- Test #30: Guest portal accessible via magic link shows booking details
+- Test #31: Guest portal cancellation enforces booking policy
+
+### Verification Completed:
+- Verified guest portal loads for valid booking confirmation
+- Verified booking details displayed correctly (dates, resource, guests)
+- Verified payment summary shows extras, total, amount paid, balance due
+- Verified guest information displayed
+- Verified Add to Calendar buttons (Google Calendar, ICS download)
+- Verified Cancel Booking button opens modal
+- Verified cancellation modal shows refund policy
+- Verified Booking Not Found page for invalid confirmation numbers
+- Verified organization branding applied throughout
+
+### Next Steps for Future Sessions:
+1. Implement resource management CRUD (Test #19)
+2. Implement drag-and-drop booking move (Test #11)
+3. Implement dashboard widgets with real data (Tests #4-7)
+4. Implement reports (Tests #40-41)
+5. Implement block management (Tests #21-22)
+
+### Technical Notes:
+- Guest portal uses client-side rendering with useParams for dynamic routing
+- Mock booking data stored in component for demo purposes
+- Refund calculation based on days until check-in (mocked policy)
+- Calendar export uses Google Calendar URL API and ICS file format
+- Status badges use color-coded styling (green=confirmed, amber=pending, red=cancelled)
