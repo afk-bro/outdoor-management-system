@@ -1193,7 +1193,7 @@
       "Step 10: Verify resource assignment is included",
       "Step 11: Verify filtered results match export"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

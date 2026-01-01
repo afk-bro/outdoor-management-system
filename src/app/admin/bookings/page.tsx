@@ -879,6 +879,110 @@ export default function BookingsPage() {
     return { refundAmount, refundPercent, policyMessage };
   };
 
+  // Export bookings to CSV
+  const exportToCSV = () => {
+    // Use filtered bookings (respects current filters)
+    const dataToExport = filteredBookings;
+
+    if (dataToExport.length === 0) {
+      toast.error('No bookings to export');
+      return;
+    }
+
+    // Define CSV headers matching test requirements
+    const headers = [
+      'Confirmation Number',
+      'Guest First Name',
+      'Guest Last Name',
+      'Guest Email',
+      'Guest Phone',
+      'Resource Name',
+      'Resource Type',
+      'Check-In Date',
+      'Check-Out Date',
+      'Number of Nights',
+      'Adults',
+      'Children',
+      'Total Guests',
+      'Status',
+      'Payment Status',
+      'Total Amount',
+      'Amount Paid',
+      'Balance Due',
+      'Created Date'
+    ];
+
+    // Format date for CSV (YYYY-MM-DD)
+    const formatDate = (date: Date) => {
+      const d = new Date(date);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    // Calculate nights
+    const calculateNights = (start: Date, end: Date) => {
+      const startDate = new Date(start);
+      const endDate = new Date(end);
+      return Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+    };
+
+    // Build CSV rows
+    const rows = dataToExport.map(booking => [
+      booking.confirmationNumber,
+      booking.guestFirstName,
+      booking.guestLastName,
+      booking.guestEmail,
+      booking.guestPhone,
+      booking.resourceName,
+      booking.resourceTypeName,
+      formatDate(booking.startDate),
+      formatDate(booking.endDate),
+      calculateNights(booking.startDate, booking.endDate),
+      booking.adults,
+      booking.children,
+      booking.guestCount,
+      booking.status.charAt(0).toUpperCase() + booking.status.slice(1),
+      booking.paymentStatus.charAt(0).toUpperCase() + booking.paymentStatus.slice(1),
+      booking.totalAmount.toFixed(2),
+      booking.amountPaid.toFixed(2),
+      (booking.totalAmount - booking.amountPaid).toFixed(2),
+      formatDate(booking.createdAt)
+    ]);
+
+    // Escape CSV values
+    const escapeCSV = (value: string | number) => {
+      const str = String(value);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    // Build CSV content
+    const csvContent = [
+      headers.map(escapeCSV).join(','),
+      ...rows.map(row => row.map(escapeCSV).join(','))
+    ].join('\n');
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+
+    // Generate filename with date
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const filename = `bookings_export_${dateStr}.csv`;
+
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast.success(`Exported ${dataToExport.length} bookings to ${filename}`);
+  };
+
   // Open cancel booking modal
   const openCancelModal = (booking: Booking) => {
     setCancellingBooking(booking);
@@ -961,7 +1065,10 @@ export default function BookingsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+          <button
+            onClick={exportToCSV}
+            className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          >
             <Download className="h-4 w-4" />
             Export
           </button>
