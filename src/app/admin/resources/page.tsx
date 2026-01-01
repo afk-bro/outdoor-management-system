@@ -15,7 +15,13 @@ import {
   Tent,
   Truck,
   Home,
+  Upload,
+  Download,
+  FileText,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 // Mock resource types
 const resourceTypes = [
@@ -151,6 +157,21 @@ interface Resource {
   sortOrder: number;
 }
 
+// CSV Import types
+interface ImportRow {
+  rowNumber: number;
+  data: {
+    name: string;
+    code: string;
+    typeName: string;
+    capacity: string;
+    basePrice: string;
+    isActive: string;
+  };
+  errors: string[];
+  isValid: boolean;
+}
+
 export default function ResourcesPage() {
   const [resources, setResources] = useState<Resource[]>(initialResources);
   const [searchQuery, setSearchQuery] = useState('');
@@ -160,6 +181,11 @@ export default function ResourcesPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingResource, setEditingResource] = useState<Resource | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+
+  // Import state
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importData, setImportData] = useState<ImportRow[]>([]);
+  const [importStep, setImportStep] = useState<'upload' | 'preview'>('upload');
 
   // Filter resources
   const filteredResources = resources.filter((resource) => {
@@ -212,6 +238,188 @@ export default function ResourcesPage() {
     setShowEditModal(true);
   };
 
+  // Download CSV template
+  const downloadCSVTemplate = () => {
+    const headers = ['Name', 'Code', 'Type', 'Capacity', 'Base Price', 'Active'];
+    const exampleRows = [
+      ['Site B1 - Lakefront', 'B1', 'Tent Campsite', '6', '35.00', 'Yes'],
+      ['RV-10 Full Hookup', 'RV10', 'RV Site', '8', '55.00', 'Yes'],
+      ['Maple Cabin', 'CAB3', 'Rustic Cabin', '4', '120.00', 'Yes'],
+    ];
+
+    const csvContent = [
+      headers.join(','),
+      ...exampleRows.map(row => row.map(cell => `"${cell}"`).join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'resources_import_template.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+
+    toast.success('Template downloaded!');
+  };
+
+  // Parse CSV file
+  const parseCSV = (text: string): ImportRow[] => {
+    const lines = text.split('\n').filter(line => line.trim());
+    if (lines.length < 2) return [];
+
+    // Skip header row
+    const dataRows = lines.slice(1);
+    const existingCodes = new Set(resources.map(r => r.code.toLowerCase()));
+
+    return dataRows.map((line, index) => {
+      // Parse CSV line handling quoted values
+      const values: string[] = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          values.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      values.push(current.trim());
+
+      const data = {
+        name: values[0] || '',
+        code: values[1] || '',
+        typeName: values[2] || '',
+        capacity: values[3] || '',
+        basePrice: values[4] || '',
+        isActive: values[5] || 'Yes',
+      };
+
+      const errors: string[] = [];
+
+      // Validate name
+      if (!data.name.trim()) {
+        errors.push('Name is required');
+      }
+
+      // Validate code
+      if (!data.code.trim()) {
+        errors.push('Code is required');
+      } else if (existingCodes.has(data.code.toLowerCase())) {
+        errors.push(`Code "${data.code}" already exists`);
+      }
+
+      // Validate type
+      const validTypes = resourceTypes.map(t => t.name.toLowerCase());
+      if (!data.typeName.trim()) {
+        errors.push('Type is required');
+      } else if (!validTypes.includes(data.typeName.toLowerCase())) {
+        errors.push(`Invalid type. Use: ${resourceTypes.map(t => t.name).join(', ')}`);
+      }
+
+      // Validate capacity
+      const capacityNum = parseInt(data.capacity);
+      if (!data.capacity.trim() || isNaN(capacityNum)) {
+        errors.push('Capacity must be a number');
+      } else if (capacityNum < 1) {
+        errors.push('Capacity must be at least 1');
+      }
+
+      // Validate price
+      const priceNum = parseFloat(data.basePrice);
+      if (!data.basePrice.trim() || isNaN(priceNum)) {
+        errors.push('Base Price must be a number');
+      } else if (priceNum < 0) {
+        errors.push('Base Price cannot be negative');
+      }
+
+      return {
+        rowNumber: index + 2, // +2 for 1-indexed and header row
+        data,
+        errors,
+        isValid: errors.length === 0,
+      };
+    });
+  };
+
+  // Handle file upload
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith('.csv')) {
+      toast.error('Please upload a CSV file');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
+      const parsed = parseCSV(text);
+
+      if (parsed.length === 0) {
+        toast.error('No data found in CSV file');
+        return;
+      }
+
+      setImportData(parsed);
+      setImportStep('preview');
+    };
+    reader.readAsText(file);
+
+    // Reset input
+    event.target.value = '';
+  };
+
+  // Confirm import
+  const confirmImport = () => {
+    const validRows = importData.filter(row => row.isValid);
+
+    if (validRows.length === 0) {
+      toast.error('No valid rows to import');
+      return;
+    }
+
+    const newResources: Resource[] = validRows.map((row, index) => {
+      const matchedType = resourceTypes.find(
+        t => t.name.toLowerCase() === row.data.typeName.toLowerCase()
+      );
+
+      return {
+        id: `r${Date.now()}-${index}`,
+        name: row.data.name,
+        code: row.data.code.toUpperCase(),
+        typeId: matchedType?.id || 'tent',
+        typeName: matchedType?.name || 'Tent Campsite',
+        capacity: parseInt(row.data.capacity),
+        basePrice: parseFloat(row.data.basePrice),
+        attributes: {},
+        isActive: row.data.isActive.toLowerCase() === 'yes' || row.data.isActive === '1' || row.data.isActive.toLowerCase() === 'true',
+        sortOrder: resources.length + index + 1,
+      };
+    });
+
+    setResources([...resources, ...newResources]);
+    setShowImportModal(false);
+    setImportData([]);
+    setImportStep('upload');
+
+    toast.success(`Successfully imported ${newResources.length} resource${newResources.length === 1 ? '' : 's'}`);
+  };
+
+  // Close import modal
+  const closeImportModal = () => {
+    setShowImportModal(false);
+    setImportData([]);
+    setImportStep('upload');
+  };
+
   return (
     <div className="p-6">
       {/* Header */}
@@ -222,13 +430,22 @@ export default function ResourcesPage() {
             Manage your bookable resources - campsites, RV sites, cabins, and more
           </p>
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 font-medium text-white shadow-sm hover:bg-[#0a3d2e] transition-colors"
-        >
-          <Plus className="h-5 w-5" />
-          New Resource
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
+          >
+            <Upload className="h-5 w-5" />
+            Import
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 font-medium text-white shadow-sm hover:bg-[#0a3d2e] transition-colors"
+          >
+            <Plus className="h-5 w-5" />
+            New Resource
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -468,6 +685,190 @@ export default function ResourcesPage() {
                   Deactivate
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div
+            className="bg-white rounded-xl shadow-xl mx-4 w-full overflow-hidden"
+            style={{ maxWidth: '48rem' }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-modal-title"
+          >
+            {/* Header */}
+            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <h2 id="import-modal-title" className="font-semibold text-lg text-gray-900">
+                Import Resources from CSV
+              </h2>
+              <button
+                onClick={closeImportModal}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                aria-label="Close import modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="px-6 py-4">
+              {importStep === 'upload' ? (
+                <div className="space-y-6">
+                  {/* Instructions */}
+                  <div className="rounded-lg bg-blue-50 p-4">
+                    <div className="flex gap-3">
+                      <FileText className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <h3 className="font-medium text-blue-900">CSV Format Requirements</h3>
+                        <ul className="mt-2 text-sm text-blue-800 space-y-1 list-disc list-inside">
+                          <li>First row must be headers: Name, Code, Type, Capacity, Base Price, Active</li>
+                          <li>Type must match exactly: Tent Campsite, RV Site, or Rustic Cabin</li>
+                          <li>Active column accepts: Yes, No, 1, 0, true, false</li>
+                          <li>Codes must be unique and not already exist in the system</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Download Template */}
+                  <div className="flex items-center gap-4">
+                    <button
+                      onClick={downloadCSVTemplate}
+                      className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 transition-colors"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download Template
+                    </button>
+                    <span className="text-sm text-gray-500">
+                      Download a sample CSV file with the correct format
+                    </span>
+                  </div>
+
+                  {/* File Upload */}
+                  <div>
+                    <label
+                      htmlFor="csv-upload"
+                      className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-8 hover:border-[#06251c] hover:bg-gray-100 transition-colors"
+                    >
+                      <Upload className="h-12 w-12 text-gray-400 mb-3" />
+                      <span className="text-sm font-medium text-gray-700">
+                        Click to upload or drag and drop
+                      </span>
+                      <span className="text-xs text-gray-500 mt-1">
+                        CSV files only
+                      </span>
+                      <input
+                        id="csv-upload"
+                        type="file"
+                        accept=".csv"
+                        onChange={handleFileUpload}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Summary */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-sm text-gray-600">
+                        {importData.filter(r => r.isValid).length} of {importData.length} rows ready to import
+                      </span>
+                    </div>
+                    {importData.some(r => !r.isValid) && (
+                      <div className="flex items-center gap-2 text-amber-600">
+                        <AlertTriangle className="h-4 w-4" />
+                        <span className="text-sm font-medium">
+                          {importData.filter(r => !r.isValid).length} row(s) have errors
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preview Table */}
+                  <div className="max-h-[40vh] overflow-auto rounded-lg border border-gray-200">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50 sticky top-0">
+                        <tr>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Row</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Status</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Name</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Code</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Type</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Capacity</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium uppercase text-gray-500">Price</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 bg-white">
+                        {importData.map((row) => (
+                          <tr
+                            key={row.rowNumber}
+                            className={row.isValid ? '' : 'bg-red-50'}
+                          >
+                            <td className="px-4 py-2 text-sm text-gray-500">{row.rowNumber}</td>
+                            <td className="px-4 py-2">
+                              {row.isValid ? (
+                                <CheckCircle className="h-4 w-4 text-green-500" />
+                              ) : (
+                                <div className="group relative">
+                                  <XCircle className="h-4 w-4 text-red-500 cursor-help" />
+                                  <div className="invisible group-hover:visible absolute left-0 top-6 z-10 w-64 rounded-lg bg-gray-900 p-2 text-xs text-white shadow-lg">
+                                    {row.errors.map((error, i) => (
+                                      <div key={i}>{error}</div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-2 text-sm text-gray-900">{row.data.name || '-'}</td>
+                            <td className="px-4 py-2 text-sm font-mono text-gray-900">{row.data.code || '-'}</td>
+                            <td className="px-4 py-2 text-sm text-gray-900">{row.data.typeName || '-'}</td>
+                            <td className="px-4 py-2 text-sm text-gray-900">{row.data.capacity || '-'}</td>
+                            <td className="px-4 py-2 text-sm text-gray-900">
+                              {row.data.basePrice ? `$${row.data.basePrice}` : '-'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Back Button */}
+                  <button
+                    onClick={() => {
+                      setImportStep('upload');
+                      setImportData([]);
+                    }}
+                    className="text-sm text-gray-600 hover:text-gray-900 underline"
+                  >
+                    ← Upload a different file
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-gray-200 px-6 py-4 flex gap-3">
+              <button
+                onClick={closeImportModal}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              {importStep === 'preview' && (
+                <button
+                  onClick={confirmImport}
+                  disabled={!importData.some(r => r.isValid)}
+                  className="flex-1 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Import {importData.filter(r => r.isValid).length} Resource{importData.filter(r => r.isValid).length !== 1 ? 's' : ''}
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -1175,7 +1175,7 @@
       "Step 10: Test import with errors in data",
       "Step 11: Verify error rows are reported"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
