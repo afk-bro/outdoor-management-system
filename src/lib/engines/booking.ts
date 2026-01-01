@@ -165,8 +165,8 @@ export function canCheckIn(booking: BookingForStatus): { allowed: boolean; reaso
   }
 
   // Check if check-in date has arrived (allowing same-day check-in)
-  const today = new Date().toISOString().split('T')[0];
-  const startDate = booking.start_at.split('T')[0];
+  const today = new Date().toISOString().split('T')[0] || '';
+  const startDate = booking.start_at.split('T')[0] || '';
 
   if (startDate > today) {
     return { allowed: false, reason: 'Check-in date has not arrived yet' };
@@ -208,8 +208,8 @@ export function canMarkNoShow(booking: BookingForStatus): { allowed: boolean; re
   }
 
   // Check if check-in window has passed
-  const today = new Date().toISOString().split('T')[0];
-  const startDate = booking.start_at.split('T')[0];
+  const today = new Date().toISOString().split('T')[0] || '';
+  const startDate = booking.start_at.split('T')[0] || '';
 
   if (startDate > today) {
     return { allowed: false, reason: 'Cannot mark as no-show before check-in date' };

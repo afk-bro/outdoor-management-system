@@ -26,11 +26,11 @@ import {
   Edit3,
   XCircle,
   Link2,
-  MoreHorizontal,
   CheckSquare,
   PlayCircle,
   Ban,
 } from 'lucide-react';
+import { useLabels } from '@/lib/context/org-settings';
 
 // Mock data for resources
 const mockResources = [
@@ -148,6 +148,9 @@ const statusColors: Record<string, { bg: string; text: string; border: string }>
 function CalendarPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // Get UI labels from context
+  const labels = useLabels();
 
   // Get view mode from URL or default to month
   const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | null;
@@ -774,10 +777,6 @@ function CalendarPageContent() {
       x: e.clientX,
       y: e.clientY,
     });
-  }, []);
-
-  const handleCloseContextMenu = useCallback(() => {
-    setContextMenu(null);
   }, []);
 
   // Close context menu on click outside
@@ -1727,7 +1726,7 @@ function CalendarPageContent() {
                 <h4 className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">Dates</h4>
                 <div className="flex items-center gap-4">
                   <div>
-                    <p className="text-xs text-gray-500">Check-in</p>
+                    <p className="text-xs text-gray-500">{labels.checkInLabel}</p>
                     <p className="font-medium text-gray-900">
                       {selectedBookingData.startDate.toLocaleDateString('default', {
                         weekday: 'short',
@@ -1739,7 +1738,7 @@ function CalendarPageContent() {
                   </div>
                   <div className="text-gray-300">→</div>
                   <div>
-                    <p className="text-xs text-gray-500">Check-out</p>
+                    <p className="text-xs text-gray-500">{labels.checkOutLabel}</p>
                     <p className="font-medium text-gray-900">
                       {selectedBookingData.endDate.toLocaleDateString('default', {
                         weekday: 'short',
@@ -1850,7 +1849,7 @@ function CalendarPageContent() {
                   {/* End Date */}
                   <div>
                     <label htmlFor="endDate" className="block text-sm font-medium text-gray-700">
-                      End Date (Check-out) *
+                      End Date ({labels.checkOutLabel}) *
                     </label>
                     <input
                       type="date"
@@ -2198,7 +2197,7 @@ function CalendarPageContent() {
               <div className="space-y-4">
                 {/* Original Duration */}
                 <div>
-                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">Original Check-out</label>
+                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">Original {labels.checkOutLabel}</label>
                   <p className="mt-1 font-medium text-gray-900">
                     {resizeTarget.originalEndDate.toLocaleDateString('default', {
                       weekday: 'short',
@@ -2221,7 +2220,7 @@ function CalendarPageContent() {
 
                 {/* New Duration */}
                 <div>
-                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">New Check-out</label>
+                  <label className="text-xs font-medium uppercase tracking-wide text-gray-500">New {labels.checkOutLabel}</label>
                   <p className="mt-1 font-medium text-gray-900">
                     {resizeTarget.newEndDate.toLocaleDateString('default', {
                       weekday: 'short',

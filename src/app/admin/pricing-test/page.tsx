@@ -4,10 +4,8 @@ import { useState } from 'react';
 import {
   DollarSign,
   Calculator,
-  CheckCircle,
   XCircle,
   Calendar,
-  Users,
   Info,
   Percent,
   Tag
@@ -59,7 +57,7 @@ interface PricingResult {
 
 export default function PricingTestPage() {
   const [organizationId] = useState('org-1');
-  const [resourceId, setResourceId] = useState('res-premium');
+  const [resourceId] = useState('res-premium');
   const [startDate, setStartDate] = useState('2026-01-05'); // Monday
   const [endDate, setEndDate] = useState('2026-01-07'); // Wednesday (2 nights)
   const [guestCountAdults, setGuestCountAdults] = useState(2);

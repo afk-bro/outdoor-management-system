@@ -178,7 +178,6 @@ export default function ResourceTypesPage() {
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [activeSchemaTab, setActiveSchemaTab] = useState<'resource' | 'booking'>('resource');
-  const [editingField, setEditingField] = useState<FieldSchema | null>(null);
   const [showAddField, setShowAddField] = useState(false);
 
   // New field form state
@@ -271,7 +270,7 @@ export default function ResourceTypesPage() {
         isActive: formData.isActive ?? true,
         fieldSchema: formData.fieldSchema || [],
         bookingFieldSchema: formData.bookingFieldSchema || [],
-        createdAt: new Date().toISOString().split('T')[0],
+        createdAt: new Date().toISOString().split('T')[0] || new Date().toISOString(),
       };
       setResourceTypes([...resourceTypes, newType]);
     }
@@ -727,7 +726,7 @@ export default function ResourceTypesPage() {
                     {/* Field List */}
                     {currentSchema && currentSchema.length > 0 ? (
                       <div className="space-y-2">
-                        {currentSchema.map((field, index) => {
+                        {currentSchema.map((field) => {
                           const FieldIcon = fieldTypes.find((t) => t.id === field.type)?.icon || Type;
                           return (
                             <div

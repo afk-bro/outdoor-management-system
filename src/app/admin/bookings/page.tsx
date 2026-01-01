@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   Search,
@@ -28,6 +29,7 @@ import {
   Package,
   MessageSquare,
 } from 'lucide-react';
+import { useLabels } from '@/lib/context/org-settings';
 
 // Extended booking type for detail view
 interface Booking {
@@ -455,6 +457,12 @@ const initialNewBookingState = {
 };
 
 export default function BookingsPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  // Get UI labels from context
+  const labels = useLabels();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [resourceTypeFilter, setResourceTypeFilter] = useState('all');
@@ -466,6 +474,15 @@ export default function BookingsPage() {
 
   // New booking modal state
   const [showNewBookingModal, setShowNewBookingModal] = useState(false);
+
+  // Open modal when action=new is in URL
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      setShowNewBookingModal(true);
+      // Clean up URL
+      router.replace('/admin/bookings', { scroll: false });
+    }
+  }, [searchParams, router]);
   const [newBookingForm, setNewBookingForm] = useState(initialNewBookingState);
   const [newBookingErrors, setNewBookingErrors] = useState<Record<string, string>>({});
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
@@ -1253,14 +1270,14 @@ export default function BookingsPage() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-500">Check-in</span>
+                    <span className="text-gray-500">{labels.checkInLabel}</span>
                     <div className="text-right">
                       <p className="font-medium text-gray-900">{formatDate(selectedBooking.startDate)}</p>
                       <p className="text-gray-500">After 3:00 PM</p>
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-500">Check-out</span>
+                    <span className="text-gray-500">{labels.checkOutLabel}</span>
                     <div className="text-right">
                       <p className="font-medium text-gray-900">{formatDate(selectedBooking.endDate)}</p>
                       <p className="text-gray-500">By 11:00 AM</p>
@@ -1586,7 +1603,7 @@ export default function BookingsPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Check-in Date <span className="text-red-500">*</span>
+                        {labels.checkInLabel} Date <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="date"
@@ -1605,7 +1622,7 @@ export default function BookingsPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Check-out Date <span className="text-red-500">*</span>
+                        {labels.checkOutLabel} Date <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="date"

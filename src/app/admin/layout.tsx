@@ -21,6 +21,7 @@ import {
   Bell,
   Search,
 } from 'lucide-react';
+import { OrgSettingsProvider } from '@/lib/context/org-settings';
 
 interface DemoUser {
   id: string;
@@ -78,6 +79,7 @@ export default function AdminLayout({
   }
 
   return (
+    <OrgSettingsProvider>
     <div className="min-h-screen bg-gray-50">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
@@ -251,5 +253,6 @@ export default function AdminLayout({
         <main className="p-4 lg:p-6">{children}</main>
       </div>
     </div>
+    </OrgSettingsProvider>
   );
 }

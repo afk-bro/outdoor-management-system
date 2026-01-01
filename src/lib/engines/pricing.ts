@@ -11,8 +11,8 @@
  * - Taxes and fees
  */
 
-import type { PricingRule, Resource, Extra, PriceBreakdown, LineItem, TaxLineItem, FeeLineItem, DiscountLineItem } from '@/types/database';
-import type { PricingCalculationInput, PricingCalculationResult, ExtraSelection, PricingWarning } from '@/types/engines';
+import type { PricingRule, Resource, Extra, LineItem, TaxLineItem, FeeLineItem, DiscountLineItem } from '@/types/database';
+import type { PricingCalculationInput, PricingCalculationResult, PricingWarning } from '@/types/engines';
 
 // Mock pricing rules for demo
 const MOCK_PRICING_RULES: PricingRule[] = [

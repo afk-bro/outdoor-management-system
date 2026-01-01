@@ -215,7 +215,7 @@ export default function BookingStatusTestPage() {
         <div className="grid grid-cols-7 gap-2 text-center">
           {['draft', 'pending', 'confirmed', 'active', 'completed', 'cancelled', 'no_show'].map(
             (status) => {
-              const colors = getStatusColor(status);
+              const colors = getStatusColor(status) || { bg: 'bg-gray-100', text: 'text-gray-800', border: 'border-gray-300' };
               return (
                 <div
                   key={status}
@@ -271,7 +271,7 @@ export default function BookingStatusTestPage() {
 
           <div className="space-y-2">
             {bookings.map((booking) => {
-              const colors = getStatusColor(booking.status);
+              const colors = getStatusColor(booking.status) || { bg: 'bg-gray-100', text: 'text-gray-800', border: 'border-gray-300' };
               const isSelected = selectedBooking?.id === booking.id;
               return (
                 <button
@@ -334,8 +334,8 @@ export default function BookingStatusTestPage() {
                   </div>
                   <div className="text-right">
                     <span
-                      className={`${getStatusColor(selectedBooking.status).bg} ${
-                        getStatusColor(selectedBooking.status).text
+                      className={`${(getStatusColor(selectedBooking.status) || { bg: 'bg-gray-100', text: 'text-gray-800' }).bg} ${
+                        (getStatusColor(selectedBooking.status) || { bg: 'bg-gray-100', text: 'text-gray-800' }).text
                       } px-3 py-1 rounded text-sm font-medium capitalize`}
                     >
                       {selectedBooking.status.replace('_', ' ')}
@@ -355,7 +355,7 @@ export default function BookingStatusTestPage() {
                 <div className="flex flex-wrap gap-2">
                   {getValidNextStatuses(selectedBooking.status).length > 0 ? (
                     getValidNextStatuses(selectedBooking.status).map((nextStatus) => {
-                      const colors = getStatusColor(nextStatus);
+                      const colors = getStatusColor(nextStatus) || { bg: 'bg-gray-100', text: 'text-gray-800', border: 'border-gray-300' };
                       return (
                         <button
                           key={nextStatus}
@@ -483,8 +483,8 @@ export default function BookingStatusTestPage() {
                   <td className="p-2">
                     {log.from_status ? (
                       <span
-                        className={`${getStatusColor(log.from_status).bg} ${
-                          getStatusColor(log.from_status).text
+                        className={`${(getStatusColor(log.from_status) || { bg: 'bg-gray-100', text: 'text-gray-800' }).bg} ${
+                          (getStatusColor(log.from_status) || { bg: 'bg-gray-100', text: 'text-gray-800' }).text
                         } px-2 py-0.5 rounded text-xs capitalize`}
                       >
                         {log.from_status}
@@ -495,8 +495,8 @@ export default function BookingStatusTestPage() {
                   </td>
                   <td className="p-2">
                     <span
-                      className={`${getStatusColor(log.to_status).bg} ${
-                        getStatusColor(log.to_status).text
+                      className={`${(getStatusColor(log.to_status) || { bg: 'bg-gray-100', text: 'text-gray-800' }).bg} ${
+                        (getStatusColor(log.to_status) || { bg: 'bg-gray-100', text: 'text-gray-800' }).text
                       } px-2 py-0.5 rounded text-xs capitalize`}
                     >
                       {log.to_status}

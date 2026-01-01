@@ -5,7 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAvailability, getAvailabilityCalendar, mockData } from '@/lib/engines/availability';
+import { checkAvailability, getAvailabilityCalendar } from '@/lib/engines/availability';
 import type { AvailabilitySearchInput, AvailabilityCalendarInput } from '@/types/engines';
 
 export async function POST(request: NextRequest) {

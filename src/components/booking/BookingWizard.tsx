@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { ArrowLeft, ArrowRight, Calendar, Home, CheckCircle, Gift, User, CreditCard } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
+import { getStoredLabels } from '@/lib/context/org-settings';
 import { Step1Dates } from './steps/Step1Dates';
 import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
 import { Step3ResourceSelect } from './steps/Step3ResourceSelect';
@@ -78,6 +79,36 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
   const [currentStep, setCurrentStep] = useState(0);
   const [bookingState, setBookingState] = useState<BookingState>(initialBookingState);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [storedLabels, setStoredLabels] = useState<typeof config.labels | null>(null);
+
+  // Load stored labels from localStorage (admin settings override)
+  useEffect(() => {
+    const labels = getStoredLabels();
+    if (labels) {
+      setStoredLabels({
+        resourceSingular: labels.resourceSingular,
+        resourcePlural: labels.resourcePlural,
+        bookingSingular: labels.bookingLabel,
+        bookingPlural: labels.bookingLabel + 's',
+        guestSingular: labels.guestSingular,
+        guestPlural: labels.guestPlural,
+        checkInLabel: labels.checkInLabel,
+        checkOutLabel: labels.checkOutLabel,
+      });
+    }
+  }, []);
+
+  // Merge config with stored labels (stored labels take precedence)
+  const effectiveConfig = useMemo(() => {
+    if (!storedLabels) return config;
+    return {
+      ...config,
+      labels: {
+        ...config.labels,
+        ...storedLabels,
+      },
+    };
+  }, [config, storedLabels]);
   const [confirmationNumber, setConfirmationNumber] = useState<string>('');
 
   const updateBookingState = useCallback((updates: Partial<BookingState>) => {
@@ -105,16 +136,16 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
     if (step === 0) {
       // Validate Step 1: Dates
       if (!bookingState.checkInDate) {
-        newErrors.checkInDate = `Please select a ${config.labels.checkInLabel.toLowerCase()} date`;
+        newErrors.checkInDate = `Please select a ${effectiveConfig.labels.checkInLabel.toLowerCase()} date`;
       }
       if (!bookingState.checkOutDate) {
-        newErrors.checkOutDate = `Please select a ${config.labels.checkOutLabel.toLowerCase()} date`;
+        newErrors.checkOutDate = `Please select a ${effectiveConfig.labels.checkOutLabel.toLowerCase()} date`;
       }
       if (bookingState.checkInDate && bookingState.checkOutDate) {
         const checkIn = new Date(bookingState.checkInDate);
         const checkOut = new Date(bookingState.checkOutDate);
         if (checkOut <= checkIn) {
-          newErrors.checkOutDate = `${config.labels.checkOutLabel} must be after ${config.labels.checkInLabel.toLowerCase()}`;
+          newErrors.checkOutDate = `${effectiveConfig.labels.checkOutLabel} must be after ${effectiveConfig.labels.checkInLabel.toLowerCase()}`;
         }
       }
       if (bookingState.adults < 1) {
@@ -153,7 +184,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
     if (step === 2) {
       // Validate Step 3: Resource Selection
       if (!bookingState.resourceId && !bookingState.anyAvailable) {
-        newErrors.resourceId = `Please select a ${config.labels.resourceSingular.toLowerCase()} or choose "Any Available"`;
+        newErrors.resourceId = `Please select a ${effectiveConfig.labels.resourceSingular.toLowerCase()} or choose "Any Available"`;
       }
     }
 
@@ -179,7 +210,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [bookingState, config.labels]);
+  }, [bookingState, effectiveConfig.labels]);
 
   // Email validation helper
   function isValidEmail(email: string): boolean {
@@ -212,7 +243,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 0:
         return (
           <Step1Dates
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
@@ -221,7 +252,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 1:
         return (
           <Step2ResourceType
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
@@ -230,7 +261,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 2:
         return (
           <Step3ResourceSelect
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
@@ -239,7 +270,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 3:
         return (
           <Step4Extras
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
@@ -248,7 +279,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 4:
         return (
           <Step5GuestDetails
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
@@ -257,7 +288,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 5:
         return (
           <Step6Payment
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
@@ -267,7 +298,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       case 6:
         return (
           <Step7Confirmation
-            config={config}
+            config={effectiveConfig}
             bookingState={bookingState}
             confirmationNumber={confirmationNumber}
             slug={slug}
@@ -306,7 +337,7 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
           </a>
 
           <h1 className="font-serif text-lg font-semibold text-white sm:text-xl">
-            Book a {config.labels.resourceSingular}
+            Book a {effectiveConfig.labels.resourceSingular}
           </h1>
 
           <div className="w-24" /> {/* Spacer for centering */}

@@ -14,6 +14,7 @@ import {
   FileText,
   ArrowRight,
 } from 'lucide-react';
+import { useLabels } from '@/lib/context/org-settings';
 
 // Report types
 const reportTypes = [
@@ -110,6 +111,7 @@ function ResourceIcon({ type }: { type: string }) {
 }
 
 export default function ReportsPage() {
+  const labels = useLabels();
   const [selectedReport, setSelectedReport] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState({
     start: '2025-01-01',
@@ -227,7 +229,7 @@ export default function ReportsPage() {
             <div className="rounded-xl border border-gray-200 bg-white p-4">
               <div className="flex items-center gap-2 text-sm text-gray-500">
                 <Calendar className="h-4 w-4" />
-                Total Bookings
+                Total {labels.bookingLabel}s
               </div>
               <div className="mt-2">
                 <span className="text-2xl font-bold text-gray-900">92</span>
@@ -236,7 +238,7 @@ export default function ReportsPage() {
             <div className="rounded-xl border border-gray-200 bg-white p-4">
               <div className="flex items-center gap-2 text-sm text-gray-500">
                 <Users className="h-4 w-4" />
-                Unique Guests
+                Unique {labels.guestPlural}
               </div>
               <div className="mt-2">
                 <span className="text-2xl font-bold text-gray-900">78</span>
@@ -373,7 +375,7 @@ export default function ReportsPage() {
                     Occupancy
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    Bookings
+                    {labels.bookingLabel}s
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
                     Revenue

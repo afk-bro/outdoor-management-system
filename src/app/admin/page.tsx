@@ -14,7 +14,12 @@ import {
   CalendarPlus,
   Square,
   Search,
+  X,
+  FileText,
+  User,
+  MapPinned,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 // Demo data for the dashboard
 const demoStats = {
@@ -65,12 +70,58 @@ const demoStats = {
 };
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const [stats] = useState(demoStats);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<{
+    id: string;
+    type: string;
+    title: string;
+    subtitle: string;
+    href: string;
+  }[]>([]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(timer);
+  }, []);
+
+  // Demo search results
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (query.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+
+    // Mock search results
+    const mockResults = [
+      { id: 'bk-001', type: 'booking', title: '#BK-2024-001', subtitle: 'John Smith - Site A5', href: '/admin/bookings/bk-001' },
+      { id: 'bk-002', type: 'booking', title: '#BK-2024-002', subtitle: 'Sarah Johnson - Cabin 3', href: '/admin/bookings/bk-002' },
+      { id: 'r-001', type: 'resource', title: 'Site A5', subtitle: 'Tent Campsite', href: '/admin/resources' },
+      { id: 'g-001', type: 'guest', title: 'John Smith', subtitle: 'john.smith@email.com', href: '/admin/bookings?search=john' },
+    ];
+
+    const filtered = mockResults.filter(
+      r => r.title.toLowerCase().includes(query.toLowerCase()) ||
+           r.subtitle.toLowerCase().includes(query.toLowerCase())
+    );
+    setSearchResults(filtered);
+  };
+
+  // Close search on escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSearch(false);
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowSearch(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   return (
@@ -94,20 +145,23 @@ export default function AdminDashboard() {
         {/* Quick Actions */}
         <div className="flex gap-2">
           <Link
-            href="/admin/bookings/new"
+            href="/admin/bookings?action=new"
             className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e]"
           >
             <CalendarPlus className="h-4 w-4" />
             New Booking
           </Link>
           <Link
-            href="/admin/blocks/new"
+            href="/admin/blocks?action=new"
             className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
           >
             <Square className="h-4 w-4" />
             New Block
           </Link>
-          <button className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+          <button
+            onClick={() => setShowSearch(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          >
             <Search className="h-4 w-4" />
             Search
           </button>
@@ -317,6 +371,82 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Search Modal */}
+      {showSearch && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => setShowSearch(false)}
+          />
+          <div className="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-2xl">
+            <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-3">
+              <Search className="h-5 w-5 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search bookings, resources, guests..."
+                className="flex-1 border-0 bg-transparent text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-0"
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.target.value)}
+                autoFocus
+              />
+              <button
+                onClick={() => setShowSearch(false)}
+                className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="max-h-[60vh] overflow-y-auto p-2">
+              {searchQuery.length < 2 ? (
+                <div className="px-4 py-8 text-center text-sm text-gray-500">
+                  Type at least 2 characters to search
+                </div>
+              ) : searchResults.length === 0 ? (
+                <div className="px-4 py-8 text-center text-sm text-gray-500">
+                  No results found for &quot;{searchQuery}&quot;
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {searchResults.map((result) => (
+                    <button
+                      key={result.id}
+                      onClick={() => {
+                        setShowSearch(false);
+                        router.push(result.href);
+                      }}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-gray-100"
+                    >
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100">
+                        {result.type === 'booking' && <FileText className="h-4 w-4 text-gray-600" />}
+                        {result.type === 'resource' && <MapPinned className="h-4 w-4 text-gray-600" />}
+                        {result.type === 'guest' && <User className="h-4 w-4 text-gray-600" />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          {result.title}
+                        </p>
+                        <p className="text-xs text-gray-500 truncate">
+                          {result.subtitle}
+                        </p>
+                      </div>
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500 capitalize">
+                        {result.type}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-gray-200 px-4 py-2 text-xs text-gray-400">
+              <span>Press ESC to close</span>
+              <span>⌘K to search</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

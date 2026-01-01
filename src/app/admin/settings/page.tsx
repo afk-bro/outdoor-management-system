@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Building,
@@ -22,6 +22,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useOrgSettings } from '@/lib/context/org-settings';
 
 // Settings tabs
 const tabs = [
@@ -91,6 +92,56 @@ export default function SettingsPage() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Get the org settings context
+  const { settings: orgSettings, updateSettings: updateOrgSettings, updateLabels } = useOrgSettings();
+
+  // Track if initial load is done to prevent overwriting user edits
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  // Initialize settings from context on mount only
+  useEffect(() => {
+    if (!isInitialized) {
+      setSettings({
+        ...initialSettings,
+        name: orgSettings.name,
+        slug: orgSettings.slug,
+        email: orgSettings.email,
+        phone: orgSettings.phone,
+        address: orgSettings.address,
+        website: orgSettings.website,
+        timezone: orgSettings.timezone,
+        checkInTime: orgSettings.checkInTime,
+        checkOutTime: orgSettings.checkOutTime,
+        minAdvanceBookingDays: orgSettings.minAdvanceBookingDays,
+        maxAdvanceBookingDays: orgSettings.maxAdvanceBookingDays,
+        defaultBookingStatus: orgSettings.defaultBookingStatus,
+        allowInstantConfirmation: orgSettings.allowInstantConfirmation,
+        requireDeposit: orgSettings.requireDeposit,
+        depositPercent: orgSettings.depositPercent,
+        resourceSingular: orgSettings.labels.resourceSingular,
+        resourcePlural: orgSettings.labels.resourcePlural,
+        guestSingular: orgSettings.labels.guestSingular,
+        guestPlural: orgSettings.labels.guestPlural,
+        checkInLabel: orgSettings.labels.checkInLabel,
+        checkOutLabel: orgSettings.labels.checkOutLabel,
+        bookingLabel: orgSettings.labels.bookingLabel,
+        primaryColor: orgSettings.primaryColor,
+        accentColor: orgSettings.accentColor,
+        logoUrl: orgSettings.logoUrl,
+        sendConfirmationEmail: orgSettings.sendConfirmationEmail,
+        sendReminderEmail: orgSettings.sendReminderEmail,
+        reminderDaysBefore: orgSettings.reminderDaysBefore,
+        sendCancellationEmail: orgSettings.sendCancellationEmail,
+        stripeEnabled: orgSettings.stripeEnabled,
+        stripePublicKey: orgSettings.stripePublicKey,
+        acceptCash: orgSettings.acceptCash,
+        acceptCard: orgSettings.acceptCard,
+        taxRate: orgSettings.taxRate,
+      });
+      setIsInitialized(true);
+    }
+  }, [orgSettings, isInitialized]);
+
   // Handle settings change
   const handleChange = (key: keyof SettingsType, value: string | number | boolean) => {
     setSettings({ ...settings, [key]: value });
@@ -129,6 +180,48 @@ export default function SettingsPage() {
     }
 
     setSaveStatus('saving');
+
+    // Update the context with new settings
+    updateOrgSettings({
+      name: settings.name,
+      slug: settings.slug,
+      email: settings.email,
+      phone: settings.phone,
+      address: settings.address,
+      website: settings.website,
+      timezone: settings.timezone,
+      checkInTime: settings.checkInTime,
+      checkOutTime: settings.checkOutTime,
+      minAdvanceBookingDays: settings.minAdvanceBookingDays,
+      maxAdvanceBookingDays: settings.maxAdvanceBookingDays,
+      defaultBookingStatus: settings.defaultBookingStatus,
+      allowInstantConfirmation: settings.allowInstantConfirmation,
+      requireDeposit: settings.requireDeposit,
+      depositPercent: settings.depositPercent,
+      primaryColor: settings.primaryColor,
+      accentColor: settings.accentColor,
+      logoUrl: settings.logoUrl,
+      sendConfirmationEmail: settings.sendConfirmationEmail,
+      sendReminderEmail: settings.sendReminderEmail,
+      reminderDaysBefore: settings.reminderDaysBefore,
+      sendCancellationEmail: settings.sendCancellationEmail,
+      stripeEnabled: settings.stripeEnabled,
+      stripePublicKey: settings.stripePublicKey,
+      acceptCash: settings.acceptCash,
+      acceptCard: settings.acceptCard,
+      taxRate: settings.taxRate,
+    });
+
+    // Update labels in context
+    updateLabels({
+      resourceSingular: settings.resourceSingular,
+      resourcePlural: settings.resourcePlural,
+      guestSingular: settings.guestSingular,
+      guestPlural: settings.guestPlural,
+      checkInLabel: settings.checkInLabel,
+      checkOutLabel: settings.checkOutLabel,
+      bookingLabel: settings.bookingLabel,
+    });
 
     // Simulate API call
     setTimeout(() => {

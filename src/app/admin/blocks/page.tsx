@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Plus,
   Search,
@@ -182,6 +183,8 @@ function getScopeDisplay(block: Block): { icon: React.ReactNode; text: string; c
 }
 
 export default function BlocksPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [blocks, setBlocks] = useState<Block[]>(initialBlocks);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('');
@@ -190,6 +193,15 @@ export default function BlocksPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingBlock, setEditingBlock] = useState<Block | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+
+  // Open modal when action=new is in URL
+  useEffect(() => {
+    if (searchParams.get('action') === 'new') {
+      setShowCreateModal(true);
+      // Clean up URL
+      router.replace('/admin/blocks', { scroll: false });
+    }
+  }, [searchParams, router]);
 
   // Filter blocks
   const filteredBlocks = blocks.filter((block) => {

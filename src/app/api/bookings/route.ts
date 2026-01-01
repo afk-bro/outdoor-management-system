@@ -13,7 +13,6 @@ import {
   STATUS_DESCRIPTIONS,
   STATE_MACHINE_DIAGRAM,
 } from '@/lib/engines/booking';
-import type { BookingStatus, PaymentStatus } from '@/types/database';
 
 export async function GET() {
   try {
@@ -44,11 +43,10 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    const { guest_name, start_at, end_at, payment_status } = body as {
+    const { guest_name, start_at, end_at } = body as {
       guest_name?: string;
       start_at?: string;
       end_at?: string;
-      payment_status?: PaymentStatus;
     };
 
     // Validate required fields
