@@ -1141,7 +1141,7 @@
       "Step 7: Login again",
       "Step 8: Verify redirect back to booking detail page"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

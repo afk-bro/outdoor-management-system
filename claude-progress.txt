@@ -3395,12 +3395,79 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - All previous 68 tests
 - Test #71: API returns proper error responses for invalid requests
 
-### Remaining Failing Tests (10):
+### Technical Notes:
+- API error responses follow consistent structure: {error: {code, message, details?}}
+- Rate limiting uses in-memory Map store (would use Redis in production)
+- Auth check supports both cookie-based (oms_auth) and Bearer token authentication
+- Retry-After header includes seconds until rate limit window resets
+- X-RateLimit-Reset header includes Unix timestamp of reset time
+
+---
+
+#### 3. Test #63: Session Timeout Redirects to Login with Return URL (PASSING)
+- Implemented comprehensive session timeout functionality
+
+**Features Implemented:**
+
+1. **Session Timeout Tracking:**
+   - 30-minute session timeout (configurable via SESSION_TIMEOUT_MS)
+   - Session includes `expiresAt` and `lastActivity` timestamps
+   - Session check runs every 60 seconds
+   - Warning modal appears 5 minutes before expiry
+
+2. **Activity-Based Session Extension:**
+   - Tracks user activity events (mousedown, keydown, scroll, touchstart)
+   - Throttled updates (max once per 30 seconds)
+   - Activity extends session by another 30 minutes
+
+3. **Session Timeout Warning Modal:**
+   - Clock icon with amber highlight
+   - "Session Expiring Soon" heading
+   - Countdown timer showing minutes:seconds
+   - "Log Out Now" and "Stay Logged In" buttons
+   - Dark mode support
+
+4. **Return URL Preservation:**
+   - Logout includes current pathname as returnUrl parameter
+   - Login page reads returnUrl from query string
+   - After login, redirects to original page
+   - Shows "Your session expired due to inactivity" message
+
+**Files Modified:**
+1. `src/app/admin/layout.tsx`:
+   - Added session timeout state (showTimeoutWarning, timeUntilExpiry)
+   - Added updateActivity function with throttling
+   - Added handleLogoutWithReturnUrl function
+   - Added session check effect with interval
+   - Added countdown timer effect
+   - Added activity tracking effect
+   - Added timeout warning modal UI
+
+2. `src/app/login/page.tsx`:
+   - Added SESSION_TIMEOUT_MS constant
+   - Added returnUrl query parameter handling
+   - Store session with expiresAt and lastActivity
+   - Added session timeout message display
+
+**Verification Steps Completed:**
+- ✅ Step 1: Login as admin
+- ✅ Step 2: Navigate to specific page (calendar)
+- ✅ Step 3: Session timeout warning modal appears (manually triggered)
+- ✅ Step 4: Modal shows countdown timer (2:48, 1:47)
+- ✅ Step 5: "Stay Logged In" extends session and closes modal
+- ✅ Step 6: "Log Out Now" redirects to login with returnUrl
+- ✅ Step 7: Login page shows session expired message
+- ✅ Step 8: After login, redirects back to original page
+
+### Tests Passing: 70/79 (89%)
+- All previous 69 tests
+- Test #63: Session timeout redirects to login with return URL
+
+### Remaining Failing Tests (9):
 - Test #42: Rate limiting enforces request limits
 - Test #43: Multi-tenancy isolates data between organizations
 - Test #44: User roles restrict access
 - Test #46: Stripe webhook handles payment events
-- Test #63: Session timeout redirects
 - Test #64: Confirmation emails contain correct links
 - Test #67: Timezone handling
 - Test #69: Reminder emails scheduled
@@ -3408,14 +3475,14 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Test #73: PWA install prompt
 
 ### Next Steps for Future Sessions:
-1. Implement Test #63 (Session timeout) - security feature
-2. Implement Test #67 (Timezone handling) - proper timezone display
-3. Implement Test #64 (Confirmation email links) - guest portal integration
-4. Implement Test #43 (Multi-tenancy) - data isolation
+1. Implement Test #67 (Timezone handling) - proper timezone display
+2. Implement Test #64 (Confirmation email links) - guest portal integration
+3. Implement Test #43 (Multi-tenancy) - data isolation
+4. Implement Test #42 (Rate limiting) - extends API rate limit work
 
 ### Technical Notes:
-- API error responses follow consistent structure: {error: {code, message, details?}}
-- Rate limiting uses in-memory Map store (would use Redis in production)
-- Auth check supports both cookie-based (oms_auth) and Bearer token authentication
-- Retry-After header includes seconds until rate limit window resets
-- X-RateLimit-Reset header includes Unix timestamp of reset time
+- Session timeout uses localStorage for demo (would use secure cookies/JWT in production)
+- Activity throttling prevents excessive localStorage writes
+- Modal z-index set to 100 to appear above all other elements
+- Countdown updates every second when warning is visible
+- useCallback hooks prevent unnecessary re-renders

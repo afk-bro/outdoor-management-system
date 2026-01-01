@@ -5,10 +5,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Mountain, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
+// Session timeout in milliseconds (30 minutes) - must match admin layout
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirectTo') || '/admin';
+  // Support both returnUrl (from session timeout) and redirectTo (legacy)
+  const returnUrl = searchParams.get('returnUrl') || searchParams.get('redirectTo') || '/admin';
+  const wasTimedOut = searchParams.has('returnUrl');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,20 +37,25 @@ function LoginForm() {
       // Simulate a small delay for authentication
       await new Promise(resolve => setTimeout(resolve, 500));
 
+      const now = Date.now();
+
       // Store demo session in localStorage for client-side state
-      const demoUser = {
+      // Include expiresAt for session timeout tracking
+      const demoSession = {
         id: 'demo-user-1',
         email: email,
         name: email.split('@')[0],
         role: 'admin',
         organizationId: 'demo-campground',
         organizationName: 'Pine Valley Campground',
+        expiresAt: now + SESSION_TIMEOUT_MS,
+        lastActivity: now,
       };
 
-      localStorage.setItem('oms-demo-session', JSON.stringify(demoUser));
+      localStorage.setItem('oms-demo-session', JSON.stringify(demoSession));
 
-      // Redirect to admin or specified redirect URL
-      router.push(redirectTo);
+      // Redirect to return URL (from session timeout) or admin
+      router.push(returnUrl);
       router.refresh();
     } catch {
       setError('An error occurred during login. Please try again.');
@@ -58,6 +68,14 @@ function LoginForm() {
     <div className="w-full" style={{ maxWidth: '28rem' }}>
       <div className="rounded-2xl bg-white p-8 shadow-2xl">
         <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Session Timeout Message */}
+          {wasTimedOut && !error && (
+            <div className="flex items-center gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              <span>Your session expired due to inactivity. Please sign in again.</span>
+            </div>
+          )}
+
           {/* Error Message */}
           {error && (
             <div className="flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">

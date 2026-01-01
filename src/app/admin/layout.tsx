@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -20,6 +20,7 @@ import {
   X,
   Bell,
   Search,
+  Clock,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { OrgSettingsProvider } from '@/lib/context/org-settings';
@@ -32,6 +33,19 @@ interface DemoUser {
   organizationId: string;
   organizationName: string;
 }
+
+interface DemoSession {
+  user: DemoUser;
+  expiresAt: number;
+  lastActivity: number;
+}
+
+// Session timeout in milliseconds (30 minutes)
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+// Warning before timeout (5 minutes before expiry)
+const SESSION_WARNING_MS = 5 * 60 * 1000;
+// Check interval for session status (1 minute)
+const SESSION_CHECK_INTERVAL_MS = 60 * 1000;
 
 const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
@@ -54,21 +68,155 @@ export default function AdminLayout({
   const [user, setUser] = useState<DemoUser | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [showTimeoutWarning, setShowTimeoutWarning] = useState(false);
+  const [timeUntilExpiry, setTimeUntilExpiry] = useState<number | null>(null);
 
-  useEffect(() => {
-    // Check for demo session
-    const sessionData = localStorage.getItem('oms-demo-session');
-    if (sessionData) {
-      setUser(JSON.parse(sessionData));
+  // Function to update last activity and extend session
+  const updateActivity = useCallback(() => {
+    const sessionStr = localStorage.getItem('oms-demo-session');
+    if (sessionStr) {
+      try {
+        const session = JSON.parse(sessionStr);
+        const now = Date.now();
+        // Extend session on activity
+        const newSession = {
+          ...session,
+          lastActivity: now,
+          expiresAt: now + SESSION_TIMEOUT_MS,
+        };
+        localStorage.setItem('oms-demo-session', JSON.stringify(newSession));
+        setShowTimeoutWarning(false);
+      } catch {
+        // Invalid session
+      }
+    }
+  }, []);
+
+  // Function to handle logout with return URL
+  const handleLogoutWithReturnUrl = useCallback((returnUrl?: string) => {
+    localStorage.removeItem('oms-demo-session');
+    if (returnUrl) {
+      router.push(`/login?returnUrl=${encodeURIComponent(returnUrl)}`);
     } else {
-      // No session, redirect to login
       router.push('/login');
     }
   }, [router]);
 
+  // Check session validity and expiry
+  useEffect(() => {
+    const checkSession = () => {
+      const sessionStr = localStorage.getItem('oms-demo-session');
+
+      if (!sessionStr) {
+        // No session, redirect to login with return URL
+        handleLogoutWithReturnUrl(pathname);
+        return;
+      }
+
+      try {
+        const session = JSON.parse(sessionStr);
+        const now = Date.now();
+
+        // Check if session has expiresAt (for backward compatibility)
+        if (!session.expiresAt) {
+          // Add expiry to existing sessions
+          session.expiresAt = now + SESSION_TIMEOUT_MS;
+          session.lastActivity = now;
+          localStorage.setItem('oms-demo-session', JSON.stringify(session));
+        }
+
+        // Check if session is expired
+        if (now >= session.expiresAt) {
+          setShowTimeoutWarning(false);
+          handleLogoutWithReturnUrl(pathname);
+          return;
+        }
+
+        // Check if we should show warning
+        const timeLeft = session.expiresAt - now;
+        if (timeLeft <= SESSION_WARNING_MS && timeLeft > 0) {
+          setShowTimeoutWarning(true);
+          setTimeUntilExpiry(Math.ceil(timeLeft / 1000));
+        } else {
+          setShowTimeoutWarning(false);
+          setTimeUntilExpiry(null);
+        }
+
+        setUser(session);
+      } catch {
+        // Invalid session format
+        handleLogoutWithReturnUrl(pathname);
+      }
+    };
+
+    // Initial check
+    checkSession();
+
+    // Set up interval to check session regularly
+    const intervalId = setInterval(checkSession, SESSION_CHECK_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [pathname, handleLogoutWithReturnUrl]);
+
+  // Update countdown timer every second when warning is shown
+  useEffect(() => {
+    if (!showTimeoutWarning) return;
+
+    const countdownId = setInterval(() => {
+      setTimeUntilExpiry(prev => {
+        if (prev === null || prev <= 1) {
+          handleLogoutWithReturnUrl(pathname);
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(countdownId);
+  }, [showTimeoutWarning, pathname, handleLogoutWithReturnUrl]);
+
+  // Track user activity to extend session
+  useEffect(() => {
+    const activityEvents = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+
+    // Throttle activity updates (max once per 30 seconds)
+    let lastUpdate = 0;
+    const throttledUpdate = () => {
+      const now = Date.now();
+      if (now - lastUpdate > 30000) {
+        lastUpdate = now;
+        updateActivity();
+      }
+    };
+
+    activityEvents.forEach(event => {
+      window.addEventListener(event, throttledUpdate);
+    });
+
+    return () => {
+      activityEvents.forEach(event => {
+        window.removeEventListener(event, throttledUpdate);
+      });
+    };
+  }, [updateActivity]);
+
   const handleLogout = () => {
     localStorage.removeItem('oms-demo-session');
     router.push('/login');
+  };
+
+  // Handle "Stay Logged In" button click
+  const handleStayLoggedIn = () => {
+    updateActivity();
+    setShowTimeoutWarning(false);
+    setTimeUntilExpiry(null);
+  };
+
+  // Format seconds to mm:ss
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   if (!user) {
@@ -82,6 +230,49 @@ export default function AdminLayout({
   return (
     <OrgSettingsProvider>
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {/* Session Timeout Warning Modal */}
+      {showTimeoutWarning && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60">
+          <div className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-800">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30">
+                <Clock className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Session Expiring Soon
+                </h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Your session will expire due to inactivity
+                </p>
+              </div>
+            </div>
+
+            <div className="mb-6 rounded-lg bg-gray-100 p-4 text-center dark:bg-gray-700">
+              <p className="text-sm text-gray-600 dark:text-gray-300">Time remaining</p>
+              <p className="text-3xl font-bold text-[#06251c] dark:text-[#c8a75a]">
+                {timeUntilExpiry !== null ? formatTime(timeUntilExpiry) : '--:--'}
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => handleLogoutWithReturnUrl(pathname)}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              >
+                Log Out Now
+              </button>
+              <button
+                onClick={handleStayLoggedIn}
+                className="flex-1 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-gray-900 dark:hover:bg-[#d4b86a]"
+              >
+                Stay Logged In
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
