@@ -1669,7 +1669,7 @@
       "Step 12: Verify booking shows 'Checked In Online' status",
       "Step 13: View submitted pre-arrival data"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

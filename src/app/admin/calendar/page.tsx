@@ -47,6 +47,7 @@ const statusColors: Record<string, { bg: string; text: string; border: string }>
   active: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-300' },
   cancelled: { bg: 'bg-red-100', text: 'text-red-800', border: 'border-red-300' },
   completed: { bg: 'bg-gray-100', text: 'text-gray-800', border: 'border-gray-300' },
+  checked_in_online: { bg: 'bg-teal-100', text: 'text-teal-800', border: 'border-teal-300' },
 };
 
 function CalendarPageContent() {

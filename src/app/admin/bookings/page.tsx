@@ -501,9 +501,18 @@ const bookingStatusColors: Record<string, { bg: string; text: string }> = {
   active: { bg: 'bg-blue-100', text: 'text-blue-800' },
   completed: { bg: 'bg-gray-100', text: 'text-gray-800' },
   cancelled: { bg: 'bg-red-100', text: 'text-red-800' },
+  checked_in_online: { bg: 'bg-teal-100', text: 'text-teal-800' },
 };
 
 // formatDate now uses timezone from component context - see useOrgSettings in component
+
+// Format status for display (e.g., "checked_in_online" -> "Checked In Online")
+function formatStatus(status: string): string {
+  return status
+    .split('_')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -1415,8 +1424,8 @@ export default function BookingsPage() {
       booking.adults,
       booking.children,
       booking.guestCount,
-      booking.status.charAt(0).toUpperCase() + booking.status.slice(1),
-      booking.paymentStatus.charAt(0).toUpperCase() + booking.paymentStatus.slice(1),
+      formatStatus(booking.status),
+      formatStatus(booking.paymentStatus),
       booking.totalAmount.toFixed(2),
       booking.amountPaid.toFixed(2),
       (booking.totalAmount - booking.amountPaid).toFixed(2),
@@ -1862,7 +1871,7 @@ export default function BookingsPage() {
                         role="status"
                         aria-label={`Booking status: ${booking.status}`}
                       >
-                        {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
+                        {formatStatus(booking.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -2187,7 +2196,7 @@ export default function BookingsPage() {
                     role="status"
                     aria-label={`Booking status: ${selectedBooking.status}`}
                   >
-                    {selectedBooking.status.charAt(0).toUpperCase() + selectedBooking.status.slice(1)}
+                    {formatStatus(selectedBooking.status)}
                   </span>
                 </div>
                 <p id="booking-detail-description" className="text-sm text-gray-500">Booking Details</p>

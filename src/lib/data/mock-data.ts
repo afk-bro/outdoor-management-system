@@ -192,6 +192,21 @@ export const mockBookings: MockBooking[] = [
     paymentStatus: 'deposit_paid',
     amountPaid: 250,
   },
+  // Guest who completed online check-in
+  {
+    id: 'b-checkin-1',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '1',
+    guestName: 'Jennifer Martinez',
+    guestEmail: 'jennifer.m@example.com',
+    startDate: new Date(2026, 0, 3),
+    endDate: new Date(2026, 0, 6),
+    status: 'checked_in_online',
+    confirmationNumber: 'BK-2024-CHECKIN',
+    totalAmount: 175,
+    paymentStatus: 'paid',
+    amountPaid: 175,
+  },
   // Group booking example - Family Reunion (3 resources under one confirmation)
   {
     id: 'b8',
