@@ -811,7 +811,7 @@
       "Step 9: Simulate charge.refunded webhook",
       "Step 10: Verify refund is recorded in transactions"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

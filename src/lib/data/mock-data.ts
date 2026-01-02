@@ -26,6 +26,24 @@ export interface MockBooking {
   status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled';
   confirmationNumber: string;
   totalAmount?: number;
+  paymentStatus?: 'pending' | 'deposit_paid' | 'paid' | 'refunded' | 'pay_on_arrival';
+  amountPaid?: number;
+  stripePaymentIntentId?: string;
+}
+
+export interface MockPaymentTransaction {
+  id: string;
+  organizationId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+  type: 'charge' | 'refund' | 'adjustment';
+  status: 'pending' | 'succeeded' | 'failed';
+  stripePaymentIntentId?: string;
+  stripeChargeId?: string;
+  errorMessage?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface MockBlock {
@@ -336,4 +354,62 @@ export function getDashboardStats(organizationId: string) {
       return true; // Simplified for demo
     }).length,
   };
+}
+
+// Payment Transactions
+export const mockPaymentTransactions: MockPaymentTransaction[] = [];
+
+// Payment transaction helper functions
+export function createPaymentTransaction(transaction: MockPaymentTransaction): MockPaymentTransaction {
+  mockPaymentTransactions.push(transaction);
+  return transaction;
+}
+
+export function getPaymentTransactionsByBooking(bookingId: string): MockPaymentTransaction[] {
+  return mockPaymentTransactions.filter(t => t.bookingId === bookingId);
+}
+
+export function getPaymentTransactionsByOrganization(organizationId: string): MockPaymentTransaction[] {
+  return mockPaymentTransactions.filter(t => t.organizationId === organizationId);
+}
+
+// Update booking payment status
+export function updateBookingPayment(
+  bookingId: string,
+  updates: {
+    paymentStatus?: MockBooking['paymentStatus'];
+    amountPaid?: number;
+    stripePaymentIntentId?: string;
+  }
+): MockBooking | null {
+  const bookingIndex = mockBookings.findIndex(b => b.id === bookingId);
+  if (bookingIndex === -1) return null;
+
+  const booking = mockBookings[bookingIndex];
+  if (!booking) return null;
+
+  if (updates.paymentStatus !== undefined) {
+    booking.paymentStatus = updates.paymentStatus;
+  }
+  if (updates.amountPaid !== undefined) {
+    booking.amountPaid = updates.amountPaid;
+  }
+  if (updates.stripePaymentIntentId !== undefined) {
+    booking.stripePaymentIntentId = updates.stripePaymentIntentId;
+  }
+
+  return booking;
+}
+
+// Get booking by payment intent ID
+export function getBookingByPaymentIntent(paymentIntentId: string): MockBooking | null {
+  return mockBookings.find(b => b.stripePaymentIntentId === paymentIntentId) || null;
+}
+
+// Set payment intent on booking (used when creating Stripe payment)
+export function setBookingPaymentIntent(bookingId: string, paymentIntentId: string): MockBooking | null {
+  const booking = mockBookings.find(b => b.id === bookingId);
+  if (!booking) return null;
+  booking.stripePaymentIntentId = paymentIntentId;
+  return booking;
 }
