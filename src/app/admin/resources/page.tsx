@@ -38,6 +38,9 @@ import {
   ShowerHead,
   Bike,
   Accessibility,
+  Calendar,
+  Copy,
+  Link2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
@@ -298,6 +301,11 @@ export default function ResourcesPage() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [importData, setImportData] = useState<ImportRow[]>([]);
   const [importStep, setImportStep] = useState<'upload' | 'preview'>('upload');
+
+  // iCal feed state
+  const [showIcalModal, setShowIcalModal] = useState<string | null>(null);
+  const icalSecret = 'abc123xyz789'; // In production, get from settings
+  const orgSlug = 'demo-campground'; // In production, get from organization
 
   // Initialize resources when organization changes
   useEffect(() => {
@@ -728,6 +736,13 @@ export default function ResourcesPage() {
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
+                          onClick={() => setShowIcalModal(resource.id)}
+                          className="rounded-lg p-2 text-gray-400 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                          title="Get iCal Feed URL"
+                        >
+                          <Calendar className="h-4 w-4" />
+                        </button>
+                        <button
                           onClick={() => openEditModal(resource)}
                           className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
                           title="Edit resource"
@@ -826,6 +841,96 @@ export default function ResourcesPage() {
                   Deactivate
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* iCal Feed URL Modal */}
+      {showIcalModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div
+            className="bg-white rounded-xl shadow-xl mx-4 w-full overflow-hidden"
+            style={{ maxWidth: '32rem' }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ical-modal-title"
+          >
+            {/* Header */}
+            <div className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                  <Calendar className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <h2 id="ical-modal-title" className="font-semibold text-lg text-gray-900">
+                    iCal Feed URL
+                  </h2>
+                  <p className="text-sm text-gray-500">
+                    {resources.find(r => r.id === showIcalModal)?.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowIcalModal(null)}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="px-6 py-4 space-y-4">
+              <p className="text-sm text-gray-600">
+                Use this URL to subscribe to this resource&apos;s calendar in Google Calendar, Apple Calendar, Outlook, or any app that supports iCal feeds.
+              </p>
+
+              <div className="space-y-3">
+                <div className="p-3 rounded-lg bg-gray-50 border border-gray-200">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Feed URL</span>
+                    <button
+                      onClick={() => {
+                        const url = `${window.location.origin}/api/ical/${orgSlug}/resource/${showIcalModal}?token=${icalSecret}`;
+                        navigator.clipboard.writeText(url);
+                        toast.success('URL copied to clipboard');
+                      }}
+                      className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </button>
+                  </div>
+                  <code className="text-xs text-gray-700 break-all block">
+                    {typeof window !== 'undefined' ? window.location.origin : 'https://example.com'}/api/ical/{orgSlug}/resource/{showIcalModal}?token={icalSecret}
+                  </code>
+                </div>
+
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                  <div className="flex gap-2">
+                    <Link2 className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs text-blue-800">
+                      <p className="font-medium mb-1">How to use:</p>
+                      <ul className="list-disc list-inside space-y-0.5 text-blue-700">
+                        <li>Google Calendar: Settings → Add calendar → From URL</li>
+                        <li>Apple Calendar: File → New Calendar Subscription</li>
+                        <li>Outlook: Add calendar → Subscribe from web</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-gray-200 px-6 py-4">
+              <button
+                onClick={() => setShowIcalModal(null)}
+                className="w-full rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 transition-colors"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

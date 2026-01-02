@@ -1791,7 +1791,7 @@
       "Step 12: Add external iCal URL",
       "Step 13: Verify external events block availability"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

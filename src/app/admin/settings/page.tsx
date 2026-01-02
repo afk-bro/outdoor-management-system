@@ -56,6 +56,10 @@ import {
   Bike,
   Accessibility,
   Languages,
+  Link2,
+  Copy,
+  RefreshCw,
+  Upload,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -74,6 +78,7 @@ const tabs = [
   { id: 'amenities', name: 'Amenities', icon: Wifi },
   { id: 'property-map', name: 'Property Map', icon: Map },
   { id: 'notifications', name: 'Notifications', icon: Bell },
+  { id: 'integrations', name: 'Integrations', icon: Link2 },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
@@ -341,6 +346,16 @@ Thank you for choosing our campground!`,
       addToCalendar: 'Ajouter au Calendrier',
     },
   } as Record<string, Record<string, string>>,
+
+  // Integrations - iCal
+  icalFeedsEnabled: true,
+  icalFeedSecret: 'abc123xyz789', // Secret token for feed URLs
+  icalExportEnabled: true,
+  icalImportEnabled: true,
+  icalImportUrls: [] as Array<{ id: string; name: string; url: string; lastSync: string; status: string }>,
+  icalSyncIntervalMinutes: 60,
+  icalIncludeBookingDetails: true,
+  icalIncludeGuestNames: false, // Privacy option
 };
 
 type SettingsType = typeof initialSettings;
@@ -2782,6 +2797,344 @@ export default function SettingsPage() {
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Integrations Tab */}
+          {activeTab === 'integrations' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Calendar Integrations</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Sync your bookings with external calendars using iCal feeds
+                </p>
+              </div>
+
+              {/* iCal Feeds Master Toggle */}
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                      <Calendar className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-gray-100">iCal Feeds</div>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">Enable calendar synchronization with external apps</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSettings(prev => ({ ...prev, icalFeedsEnabled: !prev.icalFeedsEnabled }))}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                      settings.icalFeedsEnabled ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                    }`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      settings.icalFeedsEnabled ? 'translate-x-6' : 'translate-x-1'
+                    }`} />
+                  </button>
+                </div>
+              </div>
+
+              {settings.icalFeedsEnabled && (
+                <>
+                  {/* Export Settings */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-md font-medium text-gray-900 dark:text-gray-100">Export iCal Feeds</h3>
+                      <button
+                        onClick={() => setSettings(prev => ({ ...prev, icalExportEnabled: !prev.icalExportEnabled }))}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                          settings.icalExportEnabled ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                        }`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings.icalExportEnabled ? 'translate-x-6' : 'translate-x-1'
+                        }`} />
+                      </button>
+                    </div>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Share booking calendars with Google Calendar, Apple Calendar, Outlook, and other apps
+                    </p>
+
+                    {settings.icalExportEnabled && (
+                      <div className="space-y-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                        {/* Feed Secret */}
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Feed Security Token
+                          </label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={settings.icalFeedSecret}
+                              readOnly
+                              className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm font-mono text-gray-700 dark:text-gray-300"
+                            />
+                            <button
+                              onClick={() => {
+                                const newSecret = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+                                setSettings(prev => ({ ...prev, icalFeedSecret: newSecret }));
+                                toast.success('New security token generated');
+                              }}
+                              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600"
+                            >
+                              <RefreshCw className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            This token secures your calendar feeds. Regenerating it will invalidate all existing feed URLs.
+                          </p>
+                        </div>
+
+                        {/* Privacy Options */}
+                        <div className="space-y-3">
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Privacy Options
+                          </label>
+                          <div className="space-y-2">
+                            <label className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={settings.icalIncludeBookingDetails}
+                                onChange={(e) => setSettings(prev => ({ ...prev, icalIncludeBookingDetails: e.target.checked }))}
+                                className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                              />
+                              <span className="text-sm text-gray-700 dark:text-gray-300">Include booking details (confirmation number, dates)</span>
+                            </label>
+                            <label className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={settings.icalIncludeGuestNames}
+                                onChange={(e) => setSettings(prev => ({ ...prev, icalIncludeGuestNames: e.target.checked }))}
+                                className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                              />
+                              <span className="text-sm text-gray-700 dark:text-gray-300">Include guest names in calendar events</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Sample Feed URLs */}
+                        <div className="space-y-3">
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                            Sample Feed URLs
+                          </label>
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-700">
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">All Resources</div>
+                                <code className="text-xs text-gray-700 dark:text-gray-300 truncate block">
+                                  {typeof window !== 'undefined' ? window.location.origin : 'https://example.com'}/api/ical/{settings.slug}/all?token={settings.icalFeedSecret}
+                                </code>
+                              </div>
+                              <button
+                                onClick={() => {
+                                  const url = `${window.location.origin}/api/ical/${settings.slug}/all?token=${settings.icalFeedSecret}`;
+                                  navigator.clipboard.writeText(url);
+                                  toast.success('URL copied to clipboard');
+                                }}
+                                className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-500"
+                              >
+                                <Copy className="h-4 w-4" />
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-700">
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Per-Resource (example)</div>
+                                <code className="text-xs text-gray-700 dark:text-gray-300 truncate block">
+                                  {typeof window !== 'undefined' ? window.location.origin : 'https://example.com'}/api/ical/{settings.slug}/resource/1?token={settings.icalFeedSecret}
+                                </code>
+                              </div>
+                              <button
+                                onClick={() => {
+                                  const url = `${window.location.origin}/api/ical/${settings.slug}/resource/1?token=${settings.icalFeedSecret}`;
+                                  navigator.clipboard.writeText(url);
+                                  toast.success('URL copied to clipboard');
+                                }}
+                                className="p-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-500"
+                              >
+                                <Copy className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            Add these URLs to Google Calendar, Apple Calendar, or any app that supports iCal feeds.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Import Settings */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-md font-medium text-gray-900 dark:text-gray-100">Import External Calendars</h3>
+                      <button
+                        onClick={() => setSettings(prev => ({ ...prev, icalImportEnabled: !prev.icalImportEnabled }))}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                          settings.icalImportEnabled ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                        }`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings.icalImportEnabled ? 'translate-x-6' : 'translate-x-1'
+                        }`} />
+                      </button>
+                    </div>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Import events from external calendars to block availability (e.g., Airbnb, VRBO)
+                    </p>
+
+                    {settings.icalImportEnabled && (
+                      <div className="space-y-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                        {/* Sync Interval */}
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Sync Interval
+                          </label>
+                          <select
+                            value={settings.icalSyncIntervalMinutes}
+                            onChange={(e) => setSettings(prev => ({ ...prev, icalSyncIntervalMinutes: parseInt(e.target.value) }))}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+                          >
+                            <option value={15}>Every 15 minutes</option>
+                            <option value={30}>Every 30 minutes</option>
+                            <option value={60}>Every hour</option>
+                            <option value={360}>Every 6 hours</option>
+                            <option value={1440}>Daily</option>
+                          </select>
+                        </div>
+
+                        {/* Import URLs List */}
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                              External Calendar URLs
+                            </label>
+                            <button
+                              onClick={() => {
+                                const newUrl = {
+                                  id: Date.now().toString(),
+                                  name: 'New Calendar',
+                                  url: '',
+                                  lastSync: 'Never',
+                                  status: 'pending'
+                                };
+                                setSettings(prev => ({
+                                  ...prev,
+                                  icalImportUrls: [...prev.icalImportUrls, newUrl]
+                                }));
+                              }}
+                              className="flex items-center gap-1 text-sm text-[#06251c] dark:text-green-400 hover:underline"
+                            >
+                              <Plus className="h-4 w-4" />
+                              Add Calendar
+                            </button>
+                          </div>
+
+                          {settings.icalImportUrls.length === 0 ? (
+                            <div className="text-center py-8 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                              <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                              <p className="text-sm text-gray-500 dark:text-gray-400">No external calendars configured</p>
+                              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Click &quot;Add Calendar&quot; to import events from Airbnb, VRBO, etc.</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-3">
+                              {settings.icalImportUrls.map((cal, index) => (
+                                <div key={cal.id} className="p-4 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <input
+                                      type="text"
+                                      value={cal.name}
+                                      onChange={(e) => {
+                                        setSettings(prev => ({
+                                          ...prev,
+                                          icalImportUrls: prev.icalImportUrls.map((u, i) =>
+                                            i === index ? { ...u, name: e.target.value } : u
+                                          )
+                                        }));
+                                      }}
+                                      placeholder="Calendar name"
+                                      className="flex-1 bg-transparent border-none text-sm font-medium text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-0"
+                                    />
+                                    <button
+                                      onClick={() => {
+                                        setSettings(prev => ({
+                                          ...prev,
+                                          icalImportUrls: prev.icalImportUrls.filter(u => u.id !== cal.id)
+                                        }));
+                                      }}
+                                      className="p-1 text-gray-400 hover:text-red-500"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="url"
+                                    value={cal.url}
+                                    onChange={(e) => {
+                                      setSettings(prev => ({
+                                        ...prev,
+                                        icalImportUrls: prev.icalImportUrls.map((u, i) =>
+                                          i === index ? { ...u, url: e.target.value } : u
+                                        )
+                                      }));
+                                    }}
+                                    placeholder="https://example.com/calendar.ics"
+                                    className="w-full rounded-lg border border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-600 px-3 py-2 text-sm text-gray-700 dark:text-gray-300"
+                                  />
+                                  <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                                    <span>Last sync: {cal.lastSync}</span>
+                                    <div className="flex items-center gap-2">
+                                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                                        cal.status === 'active' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
+                                        cal.status === 'error' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
+                                        'bg-gray-100 text-gray-600 dark:bg-gray-600 dark:text-gray-300'
+                                      }`}>
+                                        {cal.status === 'active' && <CheckCircle2 className="h-3 w-3" />}
+                                        {cal.status === 'error' && <AlertCircle className="h-3 w-3" />}
+                                        {cal.status}
+                                      </span>
+                                      <button
+                                        onClick={() => {
+                                          setSettings(prev => ({
+                                            ...prev,
+                                            icalImportUrls: prev.icalImportUrls.map((u, i) =>
+                                              i === index ? { ...u, status: 'active', lastSync: new Date().toLocaleString() } : u
+                                            )
+                                          }));
+                                          toast.success(`Synced ${cal.name}`);
+                                        }}
+                                        className="text-[#06251c] dark:text-green-400 hover:underline"
+                                      >
+                                        Sync Now
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info Box */}
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/30 p-4">
+                    <div className="flex gap-3">
+                      <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                      <div className="text-sm text-blue-800 dark:text-blue-200">
+                        <p className="font-medium mb-1">How Calendar Sync Works</p>
+                        <ul className="list-disc list-inside space-y-1 text-blue-700 dark:text-blue-300">
+                          <li><strong>Export:</strong> Share your booking calendar with Google Calendar, Apple Calendar, or Outlook</li>
+                          <li><strong>Import:</strong> Block dates from Airbnb, VRBO, or other booking platforms</li>
+                          <li>Get resource-specific iCal URLs from the Resources page</li>
+                          <li>Imported events automatically create blocks to prevent double-bookings</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 

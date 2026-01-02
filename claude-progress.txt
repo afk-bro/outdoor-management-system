@@ -5948,3 +5948,50 @@ Implemented full resource photo gallery functionality with:
 1. Test #101: Multi-language support (i18n) for public booking pages
 2. Test #102: iCal feed generation for external calendar sync
 3. Test #103: Inventory tracking for limited quantity extras
+
+## Session 16: Multi-language Support Implementation
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### Test #101: Multi-language support (i18n) for public booking pages
+
+##### 1. Added Languages Tab to Settings
+- Added Languages icon import from lucide-react
+- Added new Languages tab with globe/language icon
+- Added language settings to initialSettings:
+  - languagesEnabled: Toggle to enable/disable i18n
+  - defaultLanguage: Default language code (en)
+  - enabledLanguages: Array of enabled language codes
+  - autoDetectLanguage: Browser language auto-detection
+  - translations: Object with language-keyed translation records
+- Created full Languages settings UI with toggles, language grid, translation editor
+
+##### 2. Created Translation Context (src/lib/context/translations.tsx)
+- Created TranslationsProvider with React Context
+- Exports: defaultTranslations, availableLanguages, TranslationsProvider, useTranslations, useTranslationsOptional
+- Features: browser language detection, localStorage persistence, fallback to English
+
+##### 3. Created Language Selector Component (src/components/booking/LanguageSelector.tsx)
+- Dropdown component with globe icon and current language flag
+- Props: variant (light/dark), className
+- Click-outside and Escape key handling
+
+##### 4. Updated BookingWizard
+- Wrapped content with TranslationsProvider
+- Added LanguageSelector to header section
+
+#### Test Verification Steps Completed
+1-12. All steps verified via browser automation
+
+### Files Modified:
+- src/app/admin/settings/page.tsx - Added Languages tab
+- src/lib/context/translations.tsx - New translation context
+- src/components/booking/LanguageSelector.tsx - New language selector
+- src/components/booking/BookingWizard.tsx - Added provider and selector
+- feature_list.json - Marked test #101 as passing
+
+### Current Status:
+- **101/175 tests passing** (~58%)
+- Test #101: Multi-language support (i18n) - COMPLETE
