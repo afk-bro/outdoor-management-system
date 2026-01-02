@@ -7,11 +7,12 @@ import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getStoredLabels } from '@/lib/context/org-settings';
 import { Step1Dates } from './steps/Step1Dates';
 import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
-import { Step3ResourceSelect } from './steps/Step3ResourceSelect';
+import { Step3ResourceSelect, mockResources } from './steps/Step3ResourceSelect';
 import { Step4Extras } from './steps/Step4Extras';
 import { Step5GuestDetails } from './steps/Step5GuestDetails';
 import { Step6Payment } from './steps/Step6Payment';
 import { Step7Confirmation } from './steps/Step7Confirmation';
+import { createGuestAccount, addGuestBooking, setGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
 
 // Session storage key for wizard state
 const WIZARD_STATE_KEY = 'booking_wizard_state';
@@ -196,6 +197,14 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
     };
   }, [config, storedLabels]);
   const [confirmationNumber, setConfirmationNumber] = useState<string>('');
+  const [createAccount, setCreateAccount] = useState(false);
+  const [accountPassword, setAccountPassword] = useState('');
+
+  // Handle create account change
+  const handleCreateAccountChange = useCallback((create: boolean, password: string) => {
+    setCreateAccount(create);
+    setAccountPassword(password);
+  }, []);
 
   const updateBookingState = useCallback((updates: Partial<BookingState>) => {
     setBookingState((prev) => ({ ...prev, ...updates }));
@@ -292,11 +301,17 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
       if (!bookingState.guestPhone.trim()) {
         newErrors.guestPhone = 'Phone number is required';
       }
+      // Validate account password if creating account
+      if (createAccount) {
+        if (!accountPassword || accountPassword.length < 6) {
+          newErrors.accountPassword = 'Password must be at least 6 characters';
+        }
+      }
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [bookingState, effectiveConfig.labels]);
+  }, [bookingState, effectiveConfig.labels, createAccount, accountPassword]);
 
   // Email validation helper
   function isValidEmail(email: string): boolean {
@@ -317,14 +332,61 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
   }, []);
 
   // Handle payment completion - generate confirmation number and move to confirmation step
-  const handlePaymentComplete = useCallback(() => {
+  const handlePaymentComplete = useCallback((shouldCreateAccount?: boolean, password?: string) => {
     const newConfirmationNumber = generateConfirmationNumber();
     setConfirmationNumber(newConfirmationNumber);
+
+    // Create guest account if requested
+    if (shouldCreateAccount && password) {
+      try {
+        // Check if account already exists
+        const existingAccount = getGuestByEmail(bookingState.guestEmail, slug);
+        if (!existingAccount) {
+          const newAccount = createGuestAccount({
+            email: bookingState.guestEmail,
+            passwordHash: password,
+            firstName: bookingState.guestFirstName,
+            lastName: bookingState.guestLastName,
+            phone: bookingState.guestPhone,
+            address: bookingState.guestAddress,
+            organizationSlug: slug,
+          });
+          // Set session so they're logged in
+          setGuestSession(newAccount, slug);
+        }
+      } catch (error) {
+        console.error('Failed to create guest account:', error);
+      }
+    }
+
+    // Add booking to guest's history
+    const selectedType = mockResourceTypes.find(t => t.id === bookingState.resourceTypeId);
+    const selectedResource = bookingState.resourceId
+      ? mockResources.find(r => r.id === bookingState.resourceId)
+      : null;
+
+    try {
+      addGuestBooking({
+        confirmationNumber: newConfirmationNumber,
+        resourceName: selectedResource?.name || 'Any Available',
+        resourceType: selectedType?.name || '',
+        checkInDate: bookingState.checkInDate,
+        checkOutDate: bookingState.checkOutDate,
+        totalAmount: 100, // Placeholder - would be calculated
+        status: 'confirmed',
+        guestEmail: bookingState.guestEmail,
+        organizationSlug: slug,
+        organizationName: config.name,
+      });
+    } catch (error) {
+      console.error('Failed to add guest booking:', error);
+    }
+
     // Clear wizard state on successful completion
     clearWizardState(slug);
     setCurrentStep(6); // Move to confirmation step
     window.scrollTo(0, 0);
-  }, [slug]);
+  }, [slug, bookingState, config.name]);
 
   const renderStepContent = () => {
     switch (currentStep) {
@@ -371,6 +433,10 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
             bookingState={bookingState}
             updateBookingState={updateBookingState}
             errors={errors}
+            slug={slug}
+            onCreateAccountChange={handleCreateAccountChange}
+            createAccount={createAccount}
+            accountPassword={accountPassword}
           />
         );
       case 5:
@@ -381,6 +447,8 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
             updateBookingState={updateBookingState}
             errors={errors}
             onPaymentComplete={handlePaymentComplete}
+            createAccount={createAccount}
+            accountPassword={accountPassword}
           />
         );
       case 6:

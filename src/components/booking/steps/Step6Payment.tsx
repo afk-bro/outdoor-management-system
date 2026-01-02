@@ -38,7 +38,9 @@ interface Step6PaymentProps {
   bookingState: BookingState;
   updateBookingState: (updates: Partial<BookingState>) => void;
   errors: Record<string, string>;
-  onPaymentComplete: () => void;
+  onPaymentComplete: (createAccount?: boolean, accountPassword?: string) => void;
+  createAccount?: boolean;
+  accountPassword?: string;
 }
 
 export function Step6Payment({
@@ -46,6 +48,8 @@ export function Step6Payment({
   bookingState,
   errors,
   onPaymentComplete,
+  createAccount = false,
+  accountPassword = '',
 }: Step6PaymentProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState('');
@@ -220,9 +224,9 @@ export function Step6Payment({
 
     const result = validatePromoCode(
       promoCodeInput.trim(),
-      config.id,
+      config.slug,
       subtotal,
-      bookingState.resourceTypeId
+      bookingState.resourceTypeId ?? undefined
     );
 
     setIsApplyingPromo(false);
@@ -291,8 +295,8 @@ export function Step6Payment({
         applyPromoCode(appliedPromo.code.id);
       }
 
-      // Payment successful - trigger callback
-      onPaymentComplete();
+      // Payment successful - trigger callback with account creation params
+      onPaymentComplete(createAccount, accountPassword);
     } catch (error) {
       setPaymentError(error instanceof Error ? error.message : 'Payment failed. Please try again.');
     } finally {

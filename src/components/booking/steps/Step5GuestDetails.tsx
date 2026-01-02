@@ -1,14 +1,20 @@
 'use client';
 
-import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
+import { getGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
 
 interface Step5GuestDetailsProps {
   config: OrganizationConfig;
   bookingState: BookingState;
   updateBookingState: (updates: Partial<BookingState>) => void;
   errors: Record<string, string>;
+  slug: string;
+  onCreateAccountChange?: (create: boolean, password: string) => void;
+  createAccount?: boolean;
+  accountPassword?: string;
 }
 
 export function Step5GuestDetails({
@@ -16,7 +22,85 @@ export function Step5GuestDetails({
   bookingState,
   updateBookingState,
   errors,
+  slug,
+  onCreateAccountChange,
+  createAccount = false,
+  accountPassword = '',
 }: Step5GuestDetailsProps) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [localCreateAccount, setLocalCreateAccount] = useState(createAccount);
+  const [localPassword, setLocalPassword] = useState(accountPassword);
+  const [isReturningGuest, setIsReturningGuest] = useState(false);
+
+  // Check if user is logged in as guest
+  useEffect(() => {
+    const session = getGuestSession(slug);
+    if (session && !bookingState.guestEmail) {
+      // Pre-fill from session
+      updateBookingState({
+        guestFirstName: session.firstName,
+        guestLastName: session.lastName,
+        guestEmail: session.email,
+        guestPhone: session.phone,
+        guestAddress: session.address,
+      });
+      setIsReturningGuest(true);
+    }
+  }, [slug, bookingState.guestEmail, updateBookingState]);
+
+  // Check for existing account when email changes
+  useEffect(() => {
+    if (bookingState.guestEmail && bookingState.guestEmail.includes('@')) {
+      const existingAccount = getGuestByEmail(bookingState.guestEmail, slug);
+      if (existingAccount) {
+        setIsReturningGuest(true);
+        // Pre-fill if not already filled
+        if (!bookingState.guestFirstName) {
+          updateBookingState({
+            guestFirstName: existingAccount.firstName,
+            guestLastName: existingAccount.lastName,
+            guestPhone: existingAccount.phone,
+            guestAddress: existingAccount.address,
+          });
+        }
+      } else {
+        setIsReturningGuest(false);
+      }
+    }
+  }, [bookingState.guestEmail, slug, bookingState.guestFirstName, updateBookingState]);
+
+  const handleCreateAccountChange = (checked: boolean) => {
+    setLocalCreateAccount(checked);
+    if (!checked) {
+      setLocalPassword('');
+      setConfirmPassword('');
+    }
+    onCreateAccountChange?.(checked, checked ? localPassword : '');
+  };
+
+  const handlePasswordChange = (password: string) => {
+    setLocalPassword(password);
+    onCreateAccountChange?.(localCreateAccount, password);
+  };
+
+  // Password strength indicator
+  const getPasswordStrength = (password: string): { level: string; color: string; width: string } => {
+    if (password.length === 0) return { level: '', color: '', width: '0%' };
+    if (password.length < 6) return { level: 'Weak', color: 'bg-red-500', width: '25%' };
+    if (password.length < 8) return { level: 'Fair', color: 'bg-yellow-500', width: '50%' };
+    if (password.length < 12 && /[A-Z]/.test(password) && /[0-9]/.test(password)) {
+      return { level: 'Good', color: 'bg-blue-500', width: '75%' };
+    }
+    if (password.length >= 12 && /[A-Z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password)) {
+      return { level: 'Strong', color: 'bg-green-500', width: '100%' };
+    }
+    return { level: 'Good', color: 'bg-blue-500', width: '75%' };
+  };
+
+  const passwordStrength = getPasswordStrength(localPassword);
+  const passwordsMatch = localPassword === confirmPassword;
+
   return (
     <div>
       <h2 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
@@ -25,6 +109,18 @@ export function Step5GuestDetails({
       <p className="mt-2 text-gray-600">
         Please provide your contact details for this reservation.
       </p>
+
+      {/* Returning Guest Notice */}
+      {isReturningGuest && (
+        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4">
+          <div className="flex items-center gap-2">
+            <UserPlus className="h-5 w-5 text-green-600" />
+            <p className="text-sm font-medium text-green-800">
+              Welcome back! We've pre-filled your details from your account.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Name Fields */}
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
@@ -219,6 +315,131 @@ export function Step5GuestDetails({
           Optional: Let us know if you have any special requests.
         </p>
       </div>
+
+      {/* Create Account Section - Only show if not already a returning guest */}
+      {!isReturningGuest && (
+        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6">
+          <div className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              id="createAccount"
+              checked={localCreateAccount}
+              onChange={(e) => handleCreateAccountChange(e.target.checked)}
+              className="mt-1 h-5 w-5 rounded border-gray-300 text-[var(--org-primary)] focus:ring-[var(--org-primary)]"
+            />
+            <div className="flex-1">
+              <label htmlFor="createAccount" className="block text-sm font-medium text-gray-900 cursor-pointer">
+                Create an account for faster bookings
+              </label>
+              <p className="mt-1 text-sm text-gray-500">
+                Save your details for quick rebooking and view your booking history.
+              </p>
+            </div>
+          </div>
+
+          {/* Password Fields - Show when create account is checked */}
+          {localCreateAccount && (
+            <div className="mt-6 space-y-4 border-t border-gray-200 pt-6">
+              <div>
+                <label htmlFor="accountPassword" className="block text-sm font-medium text-gray-700">
+                  Password <span className="text-red-500">*</span>
+                </label>
+                <div className="relative mt-1">
+                  <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    id="accountPassword"
+                    value={localPassword}
+                    onChange={(e) => handlePasswordChange(e.target.value)}
+                    placeholder="Create a password"
+                    autoComplete="new-password"
+                    className={`block w-full rounded-lg border py-3 pl-12 pr-12 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                      errors.accountPassword
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                        : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+
+                {/* Password strength indicator */}
+                {localPassword && (
+                  <div className="mt-2">
+                    <div className="h-1 w-full rounded-full bg-gray-200">
+                      <div
+                        className={`h-full rounded-full transition-all ${passwordStrength.color}`}
+                        style={{ width: passwordStrength.width }}
+                      />
+                    </div>
+                    <p className={`mt-1 text-xs ${
+                      passwordStrength.level === 'Strong' ? 'text-green-600' :
+                      passwordStrength.level === 'Good' ? 'text-blue-600' :
+                      passwordStrength.level === 'Fair' ? 'text-yellow-600' :
+                      'text-red-600'
+                    }`}>
+                      Password strength: {passwordStrength.level}
+                    </p>
+                  </div>
+                )}
+
+                {errors.accountPassword && (
+                  <div className="mt-2 flex items-center gap-1 text-sm text-red-600" role="alert">
+                    <AlertCircle className="h-4 w-4" />
+                    {errors.accountPassword}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
+                  Confirm Password <span className="text-red-500">*</span>
+                </label>
+                <div className="relative mt-1">
+                  <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    id="confirmPassword"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm your password"
+                    autoComplete="new-password"
+                    className={`block w-full rounded-lg border py-3 pl-12 pr-4 shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                      confirmPassword && !passwordsMatch
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                        : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                    }`}
+                  />
+                </div>
+                {confirmPassword && !passwordsMatch && (
+                  <div className="mt-2 flex items-center gap-1 text-sm text-red-600">
+                    <AlertCircle className="h-4 w-4" />
+                    Passwords do not match
+                  </div>
+                )}
+                {confirmPassword && passwordsMatch && (
+                  <div className="mt-2 flex items-center gap-1 text-sm text-green-600">
+                    <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                    </svg>
+                    Passwords match
+                  </div>
+                )}
+              </div>
+
+              <p className="text-xs text-gray-500">
+                Password must be at least 6 characters. For better security, use a mix of letters, numbers, and symbols.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Booking Summary */}
       <div className="mt-8 rounded-xl border border-gray-200 bg-gray-50 p-4">

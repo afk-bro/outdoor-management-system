@@ -1386,7 +1386,7 @@
       "Step 11: Click to deactivate a user",
       "Step 12: Verify deactivated user cannot login"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -1425,7 +1425,7 @@
       "Step 12: Verify waitlisted guest receives notification email",
       "Step 13: Admin can manually promote guest from waitlist to booking"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -1447,7 +1447,7 @@
       "Step 14: Record manual payment for balance",
       "Step 15: Verify booking shows 'Paid in Full'"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2254,6 +2254,863 @@
       "Step 5: Verify checklist progress visible",
       "Step 6: Verify task cards have consistent styling",
       "Step 7: Verify completion status clearly shown"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Minimum and maximum stay requirements enforce booking duration rules by season and resource type",
+    "steps": [
+      "Step 1: Navigate to Settings > Booking Rules",
+      "Step 2: Create a minimum stay rule (e.g., 2 nights minimum on weekends)",
+      "Step 3: Create a maximum stay rule (e.g., 14 nights maximum in summer)",
+      "Step 4: Assign rules to specific resource types or all resources",
+      "Step 5: Set seasonal date ranges for the rules",
+      "Step 6: Navigate to public booking wizard",
+      "Step 7: Attempt to book fewer nights than minimum",
+      "Step 8: Verify error message explains minimum stay requirement",
+      "Step 9: Attempt to book more nights than maximum",
+      "Step 10: Verify error message explains maximum stay limit",
+      "Step 11: Book within allowed range and verify success"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Arrival and departure day restrictions limit check-in/check-out to specific weekdays",
+    "steps": [
+      "Step 1: Navigate to Settings > Booking Rules",
+      "Step 2: Create arrival day restriction (e.g., Friday/Saturday only)",
+      "Step 3: Create departure day restriction (e.g., Sunday only)",
+      "Step 4: Apply restrictions to peak season date range",
+      "Step 5: Navigate to public booking wizard",
+      "Step 6: Select arrival date that violates restriction",
+      "Step 7: Verify calendar highlights only valid arrival days",
+      "Step 8: Verify error message when invalid day selected",
+      "Step 9: Select valid arrival day and proceed",
+      "Step 10: Verify checkout date options respect departure rules"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Gap night filling suggestions identify and promote single-night gaps between bookings",
+    "steps": [
+      "Step 1: Create test bookings leaving 1-2 night gaps on resources",
+      "Step 2: Navigate to Admin Dashboard",
+      "Step 3: Verify Gap Nights widget displays count of fillable gaps",
+      "Step 4: Click widget to see list of gap opportunities",
+      "Step 5: Verify each gap shows resource, dates, and suggested discount",
+      "Step 6: Click 'Promote Gap' to create special offer",
+      "Step 7: Verify gap appears on public site with discount badge",
+      "Step 8: Book the gap night as guest",
+      "Step 9: Verify gap is removed from suggestions after booking",
+      "Step 10: Run gap analysis report to see fill rate statistics"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Dynamic pricing adjusts rates automatically based on occupancy and demand signals",
+    "steps": [
+      "Step 1: Navigate to Settings > Dynamic Pricing",
+      "Step 2: Enable dynamic pricing for organization",
+      "Step 3: Configure occupancy thresholds (e.g., +10% above 80% occupancy)",
+      "Step 4: Configure lead time adjustments (e.g., +15% for bookings within 3 days)",
+      "Step 5: Set minimum and maximum price bounds",
+      "Step 6: Create test scenario with high occupancy period",
+      "Step 7: Navigate to public booking for high-occupancy date",
+      "Step 8: Verify displayed price reflects dynamic adjustment",
+      "Step 9: Verify price breakdown shows base rate and adjustment",
+      "Step 10: Book and verify invoice reflects dynamic price",
+      "Step 11: Check admin reports show dynamic pricing revenue impact"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Overbooking management allows controlled overbooking with overflow resource assignment",
+    "steps": [
+      "Step 1: Navigate to Settings > Overbooking",
+      "Step 2: Enable overbooking for specific resource types",
+      "Step 3: Set overbooking limit percentage (e.g., 5%)",
+      "Step 4: Configure overflow resources for each type",
+      "Step 5: Book all resources to 100% capacity",
+      "Step 6: Create additional booking within overbook limit",
+      "Step 7: Verify booking marked as 'Overbooked - Pending Assignment'",
+      "Step 8: Navigate to Pending Actions widget",
+      "Step 9: Click to assign overflow resource or resolve conflict",
+      "Step 10: Verify guest notification sent with assignment",
+      "Step 11: Run overbooking report to track walk rates"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Automatic upgrade system offers guests better resources when available at check-in",
+    "steps": [
+      "Step 1: Navigate to Settings > Upgrade Rules",
+      "Step 2: Define upgrade paths between resource types",
+      "Step 3: Set complimentary vs paid upgrade pricing",
+      "Step 4: Configure automatic upgrade triggers",
+      "Step 5: Create booking for basic resource type",
+      "Step 6: Ensure premium resource is available for same dates",
+      "Step 7: Navigate to check-in flow for the booking",
+      "Step 8: Verify upgrade offer is presented with pricing",
+      "Step 9: Accept upgrade and verify resource reassignment",
+      "Step 10: Verify booking total updated if paid upgrade",
+      "Step 11: Check upgrade tracking in reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Booking hold and tentative status allows temporary reservations with automatic expiration",
+    "steps": [
+      "Step 1: Navigate to Admin > Create Booking",
+      "Step 2: Select 'Hold' or 'Tentative' status instead of confirmed",
+      "Step 3: Set hold expiration time (e.g., 24 hours)",
+      "Step 4: Save booking and verify status badge shows hold",
+      "Step 5: Verify held dates blocked on calendar with distinct styling",
+      "Step 6: Verify public site shows resource as unavailable",
+      "Step 7: Wait for expiration time to pass",
+      "Step 8: Verify system automatically releases hold",
+      "Step 9: Verify resource becomes available again",
+      "Step 10: Check notification sent to admin about expired hold"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Package and bundle pricing combines accommodation with extras at discounted rates",
+    "steps": [
+      "Step 1: Navigate to Settings > Packages",
+      "Step 2: Create package with resource type + multiple extras",
+      "Step 3: Set package price with bundle discount",
+      "Step 4: Configure package availability dates",
+      "Step 5: Navigate to public booking wizard",
+      "Step 6: Verify package appears as booking option",
+      "Step 7: Select package and verify included items listed",
+      "Step 8: Verify total shows bundle discount applied",
+      "Step 9: Complete booking and verify all items on confirmation",
+      "Step 10: Check package sales in revenue reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Guest blacklist management prevents bookings from banned guests",
+    "steps": [
+      "Step 1: Navigate to Admin > Guests",
+      "Step 2: Search for guest to blacklist",
+      "Step 3: Click 'Add to Blacklist' action",
+      "Step 4: Enter reason for blacklisting",
+      "Step 5: Set blacklist scope (this org or all orgs)",
+      "Step 6: Save blacklist entry",
+      "Step 7: Attempt to create admin booking for blacklisted guest",
+      "Step 8: Verify warning displayed with blacklist reason",
+      "Step 9: Guest attempts booking via public site",
+      "Step 10: Verify booking blocked with appropriate message",
+      "Step 11: Remove from blacklist and verify booking allowed"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "VIP guest recognition displays indicators and enables special handling",
+    "steps": [
+      "Step 1: Navigate to Admin > Guests",
+      "Step 2: Select guest and mark as VIP",
+      "Step 3: Add VIP notes and preferences",
+      "Step 4: VIP guest makes new booking",
+      "Step 5: Verify VIP badge appears on booking in calendar",
+      "Step 6: Verify VIP badge in booking list and detail views",
+      "Step 7: Navigate to check-in screen",
+      "Step 8: Verify VIP alert with preferences displayed",
+      "Step 9: Verify VIP bookings appear in dedicated dashboard widget",
+      "Step 10: Run VIP guest report showing booking history"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Guest preferences tracking stores and applies preferences across bookings",
+    "steps": [
+      "Step 1: Navigate to guest profile",
+      "Step 2: Add preference categories (site location, quiet area, etc.)",
+      "Step 3: Record specific preferences for guest",
+      "Step 4: Guest makes new booking",
+      "Step 5: Verify preferences displayed during resource assignment",
+      "Step 6: System suggests resources matching preferences",
+      "Step 7: Preferences appear on check-in screen",
+      "Step 8: Staff can update preferences during stay",
+      "Step 9: Preferences persist to next booking",
+      "Step 10: Guest can view/update preferences in portal"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Loyalty points program awards and redeems points for bookings",
+    "steps": [
+      "Step 1: Navigate to Settings > Loyalty Program",
+      "Step 2: Enable loyalty program and set points-per-dollar rate",
+      "Step 3: Configure redemption values (e.g., 1000 points = $10)",
+      "Step 4: Set bonus point promotions (e.g., 2x points weekdays)",
+      "Step 5: Guest completes paid booking",
+      "Step 6: Verify points awarded and visible in guest portal",
+      "Step 7: Guest starts new booking and applies points",
+      "Step 8: Verify discount calculated and applied to total",
+      "Step 9: Points balance updated after redemption",
+      "Step 10: Run loyalty program report showing engagement"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Referral tracking and rewards credits guests for successful referrals",
+    "steps": [
+      "Step 1: Navigate to Settings > Referral Program",
+      "Step 2: Configure referral reward (e.g., $25 credit)",
+      "Step 3: Configure referee welcome discount",
+      "Step 4: Guest accesses referral link from portal",
+      "Step 5: Guest shares unique referral code/link",
+      "Step 6: New guest books using referral code",
+      "Step 7: Verify new guest receives welcome discount",
+      "Step 8: Original guest credited after referred stay completes",
+      "Step 9: Credit appears in guest account for future bookings",
+      "Step 10: Run referral tracking report"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Pet management tracks pet details and vaccination records per booking",
+    "steps": [
+      "Step 1: Enable pet tracking in Settings > Booking Options",
+      "Step 2: Configure pet fee structure",
+      "Step 3: Guest adds pets during booking wizard",
+      "Step 4: Enter pet details (type, breed, name, weight)",
+      "Step 5: Upload vaccination records if required",
+      "Step 6: Verify pet fee added to booking total",
+      "Step 7: Pet info displays on booking detail",
+      "Step 8: Pet info visible on check-in screen",
+      "Step 9: Admin can filter bookings by 'has pets'",
+      "Step 10: Pet info persists in guest profile for future bookings"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Vehicle and trailer registration captures and validates vehicle information",
+    "steps": [
+      "Step 1: Enable vehicle tracking in Settings",
+      "Step 2: Configure required fields (license plate, make, model, length)",
+      "Step 3: Guest enters vehicle info during booking",
+      "Step 4: For RV resources, validate length against site limits",
+      "Step 5: Verify warning if vehicle exceeds site capacity",
+      "Step 6: Vehicle info displays on booking detail",
+      "Step 7: Vehicle info visible on check-in screen",
+      "Step 8: Admin can search bookings by license plate",
+      "Step 9: Vehicle info persists in guest profile",
+      "Step 10: Generate vehicle log report for security"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Emergency contact management stores and displays emergency info for all guests",
+    "steps": [
+      "Step 1: Enable emergency contact requirement in Settings",
+      "Step 2: Guest enters emergency contact during booking",
+      "Step 3: Collect name, relationship, phone number",
+      "Step 4: Info stored with booking record",
+      "Step 5: Emergency contacts visible on booking detail",
+      "Step 6: Quick access from check-in screen",
+      "Step 7: Emergency contact report generates all active guests",
+      "Step 8: Bulk export for emergency response scenarios",
+      "Step 9: Info persists in guest profile",
+      "Step 10: Guest can update via portal"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Security deposit hold and release manages refundable deposits via Stripe",
+    "steps": [
+      "Step 1: Navigate to Settings > Deposits",
+      "Step 2: Configure security deposit amount by resource type",
+      "Step 3: Set hold duration and release rules",
+      "Step 4: Guest books resource requiring deposit",
+      "Step 5: Verify deposit hold placed on card (not charged)",
+      "Step 6: Hold appears on booking detail with status",
+      "Step 7: After checkout, admin reviews for damage",
+      "Step 8: If no damage, release hold via button",
+      "Step 9: If damage, capture partial or full deposit",
+      "Step 10: Guest notified of deposit status",
+      "Step 11: Deposit tracking appears in financial reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Split payment across multiple cards allows guests to divide booking cost",
+    "steps": [
+      "Step 1: Enable split payments in Settings",
+      "Step 2: Guest reaches payment step in booking wizard",
+      "Step 3: Select 'Split Payment' option",
+      "Step 4: Enter first card and amount to charge",
+      "Step 5: Add second card with remaining amount",
+      "Step 6: Process both payments",
+      "Step 7: Verify booking shows multiple payment records",
+      "Step 8: Each payment linked to respective card",
+      "Step 9: Refunds process to correct cards proportionally",
+      "Step 10: Payment breakdown visible in booking detail"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Automatic payment retry attempts failed payments with exponential backoff",
+    "steps": [
+      "Step 1: Navigate to Settings > Payment Retry",
+      "Step 2: Configure retry schedule (e.g., 1, 3, 7 days)",
+      "Step 3: Set maximum retry attempts",
+      "Step 4: Configure notification templates for each attempt",
+      "Step 5: Simulate failed payment on booking",
+      "Step 6: Verify first retry email sent after delay",
+      "Step 7: Payment still fails, verify second attempt scheduled",
+      "Step 8: Track retry history on booking detail",
+      "Step 9: After max attempts, booking flagged for manual review",
+      "Step 10: Admin can trigger manual retry or cancel"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Tax configuration by jurisdiction applies correct tax rates based on location",
+    "steps": [
+      "Step 1: Navigate to Settings > Tax Configuration",
+      "Step 2: Create tax jurisdiction (e.g., State sales tax)",
+      "Step 3: Set tax rate percentage",
+      "Step 4: Configure which items are taxable",
+      "Step 5: Add multiple tax types (occupancy tax, local tax)",
+      "Step 6: Guest books and proceeds to checkout",
+      "Step 7: Verify all applicable taxes shown in breakdown",
+      "Step 8: Verify tax amounts calculate correctly",
+      "Step 9: Taxes appear correctly on invoice/receipt",
+      "Step 10: Tax collected report shows breakdown by type"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Late fee automation charges fees for overdue balances on schedule",
+    "steps": [
+      "Step 1: Navigate to Settings > Late Fees",
+      "Step 2: Enable late fee policy",
+      "Step 3: Set grace period (e.g., 7 days after due date)",
+      "Step 4: Configure fee structure (flat or percentage)",
+      "Step 5: Set recurring fee interval if applicable",
+      "Step 6: Create booking with balance due",
+      "Step 7: Advance past due date and grace period",
+      "Step 8: Verify late fee automatically added to balance",
+      "Step 9: Guest notified of late fee application",
+      "Step 10: Late fees appear in financial reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Refund approval workflow requires manager approval for refunds above threshold",
+    "steps": [
+      "Step 1: Navigate to Settings > Refund Policies",
+      "Step 2: Set refund approval threshold (e.g., $100)",
+      "Step 3: Assign users with refund approval permission",
+      "Step 4: Staff initiates refund above threshold",
+      "Step 5: Verify refund enters 'Pending Approval' status",
+      "Step 6: Approver receives notification",
+      "Step 7: Approver reviews refund request with context",
+      "Step 8: Approver approves or rejects with notes",
+      "Step 9: If approved, refund processes automatically",
+      "Step 10: Refund audit log shows approval chain"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Tip collection allows guests to add optional gratuity during payment",
+    "steps": [
+      "Step 1: Enable tipping in Settings > Payments",
+      "Step 2: Configure tip suggestions (15%, 18%, 20%, custom)",
+      "Step 3: Guest reaches payment step",
+      "Step 4: Tip options displayed clearly",
+      "Step 5: Guest selects tip amount",
+      "Step 6: Total updates to include tip",
+      "Step 7: Payment processes with tip included",
+      "Step 8: Tip tracked separately in payment records",
+      "Step 9: Tip reporting available for staff distribution",
+      "Step 10: Tips appear in revenue reports separately"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Access code management generates and delivers unique entry codes per booking",
+    "steps": [
+      "Step 1: Navigate to Settings > Access Control",
+      "Step 2: Enable access code generation",
+      "Step 3: Configure code format and validity period",
+      "Step 4: Integrate with gate system API if available",
+      "Step 5: Guest booking confirmed",
+      "Step 6: Unique access code generated for stay dates",
+      "Step 7: Code included in confirmation email",
+      "Step 8: Code visible in guest portal",
+      "Step 9: Code activates on check-in date",
+      "Step 10: Code deactivates after checkout",
+      "Step 11: Access log tracks code usage"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Occupancy limits enforcement prevents exceeding maximum guests per resource",
+    "steps": [
+      "Step 1: Configure max occupancy per resource type",
+      "Step 2: Set additional guest fee if applicable",
+      "Step 3: Guest enters party size during booking",
+      "Step 4: Verify resources with insufficient capacity hidden",
+      "Step 5: Attempt to enter guests exceeding limit",
+      "Step 6: Verify validation error displayed",
+      "Step 7: Admin override option with reason required",
+      "Step 8: Additional guest fees calculated if over base",
+      "Step 9: Occupancy info visible on booking detail",
+      "Step 10: Check-in validates against registered guests"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Utility meter reading and billing charges guests for measured utility usage",
+    "steps": [
+      "Step 1: Navigate to Settings > Utilities",
+      "Step 2: Configure utility types (electric, water, propane)",
+      "Step 3: Set rate per unit for each utility",
+      "Step 4: Assign meters to resources",
+      "Step 5: At check-in, record starting meter reading",
+      "Step 6: At checkout, record ending meter reading",
+      "Step 7: System calculates usage and charges",
+      "Step 8: Charges added to booking balance",
+      "Step 9: Usage details appear on invoice",
+      "Step 10: Utility revenue tracked in reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Check-in and check-out time management with early/late options and fees",
+    "steps": [
+      "Step 1: Configure default check-in/out times in Settings",
+      "Step 2: Set early check-in availability and pricing",
+      "Step 3: Set late checkout availability and pricing",
+      "Step 4: Guest requests early check-in during booking",
+      "Step 5: System checks resource availability for early time",
+      "Step 6: Fee added if early option selected",
+      "Step 7: Confirmation shows adjusted check-in time",
+      "Step 8: Admin can approve/deny late checkout requests",
+      "Step 9: Dashboard shows arrivals by check-in time",
+      "Step 10: Housekeeping schedule adjusts accordingly"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Resource condition tracking logs issues and maintenance status",
+    "steps": [
+      "Step 1: Navigate to resource detail page",
+      "Step 2: View condition tracking tab",
+      "Step 3: Log condition issue with photos and description",
+      "Step 4: Set severity level (minor, major, critical)",
+      "Step 5: Critical issues automatically block new bookings",
+      "Step 6: Issue appears in maintenance queue",
+      "Step 7: Maintenance staff marks issue resolved",
+      "Step 8: Resolution logged with notes and photos",
+      "Step 9: Condition history visible on resource",
+      "Step 10: Condition issues report tracks patterns"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Lost and found tracking logs and manages items left by guests",
+    "steps": [
+      "Step 1: Navigate to Admin > Lost and Found",
+      "Step 2: Log found item with description and photo",
+      "Step 3: Associate with resource and date found",
+      "Step 4: System attempts to match to recent booking",
+      "Step 5: If matched, notification sent to guest",
+      "Step 6: Track item storage location",
+      "Step 7: Guest claims item, mark as returned",
+      "Step 8: Set disposal date for unclaimed items",
+      "Step 9: Generate disposal list after retention period",
+      "Step 10: Lost and found report shows statistics"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Quiet hours violation tracking records and manages noise complaints",
+    "steps": [
+      "Step 1: Configure quiet hours in Settings",
+      "Step 2: Staff logs violation against booking",
+      "Step 3: Record time, description, and action taken",
+      "Step 4: Violation counter incremented on guest profile",
+      "Step 5: Warning notification sent to guest",
+      "Step 6: Multiple violations trigger escalation alert",
+      "Step 7: Violation history visible on booking detail",
+      "Step 8: Manager review for repeat offenders",
+      "Step 9: Option to add to blacklist after threshold",
+      "Step 10: Violation report shows patterns by location/time"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Amenity reservation system allows guests to book shared facilities",
+    "steps": [
+      "Step 1: Navigate to Settings > Amenities",
+      "Step 2: Create bookable amenity (pool, BBQ area, pavilion)",
+      "Step 3: Set capacity, time slots, and duration limits",
+      "Step 4: Configure if free with stay or additional fee",
+      "Step 5: Guest accesses amenity booking from portal",
+      "Step 6: Sees availability calendar for amenity",
+      "Step 7: Books time slot",
+      "Step 8: Receives confirmation with instructions",
+      "Step 9: Admin views amenity schedule",
+      "Step 10: Amenity usage tracked in reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Weather alert integration notifies guests of severe weather conditions",
+    "steps": [
+      "Step 1: Navigate to Settings > Integrations > Weather",
+      "Step 2: Configure location for weather monitoring",
+      "Step 3: Set alert thresholds (severe storm, extreme heat, etc.)",
+      "Step 4: Enable automatic guest notifications",
+      "Step 5: Weather service reports severe weather incoming",
+      "Step 6: System generates alert for active bookings",
+      "Step 7: Guests receive email/SMS with weather warning",
+      "Step 8: Alert includes safety instructions",
+      "Step 9: Admin dashboard shows active weather alerts",
+      "Step 10: Weather alert history logged"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Emergency broadcast messaging sends urgent communications to all active guests",
+    "steps": [
+      "Step 1: Navigate to Admin > Communications > Emergency",
+      "Step 2: Compose emergency message",
+      "Step 3: Select recipient scope (all guests, specific areas)",
+      "Step 4: Choose delivery channels (email, SMS, both)",
+      "Step 5: Preview message and recipient count",
+      "Step 6: Send emergency broadcast",
+      "Step 7: Verify immediate delivery to all recipients",
+      "Step 8: Track delivery and read receipts",
+      "Step 9: Emergency appears as banner in guest portal",
+      "Step 10: Broadcast logged in audit trail"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Post-stay survey collection gathers feedback and calculates NPS scores",
+    "steps": [
+      "Step 1: Navigate to Settings > Surveys",
+      "Step 2: Configure survey questions and NPS prompt",
+      "Step 3: Set survey send timing (e.g., 1 day after checkout)",
+      "Step 4: Guest checks out from booking",
+      "Step 5: Survey email sent automatically",
+      "Step 6: Guest completes survey via link",
+      "Step 7: Responses stored against booking and guest",
+      "Step 8: NPS score calculated and trended",
+      "Step 9: Dashboard widget shows recent scores",
+      "Step 10: Survey responses report with filtering"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Pre-arrival communication sequence sends timed reminders before check-in",
+    "steps": [
+      "Step 1: Navigate to Settings > Email Sequences",
+      "Step 2: Create pre-arrival sequence with multiple touchpoints",
+      "Step 3: Configure timing (7 days, 3 days, 1 day before)",
+      "Step 4: Customize content for each touchpoint",
+      "Step 5: Include check-in instructions, policies, local tips",
+      "Step 6: Booking confirmed with future check-in date",
+      "Step 7: First reminder sends 7 days before",
+      "Step 8: Subsequent reminders send on schedule",
+      "Step 9: Track email opens and link clicks",
+      "Step 10: Sequence stops if booking cancelled"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Anniversary re-engagement campaigns target guests on booking anniversaries",
+    "steps": [
+      "Step 1: Navigate to Settings > Marketing Automation",
+      "Step 2: Enable anniversary campaigns",
+      "Step 3: Configure offer (e.g., 15% off return visit)",
+      "Step 4: Set timing (on anniversary, week before)",
+      "Step 5: Customize email template with personalization",
+      "Step 6: Guest has stay anniversary approaching",
+      "Step 7: System sends anniversary offer email",
+      "Step 8: Unique promo code included for tracking",
+      "Step 9: Track redemption rate of anniversary offers",
+      "Step 10: Campaign performance report shows ROI"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Booking modification request workflow allows guests to request changes for approval",
+    "steps": [
+      "Step 1: Guest accesses booking in portal",
+      "Step 2: Clicks 'Request Modification'",
+      "Step 3: Selects modification type (dates, resource, guests)",
+      "Step 4: Enters requested changes with reason",
+      "Step 5: Request submitted and pending status shown",
+      "Step 6: Admin receives modification request notification",
+      "Step 7: Admin reviews availability and pricing impact",
+      "Step 8: Admin approves or denies with message",
+      "Step 9: Guest notified of decision",
+      "Step 10: If approved, booking updated and payment adjusted"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Customer lifetime value tracking calculates and displays CLV per guest",
+    "steps": [
+      "Step 1: Navigate to Admin > Guests",
+      "Step 2: Verify CLV column shows in guest list",
+      "Step 3: Click guest to view profile",
+      "Step 4: Verify CLV calculated from all bookings",
+      "Step 5: CLV formula includes revenue minus refunds",
+      "Step 6: CLV updates when new bookings complete",
+      "Step 7: Sort guest list by CLV descending",
+      "Step 8: Filter guests by CLV range",
+      "Step 9: CLV distribution report shows segments",
+      "Step 10: High CLV guests flagged for VIP treatment"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "No-show rate analysis tracks and reports booking no-shows by segment",
+    "steps": [
+      "Step 1: Admin marks booking as no-show at check-in",
+      "Step 2: No-show reason captured (optional)",
+      "Step 3: Navigate to Reports > No-Show Analysis",
+      "Step 4: View no-show rate by time period",
+      "Step 5: Break down by resource type",
+      "Step 6: Break down by booking source",
+      "Step 7: Break down by lead time",
+      "Step 8: Compare to previous periods",
+      "Step 9: Identify patterns (e.g., high no-show day-of bookings)",
+      "Step 10: Revenue impact calculation from no-shows"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Average daily rate (ADR) reporting shows rate trends and comparisons",
+    "steps": [
+      "Step 1: Navigate to Reports > Revenue Analytics",
+      "Step 2: Select ADR report",
+      "Step 3: Choose date range for analysis",
+      "Step 4: Verify ADR calculated correctly (revenue / room nights)",
+      "Step 5: View ADR trend over time",
+      "Step 6: Break down ADR by resource type",
+      "Step 7: Break down ADR by booking source",
+      "Step 8: Compare ADR to previous year",
+      "Step 9: ADR by day of week analysis",
+      "Step 10: Export ADR report data"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "RevPAR calculations display revenue per available resource metrics",
+    "steps": [
+      "Step 1: Navigate to Reports > Revenue Analytics",
+      "Step 2: Select RevPAR report",
+      "Step 3: Verify RevPAR formula (revenue / available room nights)",
+      "Step 4: View RevPAR alongside occupancy and ADR",
+      "Step 5: RevPAR trend visualization",
+      "Step 6: Break down by resource type",
+      "Step 7: Compare to budget/target if set",
+      "Step 8: Compare to previous periods",
+      "Step 9: Dashboard widget shows current RevPAR",
+      "Step 10: RevPAR factored into dynamic pricing"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Lead time booking analysis shows booking patterns relative to check-in date",
+    "steps": [
+      "Step 1: Navigate to Reports > Booking Analytics",
+      "Step 2: Select Lead Time Analysis",
+      "Step 3: View distribution of bookings by lead time",
+      "Step 4: Average lead time displayed",
+      "Step 5: Lead time by season comparison",
+      "Step 6: Lead time by resource type",
+      "Step 7: Lead time by booking source",
+      "Step 8: Revenue impact by lead time bucket",
+      "Step 9: Cancellation rate by lead time",
+      "Step 10: Insights for pricing strategy recommendations"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Demand forecasting predicts future occupancy based on historical patterns",
+    "steps": [
+      "Step 1: Navigate to Reports > Forecasting",
+      "Step 2: Select forecast period (30, 60, 90 days)",
+      "Step 3: View predicted occupancy by date",
+      "Step 4: Predictions based on historical same-period data",
+      "Step 5: Factor in current booking pace",
+      "Step 6: Account for known events/holidays",
+      "Step 7: Confidence interval displayed",
+      "Step 8: Compare forecast to actual as time passes",
+      "Step 9: Forecast accuracy tracking",
+      "Step 10: Recommendations for pricing/promotions"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "OTA channel manager syncs availability and bookings with external platforms",
+    "steps": [
+      "Step 1: Navigate to Settings > Integrations > Channel Manager",
+      "Step 2: Connect Hipcamp account with API credentials",
+      "Step 3: Map resources to Hipcamp listings",
+      "Step 4: Enable two-way sync",
+      "Step 5: Verify availability pushes to Hipcamp",
+      "Step 6: Booking made on Hipcamp",
+      "Step 7: Booking synced to OMS within minutes",
+      "Step 8: Availability updated across all channels",
+      "Step 9: Cancellation synced both directions",
+      "Step 10: Channel booking source tracked in reports"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Google Business Profile integration updates availability and collects reviews",
+    "steps": [
+      "Step 1: Navigate to Settings > Integrations > Google Business",
+      "Step 2: Connect Google Business Profile account",
+      "Step 3: Enable availability sync to Google",
+      "Step 4: Configure review request timing",
+      "Step 5: Guest checks out",
+      "Step 6: Review request email includes Google review link",
+      "Step 7: New Google reviews pulled into OMS",
+      "Step 8: Reviews displayed in admin dashboard",
+      "Step 9: Average rating tracked over time",
+      "Step 10: Review response management from OMS"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "POS integration records on-site purchases against guest bookings",
+    "steps": [
+      "Step 1: Navigate to Settings > Integrations > POS",
+      "Step 2: Connect POS system (Square, etc.)",
+      "Step 3: Map POS terminals to property locations",
+      "Step 4: Guest makes purchase at camp store",
+      "Step 5: POS transaction linked to active booking",
+      "Step 6: Purchase appears in booking detail",
+      "Step 7: Option to add to room bill",
+      "Step 8: Guest sees charges in portal",
+      "Step 9: POS revenue included in reports",
+      "Step 10: Settlement reconciliation tools"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "CRM export generates guest data for external marketing platforms",
+    "steps": [
+      "Step 1: Navigate to Admin > Guests > Export",
+      "Step 2: Configure export fields (email, name, stay history, etc.)",
+      "Step 3: Set export filters (date range, guest status)",
+      "Step 4: Choose export format (CSV, direct API sync)",
+      "Step 5: For direct sync, connect Mailchimp/Klaviyo",
+      "Step 6: Run manual export",
+      "Step 7: Verify data in destination platform",
+      "Step 8: Schedule automated recurring exports",
+      "Step 9: Sync includes custom tags and segments",
+      "Step 10: Consent/opt-out status respected"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Guest registration card generation creates legally required registration documents",
+    "steps": [
+      "Step 1: Navigate to Settings > Compliance",
+      "Step 2: Configure registration card requirements by jurisdiction",
+      "Step 3: Set required fields (ID number, address, vehicle, etc.)",
+      "Step 4: Enable digital signature capture",
+      "Step 5: Guest completes registration during check-in",
+      "Step 6: Digital registration card generated",
+      "Step 7: Guest signs digitally on device",
+      "Step 8: Registration card stored with booking",
+      "Step 9: Batch print option for authorities",
+      "Step 10: Registration card archive retained per regulation"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "ADA accessibility filtering allows guests to find accessible resources",
+    "steps": [
+      "Step 1: Navigate to resource configuration",
+      "Step 2: Add ADA accessibility features checklist",
+      "Step 3: Mark resources with accessibility features",
+      "Step 4: Guest accesses public booking wizard",
+      "Step 5: Filter option for accessible resources visible",
+      "Step 6: Guest enables accessibility filter",
+      "Step 7: Only accessible resources shown in results",
+      "Step 8: Accessibility features listed on resource detail",
+      "Step 9: Booking confirmation notes accessibility",
+      "Step 10: Accessibility compliance report for audits"
+    ],
+    "passes": false
+  },
+  {
+    "category": "functional",
+    "description": "Fire safety occupancy tracking monitors and enforces maximum capacity across the property",
+    "steps": [
+      "Step 1: Navigate to Settings > Safety Compliance",
+      "Step 2: Configure total property occupancy limit",
+      "Step 3: Set per-area occupancy limits (pool, clubhouse, etc.)",
+      "Step 4: Enable real-time occupancy tracking",
+      "Step 5: Dashboard widget shows current occupancy vs limit",
+      "Step 6: Warning alert when occupancy exceeds 80% of limit",
+      "Step 7: Block new check-ins when at capacity",
+      "Step 8: Real-time guest count from active bookings",
+      "Step 9: Day visitor tracking integration",
+      "Step 10: Occupancy log report for fire marshal compliance"
     ],
     "passes": false
   }

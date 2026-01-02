@@ -114,8 +114,46 @@ generate_types() {
     echo ""
 }
 
+# Check if server is already running on a port
+is_port_in_use() {
+    local port=$1
+    # Try ss first (most reliable on Linux/WSL)
+    if command -v ss &> /dev/null; then
+        if ss -tuln 2>/dev/null | grep -qE ":${port}[[:space:]]"; then
+            return 0
+        fi
+    fi
+    # Try lsof as fallback
+    if command -v lsof &> /dev/null; then
+        if lsof -i :"$port" &> /dev/null; then
+            return 0
+        fi
+    fi
+    # Try netstat as last resort
+    if command -v netstat &> /dev/null; then
+        if netstat -tuln 2>/dev/null | grep -qE ":${port}[[:space:]]"; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
 # Start development server
 start_dev() {
+    # Check if server is already running on port 3000
+    if is_port_in_use 3000; then
+        echo -e "${GREEN}✓ Development server already running on port 3000${NC}"
+        echo ""
+        echo "==========================================="
+        echo -e "  ${BLUE}Application:${NC}  http://localhost:3000"
+        echo -e "  ${BLUE}Admin:${NC}        http://localhost:3000/admin"
+        echo -e "  ${BLUE}Public:${NC}       http://localhost:3000/org/{slug}/book"
+        echo "==========================================="
+        echo ""
+        echo -e "${YELLOW}Server is already running. Skipping startup.${NC}"
+        return 0
+    fi
+
     echo -e "${BLUE}Starting development server...${NC}"
     echo ""
     echo "==========================================="
