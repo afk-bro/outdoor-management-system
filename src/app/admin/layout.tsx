@@ -23,6 +23,7 @@ import {
   Clock,
   Sparkles,
   Star,
+  Package,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { OrgSettingsProvider } from '@/lib/context/org-settings';
@@ -51,6 +52,7 @@ const navigation = [
   { name: 'Waitlist', href: '/admin/waitlist', icon: Clock },
   { name: 'Housekeeping', href: '/admin/housekeeping', icon: Sparkles },
   { name: 'Resources', href: '/admin/resources', icon: Map },
+  { name: 'Extras', href: '/admin/extras', icon: Package },
   { name: 'Blocks', href: '/admin/blocks', icon: Square },
   { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
   { name: 'Reviews', href: '/admin/reviews', icon: Star },
