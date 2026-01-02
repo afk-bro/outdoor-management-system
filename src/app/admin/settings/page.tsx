@@ -12,6 +12,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  Map,
   Calendar,
   CreditCard,
   Bell,
@@ -69,6 +70,7 @@ const tabs = [
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'photos', name: 'Photos', icon: Camera },
   { id: 'amenities', name: 'Amenities', icon: Wifi },
+  { id: 'property-map', name: 'Property Map', icon: Map },
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
@@ -221,6 +223,27 @@ Thank you for choosing our campground!`,
     { id: 'bike-trails', name: 'Bike Trails Access', icon: 'Bike', enabled: true },
     { id: 'accessible', name: 'ADA Accessible', icon: 'Accessibility', enabled: true },
   ] as Array<{ id: string; name: string; icon: string; enabled: boolean }>,
+
+  // Property Map
+  propertyMapEnabled: true,
+  propertyMapImageUrl: '/images/campground-map.jpg',
+  propertyMapWidth: 1200,
+  propertyMapHeight: 800,
+  resourceMarkers: [
+    { resourceId: '1', x: 25, y: 30, label: 'Site A1' },
+    { resourceId: '2', x: 35, y: 30, label: 'Site A2' },
+    { resourceId: '3', x: 45, y: 30, label: 'Site A3' },
+    { resourceId: '4', x: 25, y: 50, label: 'RV Site 1' },
+    { resourceId: '5', x: 35, y: 50, label: 'RV Site 2' },
+    { resourceId: '6', x: 55, y: 65, label: 'Lakeside Cabin' },
+    { resourceId: '7', x: 70, y: 45, label: 'Mountain View Cabin' },
+  ] as Array<{ resourceId: string; x: number; y: number; label: string }>,
+  mapMarkerColor: '#06251c',
+  mapMarkerSize: 'medium' as 'small' | 'medium' | 'large',
+  showAvailabilityColors: true,
+  availableColor: '#22c55e',
+  occupiedColor: '#ef4444',
+  blockedColor: '#6b7280',
 };
 
 type SettingsType = typeof initialSettings;
@@ -3343,6 +3366,428 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Property Map Tab */}
+          {activeTab === 'property-map' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Property Map Configuration</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Upload a property map and place markers to show resource locations
+                </p>
+              </div>
+
+              {/* Enable Map View */}
+              <div className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                <div>
+                  <h3 className="text-sm font-medium text-gray-900 dark:text-white">Enable Map View</h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Show map view option in calendar and booking pages</p>
+                </div>
+                <button
+                  onClick={() => handleChange('propertyMapEnabled', !settings.propertyMapEnabled)}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                    settings.propertyMapEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      settings.propertyMapEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {settings.propertyMapEnabled && (
+                <>
+                  {/* Map Image Upload */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                    <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Property Map Image</h3>
+                    <div className="space-y-4">
+                      {settings.propertyMapImageUrl ? (
+                        <div className="relative">
+                          <div
+                            className="relative bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden"
+                            style={{
+                              width: '100%',
+                              maxWidth: '800px',
+                              aspectRatio: `${settings.propertyMapWidth} / ${settings.propertyMapHeight}`
+                            }}
+                          >
+                            {/* Map Image Container */}
+                            <div className="absolute inset-0 bg-gradient-to-br from-green-200 via-green-300 to-blue-200 dark:from-green-900 dark:via-green-800 dark:to-blue-900">
+                              {/* Simulated campground map */}
+                              <svg viewBox="0 0 100 100" className="w-full h-full">
+                                {/* Background terrain */}
+                                <rect x="0" y="0" width="100" height="100" fill="#86efac" />
+                                {/* Forest areas */}
+                                <ellipse cx="10" cy="20" rx="15" ry="20" fill="#166534" opacity="0.6" />
+                                <ellipse cx="85" cy="80" rx="20" ry="15" fill="#166534" opacity="0.6" />
+                                <ellipse cx="90" cy="20" rx="12" ry="18" fill="#166534" opacity="0.5" />
+                                {/* Lake */}
+                                <ellipse cx="60" cy="75" rx="25" ry="15" fill="#60a5fa" />
+                                <text x="60" y="78" textAnchor="middle" fill="#1e40af" fontSize="3" fontWeight="bold">Lake</text>
+                                {/* Roads */}
+                                <path d="M 0 50 Q 30 45, 50 50 T 100 48" stroke="#a16207" strokeWidth="2" fill="none" />
+                                <path d="M 50 50 Q 48 30, 50 10" stroke="#a16207" strokeWidth="1.5" fill="none" />
+                                <path d="M 50 50 Q 52 70, 55 85" stroke="#a16207" strokeWidth="1.5" fill="none" />
+                                {/* Entrance */}
+                                <rect x="0" y="48" width="5" height="4" fill="#78350f" />
+                                <text x="2" y="56" textAnchor="middle" fill="#78350f" fontSize="2">Entrance</text>
+                                {/* Facilities */}
+                                <rect x="48" y="42" width="6" height="5" fill="#f59e0b" rx="0.5" />
+                                <text x="51" y="40" textAnchor="middle" fill="#78350f" fontSize="2">Office</text>
+                                {/* Legend Label */}
+                                <text x="50" y="97" textAnchor="middle" fill="#166534" fontSize="2.5" fontWeight="bold">Pine Valley Campground</text>
+                              </svg>
+
+                              {/* Resource Markers */}
+                              {settings.resourceMarkers.map((marker, index) => {
+                                const markerSizes = { small: 20, medium: 28, large: 36 };
+                                const size = markerSizes[settings.mapMarkerSize];
+                                return (
+                                  <div
+                                    key={marker.resourceId}
+                                    className="absolute transform -translate-x-1/2 -translate-y-full cursor-pointer group"
+                                    style={{
+                                      left: `${marker.x}%`,
+                                      top: `${marker.y}%`,
+                                    }}
+                                    title={marker.label}
+                                  >
+                                    <div
+                                      className="relative"
+                                      style={{ width: size, height: size }}
+                                    >
+                                      <MapPin
+                                        className="w-full h-full drop-shadow-lg"
+                                        style={{ color: settings.mapMarkerColor }}
+                                        fill={settings.mapMarkerColor}
+                                      />
+                                      <span
+                                        className="absolute top-1 left-1/2 -translate-x-1/2 text-white font-bold"
+                                        style={{ fontSize: size * 0.35 }}
+                                      >
+                                        {index + 1}
+                                      </span>
+                                    </div>
+                                    {/* Tooltip */}
+                                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                      {marker.label}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div className="mt-3 flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                // Simulate uploading a new image
+                                toast.success('Map image upload dialog would open');
+                              }}
+                              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                            >
+                              <ImageIcon className="h-4 w-4" />
+                              Change Image
+                            </button>
+                            <button
+                              onClick={() => handleChange('propertyMapImageUrl', '')}
+                              className="inline-flex items-center gap-2 rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center">
+                          <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
+                          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">Upload a property map image</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">PNG, JPG, or SVG up to 10MB</p>
+                          <button
+                            onClick={() => {
+                              // Simulate uploading
+                              handleChange('propertyMapImageUrl', '/images/campground-map.jpg');
+                              toast.success('Map image uploaded successfully');
+                            }}
+                            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 transition-colors"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Upload Map Image
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Resource Markers List */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <h3 className="text-sm font-medium text-gray-900 dark:text-white">Resource Markers</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">Click on the map to position markers or edit coordinates below</p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const newMarker = {
+                            resourceId: `new-${Date.now()}`,
+                            x: 50,
+                            y: 50,
+                            label: 'New Marker',
+                          };
+                          handleChange('resourceMarkers', [...settings.resourceMarkers, newMarker]);
+                          toast.success('New marker added - drag to position');
+                        }}
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#06251c]/90 transition-colors"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add Marker
+                      </button>
+                    </div>
+
+                    {settings.resourceMarkers.length === 0 ? (
+                      <div className="text-center py-6 text-gray-500 dark:text-gray-400">
+                        <MapPin className="mx-auto h-8 w-8 mb-2 opacity-50" />
+                        <p className="text-sm">No markers placed yet</p>
+                        <p className="text-xs">Add markers to show resource locations on the map</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                        {settings.resourceMarkers.map((marker, index) => (
+                          <div
+                            key={marker.resourceId}
+                            className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                          >
+                            <div className="flex items-center justify-center w-8 h-8 rounded-full text-white text-sm font-bold" style={{ backgroundColor: settings.mapMarkerColor }}>
+                              {index + 1}
+                            </div>
+                            <div className="flex-1 grid grid-cols-3 gap-2">
+                              <input
+                                type="text"
+                                value={marker.label}
+                                onChange={(e) => {
+                                  const updated = settings.resourceMarkers.map((m, i) =>
+                                    i === index ? { ...m, label: e.target.value } : m
+                                  );
+                                  handleChange('resourceMarkers', updated);
+                                }}
+                                placeholder="Label"
+                                className="rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-sm"
+                              />
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-gray-500">X:</span>
+                                <input
+                                  type="number"
+                                  value={marker.x}
+                                  onChange={(e) => {
+                                    const updated = settings.resourceMarkers.map((m, i) =>
+                                      i === index ? { ...m, x: Math.min(100, Math.max(0, Number(e.target.value))) } : m
+                                    );
+                                    handleChange('resourceMarkers', updated);
+                                  }}
+                                  min="0"
+                                  max="100"
+                                  className="w-16 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-sm"
+                                />
+                                <span className="text-xs text-gray-400">%</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-gray-500">Y:</span>
+                                <input
+                                  type="number"
+                                  value={marker.y}
+                                  onChange={(e) => {
+                                    const updated = settings.resourceMarkers.map((m, i) =>
+                                      i === index ? { ...m, y: Math.min(100, Math.max(0, Number(e.target.value))) } : m
+                                    );
+                                    handleChange('resourceMarkers', updated);
+                                  }}
+                                  min="0"
+                                  max="100"
+                                  className="w-16 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-sm"
+                                />
+                                <span className="text-xs text-gray-400">%</span>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => {
+                                const updated = settings.resourceMarkers.filter((_, i) => i !== index);
+                                handleChange('resourceMarkers', updated);
+                                toast.success('Marker removed');
+                              }}
+                              className="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Map Display Options */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                    <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-4">Display Options</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Marker Color */}
+                      <div>
+                        <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1">Marker Color</label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={settings.mapMarkerColor}
+                            onChange={(e) => handleChange('mapMarkerColor', e.target.value)}
+                            className="w-10 h-10 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
+                          />
+                          <input
+                            type="text"
+                            value={settings.mapMarkerColor}
+                            onChange={(e) => handleChange('mapMarkerColor', e.target.value)}
+                            className="flex-1 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Marker Size */}
+                      <div>
+                        <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1">Marker Size</label>
+                        <select
+                          value={settings.mapMarkerSize}
+                          onChange={(e) => handleChange('mapMarkerSize', e.target.value)}
+                          className="w-full rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm"
+                        >
+                          <option value="small">Small</option>
+                          <option value="medium">Medium</option>
+                          <option value="large">Large</option>
+                        </select>
+                      </div>
+
+                      {/* Show Availability Colors */}
+                      <div className="md:col-span-2">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <label className="block text-sm text-gray-700 dark:text-gray-300">Show Availability Colors</label>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">Color markers based on resource availability</p>
+                          </div>
+                          <button
+                            onClick={() => handleChange('showAvailabilityColors', !settings.showAvailabilityColors)}
+                            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                              settings.showAvailabilityColors ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-700'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.showAvailabilityColors ? 'translate-x-5' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {settings.showAvailabilityColors && (
+                        <>
+                          {/* Available Color */}
+                          <div>
+                            <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1">Available Color</label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={settings.availableColor}
+                                onChange={(e) => handleChange('availableColor', e.target.value)}
+                                className="w-10 h-10 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
+                              />
+                              <input
+                                type="text"
+                                value={settings.availableColor}
+                                onChange={(e) => handleChange('availableColor', e.target.value)}
+                                className="flex-1 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Occupied Color */}
+                          <div>
+                            <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1">Occupied Color</label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={settings.occupiedColor}
+                                onChange={(e) => handleChange('occupiedColor', e.target.value)}
+                                className="w-10 h-10 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
+                              />
+                              <input
+                                type="text"
+                                value={settings.occupiedColor}
+                                onChange={(e) => handleChange('occupiedColor', e.target.value)}
+                                className="flex-1 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Blocked Color */}
+                          <div>
+                            <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1">Blocked Color</label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={settings.blockedColor}
+                                onChange={(e) => handleChange('blockedColor', e.target.value)}
+                                className="w-10 h-10 rounded border border-gray-300 dark:border-gray-600 cursor-pointer"
+                              />
+                              <input
+                                type="text"
+                                value={settings.blockedColor}
+                                onChange={(e) => handleChange('blockedColor', e.target.value)}
+                                className="flex-1 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm"
+                              />
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Color Legend */}
+                  {settings.showAvailabilityColors && (
+                    <div className="rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Color Legend Preview</h3>
+                      <div className="flex flex-wrap gap-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: settings.availableColor }}></div>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">Available</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: settings.occupiedColor }}></div>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">Occupied</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: settings.blockedColor }}></div>
+                          <span className="text-sm text-gray-700 dark:text-gray-300">Blocked</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Info Box */}
+                  <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                    <div className="flex gap-3">
+                      <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                      <div className="text-sm text-blue-800 dark:text-blue-300">
+                        <p className="font-medium mb-1">How Property Map Works</p>
+                        <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                          <li>• Upload a map image of your property (aerial photo, site plan, etc.)</li>
+                          <li>• Place markers on the map to show each resource location</li>
+                          <li>• Markers show availability status with color coding</li>
+                          <li>• Guests can view the map when selecting resources</li>
+                          <li>• Staff can use Map View in the calendar for visual management</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>

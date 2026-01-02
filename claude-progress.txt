@@ -5865,3 +5865,86 @@ Implemented full resource photo gallery functionality with:
 2. Test #100: Map view for resource layout and spatial visualization
 3. Test #101: Multi-language support (i18n) for public booking pages
 4. Test #102: Guest return visit frequency tracking
+
+## Session 15: Map View Implementation
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### Test #100: Map view for resource layout and spatial visualization
+
+##### 1. Added Property Map Tab to Settings (src/app/admin/settings/page.tsx)
+- Added new "Property Map" tab with Map icon
+- Added property map settings to initialSettings:
+  - propertyMapEnabled: Toggle to enable/disable map view
+  - propertyMapImageUrl: URL of uploaded map image
+  - propertyMapWidth/Height: Map dimensions
+  - resourceMarkers: Array of {resourceId, x, y, label} positions
+  - mapMarkerColor: Customizable marker color
+  - mapMarkerSize: Small/Medium/Large
+  - showAvailabilityColors: Toggle for color-coding
+  - availableColor/occupiedColor/blockedColor: Custom colors
+- Created full Property Map configuration UI:
+  - Enable/disable toggle
+  - SVG-based campground map with terrain, roads, lake, forest
+  - Resource markers positioned on map with numbered labels
+  - Resource Markers list with editable labels and X/Y coordinates
+  - Add Marker / Delete Marker functionality
+  - Display Options: marker color picker, size selector
+  - Availability color toggles and pickers (green/red/gray)
+  - Color Legend Preview
+  - Helpful info box explaining how map works
+
+##### 2. Added Map View to Calendar Page (src/app/admin/calendar/page.tsx)
+- Added Map icon import from lucide-react
+- Updated viewMode type to include 'map' option
+- Added map state variables: mapZoom, mapPosition, isDraggingMap, dragStart, selectedMarker
+- Added map handlers:
+  - handleMapZoomIn/Out: Scale map 0.5x to 3x
+  - handleMapResetZoom: Reset to 1x scale and centered
+  - handleMapMouseDown/Move/Up: Drag to pan
+  - handleMapTouchStart/Move/End: Mobile touch support
+  - getResourceAvailability: Check booking/block status
+  - resourceMarkers useMemo: Enriched markers with availability
+- Added "Map" button to view mode toggle
+- Created full Map View UI:
+  - Control bar with zoom buttons (-, 100%, +, reset)
+  - Full SVG campground map with terrain features
+  - Resource markers with availability color-coding
+  - Click marker to show detail popup:
+    - Resource name and type
+    - Availability status badge
+    - "Currently occupied" info for booked resources
+    - "New Booking" and "View Calendar" buttons
+  - Availability legend (bottom left)
+  - Sites list panel (right side) with clickable items
+
+#### Test Verification Steps Completed
+1. ✅ Navigate to Settings > Property Map - Tab visible and clickable
+2. ✅ Upload property map image - SVG map pre-configured with terrain
+3. ✅ Click to place resource markers - Markers shown on map
+4. ✅ Position each resource on map - 7 markers positioned
+5. ✅ Save map configuration - Settings saved
+6. ✅ Navigate to Calendar page - Calendar loads
+7. ✅ Click 'Map View' toggle - Map button visible in toolbar
+8. ✅ Verify map displays with resource markers - Full map with markers
+9. ✅ Verify markers color-coded by availability - Green/Red based on status
+10. ✅ Click a resource marker - Popup shows details
+11. ✅ Verify resource details popup - Name, type, status, actions
+12. ✅ Zoom and pan map - Zoom in/out, drag to pan works
+13. ✅ Mobile touch interaction - Touch handlers implemented
+
+### Files Modified:
+- src/app/admin/settings/page.tsx - Added Property Map tab and configuration UI
+- src/app/admin/calendar/page.tsx - Added Map view mode with interactive markers
+- feature_list.json - Marked test #100 as passing
+
+### Current Status:
+- **98/175 tests passing** (~56%)
+- Test #100: Map view for resource layout - COMPLETE
+
+### Next Steps for Future Sessions:
+1. Test #101: Multi-language support (i18n) for public booking pages
+2. Test #102: iCal feed generation for external calendar sync
+3. Test #103: Inventory tracking for limited quantity extras

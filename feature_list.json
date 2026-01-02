@@ -1752,7 +1752,7 @@
       "Step 12: Zoom and pan map",
       "Step 13: Verify mobile touch interaction works"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

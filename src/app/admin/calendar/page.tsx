@@ -30,6 +30,11 @@ import {
   PlayCircle,
   Ban,
   GanttChart,
+  Map,
+  MapPin,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { getTimezoneDisplay } from '@/lib/utils';
@@ -113,11 +118,19 @@ function CalendarPageContent() {
   const timezoneInfo = getTimezoneDisplay(timezone);
 
   // Get view mode from URL or default to month
-  const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | 'timeline' | null;
-  const [viewMode, setViewModeState] = useState<'month' | 'week' | 'day' | 'timeline'>(urlViewMode || 'month');
+  const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | 'timeline' | 'map' | null;
+  const [viewMode, setViewModeState] = useState<'month' | 'week' | 'day' | 'timeline' | 'map'>(urlViewMode || 'month');
 
   // Timeline zoom level state
   const [timelineZoom, setTimelineZoom] = useState<'day' | 'week' | 'month'>('week');
+
+  // Map view state
+  const [mapZoom, setMapZoom] = useState(1);
+  const [mapPosition, setMapPosition] = useState({ x: 0, y: 0 });
+  const [isDraggingMap, setIsDraggingMap] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [selectedMarker, setSelectedMarker] = useState<string | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedResourceType, setSelectedResourceType] = useState('all');
@@ -210,11 +223,88 @@ function CalendarPageContent() {
   const calendarGridRef = useRef<HTMLDivElement>(null);
 
   // Update URL when view mode changes
-  const setViewMode = (mode: 'month' | 'week' | 'day' | 'timeline') => {
+  const setViewMode = (mode: 'month' | 'week' | 'day' | 'timeline' | 'map') => {
     setViewModeState(mode);
     const params = new URLSearchParams(searchParams.toString());
     params.set('view', mode);
     router.push(`/admin/calendar?${params.toString()}`, { scroll: false });
+  };
+
+  // Map view handlers
+  const handleMapZoomIn = () => {
+    setMapZoom((prev) => Math.min(prev * 1.2, 3));
+  };
+
+  const handleMapZoomOut = () => {
+    setMapZoom((prev) => Math.max(prev / 1.2, 0.5));
+  };
+
+  const handleMapResetZoom = () => {
+    setMapZoom(1);
+    setMapPosition({ x: 0, y: 0 });
+  };
+
+  const handleMapMouseDown = (e: React.MouseEvent) => {
+    if (e.button === 0) { // Left mouse button
+      setIsDraggingMap(true);
+      setDragStart({ x: e.clientX - mapPosition.x, y: e.clientY - mapPosition.y });
+    }
+  };
+
+  const handleMapMouseMove = (e: React.MouseEvent) => {
+    if (isDraggingMap) {
+      setMapPosition({
+        x: e.clientX - dragStart.x,
+        y: e.clientY - dragStart.y,
+      });
+    }
+  };
+
+  const handleMapMouseUp = () => {
+    setIsDraggingMap(false);
+  };
+
+  const handleMapTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      setIsDraggingMap(true);
+      setDragStart({
+        x: e.touches[0].clientX - mapPosition.x,
+        y: e.touches[0].clientY - mapPosition.y
+      });
+    }
+  };
+
+  const handleMapTouchMove = (e: React.TouchEvent) => {
+    if (isDraggingMap && e.touches.length === 1) {
+      setMapPosition({
+        x: e.touches[0].clientX - dragStart.x,
+        y: e.touches[0].clientY - dragStart.y,
+      });
+    }
+  };
+
+  const handleMapTouchEnd = () => {
+    setIsDraggingMap(false);
+  };
+
+  // Get resource availability status for map view
+  const getResourceAvailability = (resourceId: string) => {
+    const today = new Date();
+    const resourceBookings = bookings.filter(
+      (b) => b.resourceId === resourceId &&
+        new Date(b.startDate) <= today &&
+        new Date(b.endDate) >= today &&
+        !['cancelled', 'completed'].includes(b.status)
+    );
+    const resourceBlocks = orgBlocks.filter(
+      (bl) => bl.resourceId === resourceId &&
+        new Date(bl.startDate) <= today &&
+        new Date(bl.endDate) >= today
+    );
+
+    if (resourceBlocks.length > 0) return 'blocked';
+    if (resourceBookings.length > 0) return 'occupied';
+    return 'available';
   };
 
   // Calculate days for week view (7 days starting from Sunday of current week)
@@ -256,6 +346,30 @@ function CalendarPageContent() {
       return true;
     });
   }, [selectedResourceType]);
+
+  // Resource markers for map view (with availability)
+  const resourceMarkers = useMemo(() => {
+    const markers = [
+      { resourceId: '1', x: 25, y: 30, label: 'Site A1' },
+      { resourceId: '2', x: 35, y: 30, label: 'Site A2' },
+      { resourceId: '3', x: 45, y: 30, label: 'Site A3' },
+      { resourceId: '4', x: 25, y: 50, label: 'RV Site 1' },
+      { resourceId: '5', x: 35, y: 50, label: 'RV Site 2' },
+      { resourceId: '6', x: 55, y: 65, label: 'Lakeside Cabin' },
+      { resourceId: '7', x: 70, y: 45, label: 'Mountain View Cabin' },
+    ];
+
+    return markers.map((marker) => {
+      const resource = filteredResources.find((r) => r.id === marker.resourceId);
+      const availability = getResourceAvailability(marker.resourceId);
+      return {
+        ...marker,
+        resourceName: resource?.name || marker.label,
+        resourceType: resource?.typeName || 'Unknown',
+        availability,
+      };
+    });
+  }, [filteredResources, bookings, orgBlocks]);
 
   // Filter bookings by search query
   const filteredBookings = useMemo(() => {
@@ -1151,6 +1265,17 @@ function CalendarPageContent() {
           >
             <span className="hidden sm:inline">Timeline</span>
             <GanttChart className="h-4 w-4 sm:hidden" />
+          </button>
+          <button
+            onClick={() => setViewMode('map')}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              viewMode === 'map'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <span className="hidden sm:inline">Map</span>
+            <Map className="h-4 w-4 sm:hidden" />
           </button>
         </div>
 
@@ -2155,6 +2280,248 @@ function CalendarPageContent() {
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Map View */}
+      {viewMode === 'map' && (
+        <div className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+          {/* Map Controls */}
+          <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 bg-gray-50">
+            <div className="flex items-center gap-2">
+              <Map className="h-5 w-5 text-gray-600" />
+              <span className="font-medium text-gray-900">Property Map</span>
+              <span className="text-sm text-gray-500">• Click markers to view details</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleMapZoomOut}
+                className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100 transition-colors"
+                title="Zoom Out"
+              >
+                <ZoomOut className="h-4 w-4 text-gray-600" />
+              </button>
+              <span className="text-sm text-gray-600 min-w-[3rem] text-center">{Math.round(mapZoom * 100)}%</span>
+              <button
+                onClick={handleMapZoomIn}
+                className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100 transition-colors"
+                title="Zoom In"
+              >
+                <ZoomIn className="h-4 w-4 text-gray-600" />
+              </button>
+              <button
+                onClick={handleMapResetZoom}
+                className="rounded-lg border border-gray-200 p-2 hover:bg-gray-100 transition-colors"
+                title="Reset View"
+              >
+                <Maximize2 className="h-4 w-4 text-gray-600" />
+              </button>
+            </div>
+          </div>
+
+          {/* Map Container */}
+          <div
+            ref={mapContainerRef}
+            className="relative overflow-hidden bg-gray-100"
+            style={{ height: '600px' }}
+            onMouseDown={handleMapMouseDown}
+            onMouseMove={handleMapMouseMove}
+            onMouseUp={handleMapMouseUp}
+            onMouseLeave={handleMapMouseUp}
+            onTouchStart={handleMapTouchStart}
+            onTouchMove={handleMapTouchMove}
+            onTouchEnd={handleMapTouchEnd}
+          >
+            {/* Map Content */}
+            <div
+              className="absolute inset-0 origin-center transition-transform duration-100"
+              style={{
+                transform: `translate(${mapPosition.x}px, ${mapPosition.y}px) scale(${mapZoom})`,
+                cursor: isDraggingMap ? 'grabbing' : 'grab',
+              }}
+            >
+              {/* Map Background SVG */}
+              <svg viewBox="0 0 100 100" className="w-full h-full">
+                {/* Background terrain */}
+                <rect x="0" y="0" width="100" height="100" fill="#86efac" />
+                {/* Forest areas */}
+                <ellipse cx="10" cy="20" rx="15" ry="20" fill="#166534" opacity="0.6" />
+                <ellipse cx="85" cy="80" rx="20" ry="15" fill="#166534" opacity="0.6" />
+                <ellipse cx="90" cy="20" rx="12" ry="18" fill="#166534" opacity="0.5" />
+                {/* Lake */}
+                <ellipse cx="60" cy="75" rx="25" ry="15" fill="#60a5fa" />
+                <text x="60" y="78" textAnchor="middle" fill="#1e40af" fontSize="3" fontWeight="bold">Lake</text>
+                {/* Roads */}
+                <path d="M 0 50 Q 30 45, 50 50 T 100 48" stroke="#a16207" strokeWidth="2" fill="none" />
+                <path d="M 50 50 Q 48 30, 50 10" stroke="#a16207" strokeWidth="1.5" fill="none" />
+                <path d="M 50 50 Q 52 70, 55 85" stroke="#a16207" strokeWidth="1.5" fill="none" />
+                {/* Entrance */}
+                <rect x="0" y="48" width="5" height="4" fill="#78350f" />
+                <text x="2" y="56" textAnchor="middle" fill="#78350f" fontSize="2">Entrance</text>
+                {/* Facilities */}
+                <rect x="48" y="42" width="6" height="5" fill="#f59e0b" rx="0.5" />
+                <text x="51" y="40" textAnchor="middle" fill="#78350f" fontSize="2">Office</text>
+                {/* Legend Label */}
+                <text x="50" y="97" textAnchor="middle" fill="#166534" fontSize="2.5" fontWeight="bold">Pine Valley Campground</text>
+              </svg>
+
+              {/* Resource Markers */}
+              {resourceMarkers.map((marker) => {
+                const availabilityColors = {
+                  available: '#22c55e',
+                  occupied: '#ef4444',
+                  blocked: '#6b7280',
+                };
+                const markerColor = availabilityColors[marker.availability as keyof typeof availabilityColors] || '#06251c';
+                const isSelected = selectedMarker === marker.resourceId;
+
+                return (
+                  <div
+                    key={marker.resourceId}
+                    className={`absolute transform -translate-x-1/2 -translate-y-full cursor-pointer transition-all duration-200 ${
+                      isSelected ? 'z-20 scale-125' : 'z-10 hover:scale-110'
+                    }`}
+                    style={{
+                      left: `${marker.x}%`,
+                      top: `${marker.y}%`,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedMarker(isSelected ? null : marker.resourceId);
+                    }}
+                  >
+                    <div className="relative" style={{ width: 32, height: 32 }}>
+                      <MapPin
+                        className="w-full h-full drop-shadow-lg"
+                        style={{ color: markerColor }}
+                        fill={markerColor}
+                      />
+                    </div>
+
+                    {/* Marker Tooltip/Popup */}
+                    {isSelected && (
+                      <div
+                        className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-64 bg-white rounded-lg shadow-xl border border-gray-200 overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="p-4">
+                          <div className="flex items-center justify-between mb-2">
+                            <h4 className="font-semibold text-gray-900">{marker.resourceName}</h4>
+                            <button
+                              onClick={() => setSelectedMarker(null)}
+                              className="text-gray-400 hover:text-gray-600"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <p className="text-sm text-gray-500 mb-3">{marker.resourceType}</p>
+
+                          {/* Availability Status */}
+                          <div className="flex items-center gap-2 mb-3">
+                            <div
+                              className="w-3 h-3 rounded-full"
+                              style={{ backgroundColor: markerColor }}
+                            />
+                            <span className="text-sm font-medium capitalize" style={{ color: markerColor }}>
+                              {marker.availability}
+                            </span>
+                          </div>
+
+                          {/* Current Booking Info if occupied */}
+                          {marker.availability === 'occupied' && (
+                            <div className="text-sm text-gray-600 mb-3 p-2 bg-red-50 rounded">
+                              <p className="font-medium">Currently occupied</p>
+                              <p className="text-xs text-gray-500">Check booking details for more info</p>
+                            </div>
+                          )}
+
+                          {/* Actions */}
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                // Navigate to booking creation for this resource
+                                setSelectedMarker(null);
+                                // Find the resource and trigger booking creation
+                                const resource = filteredResources.find(r => r.id === marker.resourceId);
+                                if (resource) {
+                                  setCreateBookingData({
+                                    resourceId: resource.id,
+                                    startDate: new Date(),
+                                  });
+                                  setShowCreateModal(true);
+                                }
+                              }}
+                              className="flex-1 px-3 py-1.5 bg-[#06251c] text-white text-sm rounded-lg hover:bg-[#0a3d2e] transition-colors"
+                            >
+                              New Booking
+                            </button>
+                            <button
+                              onClick={() => {
+                                // View resource details
+                                setSelectedMarker(null);
+                                setViewMode('month');
+                              }}
+                              className="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors"
+                            >
+                              View Calendar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Map Legend */}
+            <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur rounded-lg shadow-lg border border-gray-200 p-3">
+              <h5 className="text-xs font-medium text-gray-700 mb-2">Availability</h5>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-[#22c55e]" />
+                  <span className="text-xs text-gray-600">Available</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-[#ef4444]" />
+                  <span className="text-xs text-gray-600">Occupied</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-[#6b7280]" />
+                  <span className="text-xs text-gray-600">Blocked</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Resource List Panel */}
+            <div className="absolute top-4 right-4 bg-white/95 backdrop-blur rounded-lg shadow-lg border border-gray-200 p-3 max-h-[calc(100%-2rem)] overflow-y-auto w-48">
+              <h5 className="text-xs font-medium text-gray-700 mb-2">{labels.resourcePlural}</h5>
+              <div className="space-y-1">
+                {resourceMarkers.map((marker) => {
+                  const availabilityColors = {
+                    available: '#22c55e',
+                    occupied: '#ef4444',
+                    blocked: '#6b7280',
+                  };
+                  return (
+                    <button
+                      key={marker.resourceId}
+                      onClick={() => setSelectedMarker(marker.resourceId)}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left hover:bg-gray-100 transition-colors ${
+                        selectedMarker === marker.resourceId ? 'bg-gray-100' : ''
+                      }`}
+                    >
+                      <div
+                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: availabilityColors[marker.availability as keyof typeof availabilityColors] }}
+                      />
+                      <span className="text-xs text-gray-700 truncate">{marker.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}
