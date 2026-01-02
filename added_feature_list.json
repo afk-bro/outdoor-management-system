@@ -55,7 +55,7 @@
       "Step 12: Verify waitlisted guest receives notification email",
       "Step 13: Admin can manually promote guest from waitlist to booking"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -809,7 +809,7 @@
       "Step 8: Navigate to waitlist management",
       "Step 9: Verify queue is sortable and filterable"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",

@@ -25,6 +25,16 @@ interface DynamicField {
 // Mock resource types with booking_field_schema - in production, this would come from the database
 const mockResourceTypes = [
   {
+    id: 'fully-booked-test',
+    name: 'Premium Lakefront Site',
+    description: 'Popular premium sites - use this to test the waitlist feature (fully booked)',
+    icon: 'tent',
+    basePrice: 75,
+    capacity: 8,
+    isFullyBooked: true, // Flag for testing waitlist
+    bookingFieldSchema: [] as DynamicField[],
+  },
+  {
     id: 'campsite-tent',
     name: 'Tent Campsite',
     description: 'Perfect for tent camping with fire pit and picnic table',
@@ -344,6 +354,7 @@ export function Step2ResourceType({
         {mockResourceTypes.map((type) => {
           const isSelected = bookingState.resourceTypeId === type.id;
           const totalPrice = type.basePrice * nights;
+          const isFullyBooked = 'isFullyBooked' in type && type.isFullyBooked;
 
           return (
             <button
@@ -364,6 +375,13 @@ export function Step2ResourceType({
                   style={{ backgroundColor: config.primaryColor }}
                 >
                   <Check className="h-4 w-4" />
+                </div>
+              )}
+
+              {/* Fully Booked Badge */}
+              {isFullyBooked && (
+                <div className="absolute -left-2 -top-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white">
+                  Fully Booked
                 </div>
               )}
 

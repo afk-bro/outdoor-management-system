@@ -46,6 +46,7 @@ const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Calendar', href: '/admin/calendar', icon: Calendar },
   { name: 'Bookings', href: '/admin/bookings', icon: BookOpen },
+  { name: 'Waitlist', href: '/admin/waitlist', icon: Clock },
   { name: 'Resources', href: '/admin/resources', icon: Map },
   { name: 'Blocks', href: '/admin/blocks', icon: Square },
   { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
