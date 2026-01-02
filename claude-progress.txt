@@ -5451,3 +5451,81 @@ Successfully implemented year-over-year comparison functionality for business an
 3. Resource photo gallery
 4. Resource amenities management
 5. Copy booking feature
+
+---
+
+## Session 22: SMS Notifications via Twilio Integration
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### 1. Added SMS Notification Settings to Admin Panel
+- New "SMS Notifications" section in Settings > Notifications tab
+- Master toggle to enable/disable SMS notifications
+- Complete Twilio credentials configuration:
+  - Account SID input field
+  - Auth Token input field (password masked)
+  - Phone Number input field
+- "Test SMS" button to send test message with phone number input
+
+#### 2. Implemented SMS Templates System
+- Two default SMS templates:
+  - **Booking Confirmation**: Sent when reservation is confirmed
+  - **Check-in Reminder**: Sent X days before arrival
+- Template variables supported:
+  - `{{organization_name}}`, `{{confirmation_number}}`
+  - `{{check_in_date}}`, `{{check_in_time}}`
+  - `{{resource_name}}`, `{{guest_name}}`
+- Character counter for SMS messages (160 char standard limit)
+- Toggle controls for enabling/disabling each template type
+- Configurable "days before" for reminder SMS
+
+#### 3. Created SMS Template Editor Modal
+- Edit individual templates with live preview
+- Character count display with warning colors
+- Save/Cancel functionality
+- Maintains template state across edits
+
+#### 4. Added Guest Portal SMS Opt-Out
+- New "Notification Preferences" section in guest booking portal
+- Toggle switch for SMS notifications
+- Dynamic UI showing current preference:
+  - Bell icon when opted in: "Receive booking confirmations and reminders via text"
+  - BellOff icon when opted out: "You will not receive SMS reminders"
+- Loading state while preference is being saved
+- STOP instruction included in all SMS templates per carrier requirements
+
+#### 5. SMS Best Practices Information
+- Info box explaining available template variables
+- Guidance on SMS character limits
+- Note about STOP opt-out compliance
+
+### Files Modified:
+- `src/app/admin/settings/page.tsx` - SMS notification settings UI
+- `src/app/org/[slug]/booking/[confirmationNumber]/page.tsx` - Guest SMS opt-out
+- `feature_list.json` - Marked test #94 as passing
+
+### Testing Results:
+- ✅ SMS section appears in Settings > Notifications tab
+- ✅ Master SMS toggle shows/hides configuration section
+- ✅ Twilio credentials fields are properly displayed
+- ✅ Test SMS button with phone number input works
+- ✅ SMS templates can be edited with character counter
+- ✅ Confirmation and Reminder toggles work independently
+- ✅ Guest portal shows Notification Preferences section
+- ✅ SMS opt-out toggle changes preference and updates UI
+- ✅ Different icons/text shown for opted-in vs opted-out state
+
+### Current Status:
+- **92/175 tests passing** (~53%)
+- SMS notifications feature fully implemented
+- Both admin configuration and guest opt-out working
+
+### Next Steps for Future Sessions:
+1. Test #95: Housekeeping and turnover task management
+2. Digital check-in with pre-arrival form
+3. Guest reviews and ratings
+4. Resource photo gallery
+5. Resource amenities management
+
