@@ -776,7 +776,7 @@
       "Step 10: Verify admin cannot delete resource types",
       "Step 11: Login as owner and verify full access"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

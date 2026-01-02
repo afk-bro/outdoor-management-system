@@ -3,10 +3,43 @@
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Mountain, Mail, Lock, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { Mountain, Mail, Lock, ArrowRight, AlertCircle, Loader2, Building2, ChevronDown, Shield } from 'lucide-react';
 
 // Session timeout in milliseconds (30 minutes) - must match admin layout
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+
+// Available organizations for multi-tenancy demo
+const DEMO_ORGANIZATIONS = [
+  {
+    id: 'demo-campground',
+    name: 'Pine Valley Campground',
+    slug: 'demo-campground',
+  },
+  {
+    id: 'demo-marina',
+    name: 'Sunset Marina',
+    slug: 'demo',
+  },
+];
+
+// Available roles for demo - following spec: owner > admin > member
+const DEMO_ROLES = [
+  {
+    id: 'owner',
+    name: 'Owner',
+    description: 'Full access to all features including user management and settings',
+  },
+  {
+    id: 'admin',
+    name: 'Admin',
+    description: 'Access to settings and resources, but cannot manage users or delete resource types',
+  },
+  {
+    id: 'member',
+    name: 'Member',
+    description: 'View calendar and bookings, create bookings, but limited settings access',
+  },
+];
 
 function LoginForm() {
   const router = useRouter();
@@ -17,6 +50,8 @@ function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedOrg, setSelectedOrg] = useState(DEMO_ORGANIZATIONS[0]!);
+  const [selectedRole, setSelectedRole] = useState(DEMO_ROLES[0]!);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -45,9 +80,10 @@ function LoginForm() {
         id: 'demo-user-1',
         email: email,
         name: email.split('@')[0],
-        role: 'admin',
-        organizationId: 'demo-campground',
-        organizationName: 'Pine Valley Campground',
+        role: selectedRole.id,
+        organizationId: selectedOrg.id,
+        organizationSlug: selectedOrg.slug,
+        organizationName: selectedOrg.name,
         expiresAt: now + SESSION_TIMEOUT_MS,
         lastActivity: now,
       };
@@ -87,6 +123,62 @@ function LoginForm() {
           {/* Demo Notice */}
           <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
             <strong>Demo Mode:</strong> Enter any email and password to sign in.
+          </div>
+
+          {/* Organization Selector */}
+          <div>
+            <label htmlFor="organization" className="block text-sm font-medium text-gray-700">
+              Organization
+            </label>
+            <div className="relative mt-1">
+              <Building2 className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <select
+                id="organization"
+                name="organization"
+                value={selectedOrg.id}
+                onChange={(e) => {
+                  const org = DEMO_ORGANIZATIONS.find(o => o.id === e.target.value);
+                  if (org) setSelectedOrg(org);
+                }}
+                className="block w-full appearance-none rounded-lg border border-gray-300 bg-white py-3 pl-10 pr-10 text-gray-900 focus:border-[#06251c] focus:outline-none focus:ring-2 focus:ring-[#06251c]/20"
+              >
+                {DEMO_ORGANIZATIONS.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            </div>
+            <p className="mt-1 text-xs text-gray-500">Select organization for multi-tenancy demo</p>
+          </div>
+
+          {/* Role Selector */}
+          <div>
+            <label htmlFor="role" className="block text-sm font-medium text-gray-700">
+              User Role
+            </label>
+            <div className="relative mt-1">
+              <Shield className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <select
+                id="role"
+                name="role"
+                value={selectedRole.id}
+                onChange={(e) => {
+                  const role = DEMO_ROLES.find(r => r.id === e.target.value);
+                  if (role) setSelectedRole(role);
+                }}
+                className="block w-full appearance-none rounded-lg border border-gray-300 bg-white py-3 pl-10 pr-10 text-gray-900 focus:border-[#06251c] focus:outline-none focus:ring-2 focus:ring-[#06251c]/20"
+              >
+                {DEMO_ROLES.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            </div>
+            <p className="mt-1 text-xs text-gray-500">{selectedRole.description}</p>
           </div>
 
           {/* Email Input */}

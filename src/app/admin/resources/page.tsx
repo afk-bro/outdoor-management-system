@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
   Search,
@@ -20,18 +20,31 @@ import {
   FileText,
   AlertTriangle,
   X,
+  Anchor,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
+import {
+  getResourcesByOrganization,
+  ORG_PINE_VALLEY,
+  ORG_SUNSET_MARINA,
+} from '@/lib/data/mock-data';
 
-// Mock resource types
-const resourceTypes = [
-  { id: 'tent', name: 'Tent Campsite', icon: 'tent', color: '#22c55e' },
-  { id: 'rv', name: 'RV Site', icon: 'rv', color: '#3b82f6' },
-  { id: 'cabin', name: 'Rustic Cabin', icon: 'cabin', color: '#f59e0b' },
+// Helper to get resource types with icons for all organizations
+const allResourceTypes = [
+  // Pine Valley Campground
+  { id: 'tent', organizationId: ORG_PINE_VALLEY, name: 'Tent Campsite', icon: 'tent', color: '#22c55e' },
+  { id: 'rv', organizationId: ORG_PINE_VALLEY, name: 'RV Site', icon: 'rv', color: '#3b82f6' },
+  { id: 'cabin', organizationId: ORG_PINE_VALLEY, name: 'Rustic Cabin', icon: 'cabin', color: '#f59e0b' },
+  // Sunset Marina
+  { id: 'slip-small', organizationId: ORG_SUNSET_MARINA, name: 'Small Slip (under 30ft)', icon: 'slip', color: '#06b6d4' },
+  { id: 'slip-medium', organizationId: ORG_SUNSET_MARINA, name: 'Medium Slip (30-50ft)', icon: 'slip', color: '#8b5cf6' },
+  { id: 'slip-large', organizationId: ORG_SUNSET_MARINA, name: 'Large Slip (50ft+)', icon: 'slip', color: '#ec4899' },
 ];
 
-// Mock resources data
-const initialResources = [
+// Mock resources data - now unused, using organization-filtered data from mock-data.ts
+// @ts-expect-error - keeping for reference
+const _initialResources = [
   {
     id: 'r1',
     name: 'Site A1 - Lakefront',
@@ -139,6 +152,11 @@ function ResourceTypeIcon({ type, className = 'h-5 w-5' }: { type: string; class
       return <Truck className={className} />;
     case 'cabin':
       return <Home className={className} />;
+    case 'slip':
+    case 'slip-small':
+    case 'slip-medium':
+    case 'slip-large':
+      return <Anchor className={className} />;
     default:
       return <MapPin className={className} />;
   }
@@ -173,7 +191,32 @@ interface ImportRow {
 }
 
 export default function ResourcesPage() {
-  const [resources, setResources] = useState<Resource[]>(initialResources);
+  // Get current organization from session
+  const currentOrg = useCurrentOrganization();
+
+  // Get resource types filtered by organization
+  const resourceTypes = useMemo(() => {
+    return allResourceTypes.filter(rt => rt.organizationId === currentOrg.id);
+  }, [currentOrg.id]);
+
+  // Get initial resources from centralized mock data, filtered by organization
+  const orgResources = useMemo(() => {
+    const mockResources = getResourcesByOrganization(currentOrg.id);
+    return mockResources.map((r, idx) => ({
+      id: r.id,
+      name: r.name,
+      code: r.name.split(' ')[1] || `R${idx + 1}`,
+      typeId: r.typeId,
+      typeName: r.typeName,
+      capacity: r.capacity || 4,
+      basePrice: r.basePrice || 50,
+      attributes: {},
+      isActive: true,
+      sortOrder: idx + 1,
+    }));
+  }, [currentOrg.id]);
+
+  const [resources, setResources] = useState<Resource[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -186,6 +229,11 @@ export default function ResourcesPage() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [importData, setImportData] = useState<ImportRow[]>([]);
   const [importStep, setImportStep] = useState<'upload' | 'preview'>('upload');
+
+  // Initialize resources when organization changes
+  useEffect(() => {
+    setResources(orgResources);
+  }, [orgResources]);
 
   // Filter resources
   const filteredResources = resources.filter((resource) => {

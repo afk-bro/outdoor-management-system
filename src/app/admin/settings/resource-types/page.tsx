@@ -27,7 +27,10 @@ import {
   AlignLeft,
   AlertCircle,
   Save,
+  ShieldAlert,
 } from 'lucide-react';
+import { useUserRole } from '@/lib/hooks/useUserRole';
+import { toast } from 'sonner';
 
 // Icon options for resource types
 const iconOptions = [
@@ -160,12 +163,13 @@ const initialResourceTypes: ResourceType[] = [
 ];
 
 export default function ResourceTypesPage() {
+  // All hooks must be called at the top, unconditionally
   const [resourceTypes, setResourceTypes] = useState<ResourceType[]>(initialResourceTypes);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingType, setEditingType] = useState<ResourceType | null>(null);
   const [expandedType, setExpandedType] = useState<string | null>(null);
 
-  // New resource type form state
+  // New resource type form state - moved up to follow hooks rules
   const [formData, setFormData] = useState<Partial<ResourceType>>({
     name: '',
     code: '',
@@ -193,6 +197,9 @@ export default function ResourceTypesPage() {
     max: undefined,
   });
   const [newFieldOptions, setNewFieldOptions] = useState<string>('');
+
+  // Get user role for access control - must be called after all useState hooks
+  const { canAccessSettings, canDeleteResourceTypes, isLoading: roleLoading, role } = useUserRole();
 
   // Get icon component by id
   const getIconComponent = (iconId: string) => {
@@ -279,10 +286,15 @@ export default function ResourceTypesPage() {
     setEditingType(null);
   };
 
-  // Delete resource type
+  // Delete resource type - only owners can delete
   const handleDelete = (id: string) => {
+    if (!canDeleteResourceTypes) {
+      toast.error('Only owners can delete resource types');
+      return;
+    }
     if (confirm('Are you sure you want to delete this resource type? This cannot be undone.')) {
       setResourceTypes(resourceTypes.filter((t) => t.id !== id));
+      toast.success('Resource type deleted');
     }
   };
 
@@ -349,6 +361,46 @@ export default function ResourceTypesPage() {
 
   // Get current schema based on active tab
   const currentSchema = activeSchemaTab === 'resource' ? formData.fieldSchema : formData.bookingFieldSchema;
+
+  // Access control checks - these must come after all hooks
+  // Show loading state while checking role
+  if (roleLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#06251c] border-t-transparent" />
+      </div>
+    );
+  }
+
+  // Check access - only admin and owner can access settings (resource types is part of settings)
+  if (!canAccessSettings) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
+            <ShieldAlert className="h-8 w-8 text-red-600" />
+          </div>
+          <h1 className="mb-2 text-2xl font-bold text-gray-900">Access Denied</h1>
+          <p className="mb-6 text-gray-600">
+            You don&apos;t have permission to access Resource Types settings.
+            {role === 'member' && (
+              <span className="block mt-2 text-sm">
+                Members can view bookings and the calendar, but cannot modify organization settings.
+                Please contact an administrator if you need access.
+              </span>
+            )}
+          </p>
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 font-medium text-white transition-colors hover:bg-[#0a3d2e]"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -431,10 +483,15 @@ export default function ResourceTypesPage() {
                       e.stopPropagation();
                       handleDelete(type.id);
                     }}
-                    className="p-2 rounded-lg hover:bg-red-50 transition-colors"
-                    title="Delete"
+                    className={`p-2 rounded-lg transition-colors ${
+                      canDeleteResourceTypes
+                        ? 'hover:bg-red-50'
+                        : 'opacity-50 cursor-not-allowed'
+                    }`}
+                    title={canDeleteResourceTypes ? 'Delete' : 'Only owners can delete resource types'}
+                    disabled={!canDeleteResourceTypes}
                   >
-                    <Trash2 className="w-5 h-5 text-red-500" />
+                    <Trash2 className={`w-5 h-5 ${canDeleteResourceTypes ? 'text-red-500' : 'text-gray-400'}`} />
                   </button>
                   {isExpanded ? (
                     <ChevronUp className="w-5 h-5 text-gray-400" />

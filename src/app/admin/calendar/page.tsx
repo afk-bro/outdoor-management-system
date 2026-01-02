@@ -32,111 +32,13 @@ import {
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { getTimezoneDisplay } from '@/lib/utils';
-
-// Mock data for resources
-const mockResources = [
-  { id: '1', name: 'Site A1', typeId: 'tent', typeName: 'Tent Campsite', color: '#22c55e' },
-  { id: '2', name: 'Site A2', typeId: 'tent', typeName: 'Tent Campsite', color: '#22c55e' },
-  { id: '3', name: 'Site A3', typeId: 'tent', typeName: 'Tent Campsite', color: '#22c55e' },
-  { id: '4', name: 'RV Site 1', typeId: 'rv', typeName: 'RV Site', color: '#3b82f6' },
-  { id: '5', name: 'RV Site 2', typeId: 'rv', typeName: 'RV Site', color: '#3b82f6' },
-  { id: '6', name: 'Cabin 1', typeId: 'cabin', typeName: 'Rustic Cabin', color: '#f59e0b' },
-  { id: '7', name: 'Cabin 2', typeId: 'cabin', typeName: 'Rustic Cabin', color: '#f59e0b' },
-];
-
-const resourceTypes = [
-  { id: 'all', name: 'All Types' },
-  { id: 'tent', name: 'Tent Campsite' },
-  { id: 'rv', name: 'RV Site' },
-  { id: 'cabin', name: 'Rustic Cabin' },
-];
-
-// Mock bookings data
-const mockBookings = [
-  {
-    id: 'b1',
-    resourceId: '1',
-    guestName: 'John Smith',
-    startDate: new Date(2025, 11, 28), // Dec 28, 2025
-    endDate: new Date(2026, 0, 2), // Jan 2, 2026
-    status: 'confirmed',
-    confirmationNumber: 'BK-2024-001',
-  },
-  {
-    id: 'b2',
-    resourceId: '2',
-    guestName: 'Sarah Johnson',
-    startDate: new Date(2025, 11, 30), // Dec 30
-    endDate: new Date(2026, 0, 4), // Jan 4
-    status: 'confirmed',
-    confirmationNumber: 'BK-2024-002',
-  },
-  {
-    id: 'b3',
-    resourceId: '4',
-    guestName: 'Mike Wilson',
-    startDate: new Date(2026, 0, 1), // Jan 1
-    endDate: new Date(2026, 0, 5), // Jan 5
-    status: 'pending',
-    confirmationNumber: 'BK-2024-003',
-  },
-  {
-    id: 'b4',
-    resourceId: '6',
-    guestName: 'Emma Davis',
-    startDate: new Date(2025, 11, 25), // Dec 25
-    endDate: new Date(2025, 11, 30), // Dec 30
-    status: 'active',
-    confirmationNumber: 'BK-2024-004',
-  },
-  {
-    id: 'b5',
-    resourceId: '3',
-    guestName: 'David Brown',
-    startDate: new Date(2026, 0, 10), // Jan 10
-    endDate: new Date(2026, 0, 15), // Jan 15
-    status: 'confirmed',
-    confirmationNumber: 'BK-2024-005',
-  },
-  {
-    id: 'b6',
-    resourceId: '5',
-    guestName: 'Lisa Anderson',
-    startDate: new Date(2026, 0, 8), // Jan 8
-    endDate: new Date(2026, 0, 12), // Jan 12
-    status: 'confirmed',
-    confirmationNumber: 'BK-2024-006',
-  },
-  {
-    id: 'b7',
-    resourceId: '7',
-    guestName: 'Robert Taylor',
-    startDate: new Date(2026, 0, 3), // Jan 3
-    endDate: new Date(2026, 0, 7), // Jan 7
-    status: 'pending',
-    confirmationNumber: 'BK-2024-007',
-  },
-];
-
-// Mock blocks data
-const mockBlocks = [
-  {
-    id: 'bl1',
-    resourceId: '1',
-    startDate: new Date(2026, 0, 5), // Jan 5
-    endDate: new Date(2026, 0, 8), // Jan 8
-    type: 'maintenance',
-    reason: 'Site repairs',
-  },
-  {
-    id: 'bl2',
-    resourceId: '4',
-    startDate: new Date(2026, 0, 15), // Jan 15
-    endDate: new Date(2026, 0, 18), // Jan 18
-    type: 'closure',
-    reason: 'Weather damage',
-  },
-];
+import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
+import {
+  getResourcesByOrganization,
+  getResourceTypesByOrganization,
+  getBookingsByOrganization,
+  getBlocksByOrganization,
+} from '@/lib/data/mock-data';
 
 const statusColors: Record<string, { bg: string; text: string; border: string }> = {
   confirmed: { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' },
@@ -149,6 +51,54 @@ const statusColors: Record<string, { bg: string; text: string; border: string }>
 function CalendarPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // Get current organization for multi-tenancy
+  const currentOrg = useCurrentOrganization();
+
+  // Get organization-specific data
+  const orgResources = useMemo(() =>
+    getResourcesByOrganization(currentOrg.id).map(r => ({
+      id: r.id,
+      name: r.name,
+      typeId: r.typeId,
+      typeName: r.typeName,
+      color: r.color,
+    })),
+    [currentOrg.id]
+  );
+
+  const orgResourceTypes = useMemo(() => {
+    const types = getResourceTypesByOrganization(currentOrg.id);
+    return [
+      { id: 'all', name: 'All Types' },
+      ...types.map(t => ({ id: t.id, name: t.name })),
+    ];
+  }, [currentOrg.id]);
+
+  const orgBookings = useMemo(() =>
+    getBookingsByOrganization(currentOrg.id).map(b => ({
+      id: b.id,
+      resourceId: b.resourceId,
+      guestName: b.guestName,
+      startDate: b.startDate,
+      endDate: b.endDate,
+      status: b.status,
+      confirmationNumber: b.confirmationNumber,
+    })),
+    [currentOrg.id]
+  );
+
+  const orgBlocks = useMemo(() =>
+    getBlocksByOrganization(currentOrg.id).map(bl => ({
+      id: bl.id,
+      resourceId: bl.resourceId,
+      startDate: bl.startDate,
+      endDate: bl.endDate,
+      type: bl.type,
+      reason: bl.reason,
+    })),
+    [currentOrg.id]
+  );
 
   // Get UI labels from context
   const labels = useLabels();
@@ -168,8 +118,13 @@ function CalendarPageContent() {
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
   const [showDetailPanel, setShowDetailPanel] = useState(false);
 
-  // Bookings state (initialized with mock data, can be added to)
-  const [bookings, setBookings] = useState(mockBookings);
+  // Bookings state (initialized with org-specific data, can be added to)
+  const [bookings, setBookings] = useState(orgBookings);
+
+  // Update bookings when organization changes
+  useEffect(() => {
+    setBookings(orgBookings);
+  }, [orgBookings]);
 
   // Create booking modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -287,7 +242,7 @@ function CalendarPageContent() {
 
   // Filter resources by type
   const filteredResources = useMemo(() => {
-    return mockResources.filter((resource) => {
+    return orgResources.filter((resource) => {
       if (selectedResourceType !== 'all' && resource.typeId !== selectedResourceType) {
         return false;
       }
@@ -380,7 +335,7 @@ function CalendarPageContent() {
   // Get resource for selected booking
   const selectedBookingResource = useMemo(() => {
     if (!selectedBookingData) return null;
-    return mockResources.find(r => r.id === selectedBookingData.resourceId);
+    return orgResources.find(r => r.id === selectedBookingData.resourceId);
   }, [selectedBookingData]);
 
   // Handle clicking an empty cell to create a booking
@@ -395,7 +350,7 @@ function CalendarPageContent() {
     });
 
     // Check if there's a block
-    const blockingBlock = mockBlocks.find(block => {
+    const blockingBlock = orgBlocks.find(block => {
       return (
         block.resourceId === resourceId &&
         block.startDate <= date &&
@@ -405,7 +360,7 @@ function CalendarPageContent() {
 
     if (blockingBlock) {
       // Show error message explaining the block
-      const resource = mockResources.find(r => r.id === resourceId);
+      const resource = orgResources.find(r => r.id === resourceId);
       setBlockError({
         show: true,
         resourceName: resource?.name || 'Unknown Resource',
@@ -451,7 +406,7 @@ function CalendarPageContent() {
     await new Promise(resolve => setTimeout(resolve, 800));
 
     // Resource lookup used for validation (currently mock data)
-    mockResources.find(r => r.id === createBookingData.resourceId);
+    orgResources.find(r => r.id === createBookingData.resourceId);
     const newBooking = {
       id: `b${Date.now()}`,
       resourceId: createBookingData.resourceId,
@@ -487,7 +442,7 @@ function CalendarPageContent() {
   // Get resource for create modal
   const createModalResource = useMemo(() => {
     if (!createBookingData) return null;
-    return mockResources.find(r => r.id === createBookingData.resourceId);
+    return orgResources.find(r => r.id === createBookingData.resourceId);
   }, [createBookingData]);
 
   // Get current days array based on view mode
@@ -697,7 +652,7 @@ function CalendarPageContent() {
       return targetDate < b.endDate && newEndDate > b.startDate;
     });
 
-    const hasBlockConflict = mockBlocks.some(block => {
+    const hasBlockConflict = orgBlocks.some(block => {
       if (block.resourceId !== targetResourceId) return false;
       return targetDate < block.endDate && newEndDate > block.startDate;
     });
@@ -813,7 +768,7 @@ function CalendarPageContent() {
           });
 
           // Check for conflicts with blocks
-          const hasBlockConflict = mockBlocks.some(block => {
+          const hasBlockConflict = orgBlocks.some(block => {
             if (block.resourceId !== booking.resourceId) return false;
             return resizePreviewDays > 0 &&
               resizeOriginalEnd < block.endDate &&
@@ -889,7 +844,7 @@ function CalendarPageContent() {
 
   const resizeBookingResource = useMemo(() => {
     if (!resizeBookingData) return null;
-    return mockResources.find(r => r.id === resizeBookingData.resourceId);
+    return orgResources.find(r => r.id === resizeBookingData.resourceId);
   }, [resizeBookingData]);
 
   // Context menu handlers
@@ -1001,7 +956,7 @@ function CalendarPageContent() {
 
   const contextMenuResource = useMemo(() => {
     if (!contextMenuBooking) return null;
-    return mockResources.find(r => r.id === contextMenuBooking.resourceId);
+    return orgResources.find(r => r.id === contextMenuBooking.resourceId);
   }, [contextMenuBooking]);
 
   // Get booking data for cancel confirmation
@@ -1012,18 +967,18 @@ function CalendarPageContent() {
 
   const cancellingBookingResource = useMemo(() => {
     if (!cancellingBookingData) return null;
-    return mockResources.find(r => r.id === cancellingBookingData.resourceId);
+    return orgResources.find(r => r.id === cancellingBookingData.resourceId);
   }, [cancellingBookingData]);
 
   // Get move target resource and booking details
   const moveTargetResource = useMemo(() => {
     if (!moveTarget) return null;
-    return mockResources.find(r => r.id === moveTarget.targetResourceId);
+    return orgResources.find(r => r.id === moveTarget.targetResourceId);
   }, [moveTarget]);
 
   const moveSourceResource = useMemo(() => {
     if (!moveTarget) return null;
-    return mockResources.find(r => r.id === moveTarget.originalResourceId);
+    return orgResources.find(r => r.id === moveTarget.originalResourceId);
   }, [moveTarget]);
 
   const moveBookingData = useMemo(() => {
@@ -1032,7 +987,7 @@ function CalendarPageContent() {
   }, [moveTarget, bookings]);
 
   // Calculate booking position and width
-  const getBookingStyle = (booking: typeof mockBookings[0], days: Date[]) => {
+  const getBookingStyle = (booking: (typeof bookings)[number], days: Date[]) => {
     const monthStart = days[0];
     const monthEnd = days[days.length - 1];
 
@@ -1064,7 +1019,7 @@ function CalendarPageContent() {
   };
 
   // Calculate block position and width
-  const getBlockStyle = (block: typeof mockBlocks[0], days: Date[]) => {
+  const getBlockStyle = (block: typeof orgBlocks[0], days: Date[]) => {
     const monthStart = days[0];
     const monthEnd = days[days.length - 1];
 
@@ -1191,7 +1146,7 @@ function CalendarPageContent() {
               onChange={(e) => setSelectedResourceType(e.target.value)}
               className="appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm text-gray-700 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
             >
-              {resourceTypes.map((type) => (
+              {orgResourceTypes.map((type) => (
                 <option key={type.id} value={type.id}>
                   {type.name}
                 </option>
@@ -1286,7 +1241,7 @@ function CalendarPageContent() {
                 const resourceBookings = filteredBookings.filter(
                   (b) => b.resourceId === resource.id
                 );
-                const resourceBlocks = mockBlocks.filter((b) => b.resourceId === resource.id);
+                const resourceBlocks = orgBlocks.filter((b) => b.resourceId === resource.id);
 
                 return (
                   <div
@@ -1513,7 +1468,7 @@ function CalendarPageContent() {
                 const resourceBookings = filteredBookings.filter(
                   (b) => b.resourceId === resource.id
                 );
-                const resourceBlocks = mockBlocks.filter((b) => b.resourceId === resource.id);
+                const resourceBlocks = orgBlocks.filter((b) => b.resourceId === resource.id);
 
                 return (
                   <div
@@ -1727,7 +1682,7 @@ function CalendarPageContent() {
               );
             });
 
-            const resourceBlocks = mockBlocks.filter((block) => {
+            const resourceBlocks = orgBlocks.filter((block) => {
               const startOfDay = new Date(currentDate);
               startOfDay.setHours(0, 0, 0, 0);
               const endOfDay = new Date(currentDate);

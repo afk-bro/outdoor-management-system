@@ -35,6 +35,8 @@ import {
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
+import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
+import { getBookingsByOrganization, getResourcesByOrganization } from '@/lib/data/mock-data';
 
 // Extended booking type for detail view
 interface Booking {
@@ -65,8 +67,10 @@ interface Booking {
   auditHistory?: { action: string; timestamp: Date; user: string; details: string }[];
 }
 
-// Mock bookings data - more comprehensive for the list view
-const mockBookings: Booking[] = [
+// Mock bookings data - now unused, using organization-filtered data from mock-data.ts
+// Kept for reference of expected data structure
+// @ts-expect-error - keeping for reference
+const _mockBookings: Booking[] = [
   {
     id: 'b1',
     confirmationNumber: 'BK-2024-001',
@@ -523,6 +527,9 @@ export default function BookingsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
+  // Get current organization from session for multi-tenancy
+  const currentOrg = useCurrentOrganization();
+
   // Get UI labels from context
   const labels = useLabels();
 
@@ -530,6 +537,39 @@ export default function BookingsPage() {
   const { settings: orgSettings } = useOrgSettings();
   const timezone = orgSettings.timezone;
   const timezoneInfo = getTimezoneDisplay(timezone);
+
+  // Get organization-filtered bookings
+  const orgBookings = useMemo(() => {
+    const mockOrgBookings = getBookingsByOrganization(currentOrg.id);
+    const orgResources = getResourcesByOrganization(currentOrg.id);
+
+    // Convert mock bookings to the Booking interface format
+    return mockOrgBookings.map(b => {
+      const resource = orgResources.find(r => r.id === b.resourceId);
+      const [firstName, ...lastNameParts] = b.guestName.split(' ');
+      return {
+        id: b.id,
+        confirmationNumber: b.confirmationNumber,
+        guestFirstName: firstName,
+        guestLastName: lastNameParts.join(' ') || 'Guest',
+        guestEmail: b.guestEmail,
+        guestPhone: '(555) 000-0000',
+        resourceId: b.resourceId,
+        resourceName: resource?.name || 'Unknown',
+        resourceTypeName: resource?.typeName || 'Unknown',
+        startDate: new Date(b.startDate),
+        endDate: new Date(b.endDate),
+        status: b.status,
+        paymentStatus: b.status === 'confirmed' || b.status === 'active' ? 'paid' : 'deposit_paid',
+        totalAmount: b.totalAmount || 0,
+        amountPaid: b.totalAmount || 0,
+        guestCount: 2,
+        adults: 2,
+        children: 0,
+        createdAt: new Date(b.startDate.getTime() - 7 * 24 * 60 * 60 * 1000), // 7 days before start
+      } as Booking;
+    });
+  }, [currentOrg.id]);
 
   // Timezone-aware date formatter
   const formatDate = (date: Date): string => {
@@ -567,7 +607,12 @@ export default function BookingsPage() {
   const [newBookingForm, setNewBookingForm] = useState(initialNewBookingState);
   const [newBookingErrors, setNewBookingErrors] = useState<Record<string, string>>({});
   const [isCreatingBooking, setIsCreatingBooking] = useState(false);
-  const [bookings, setBookings] = useState<Booking[]>(mockBookings);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+
+  // Initialize bookings when organization changes
+  useEffect(() => {
+    setBookings(orgBookings);
+  }, [orgBookings]);
 
   // Bulk status change state
   const [showBulkStatusDropdown, setShowBulkStatusDropdown] = useState(false);

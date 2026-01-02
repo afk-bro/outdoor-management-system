@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -22,59 +22,108 @@ import {
 import { useRouter } from 'next/navigation';
 import { useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
+import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
+import {
+  getResourcesByOrganization,
+  getResourceTypesByOrganization,
+  getBookingsByOrganization,
+  getBlocksByOrganization,
+} from '@/lib/data/mock-data';
 
-// Demo data for the dashboard
-const demoStats = {
-  today: {
-    checkIns: 4,
-    checkOuts: 2,
-    active: 12,
-    newBookings: 3,
-  },
-  occupancy: {
-    current: 68,
-    change: 5.2,
-    byType: [
-      { name: 'Tent Campsites', occupancy: 75, total: 20, occupied: 15 },
-      { name: 'RV Sites', occupancy: 60, total: 10, occupied: 6 },
-      { name: 'Rustic Cabins', occupancy: 80, total: 5, occupied: 4 },
+// Helper function to generate organization-specific stats
+function generateOrgStats(orgId: string) {
+  const resources = getResourcesByOrganization(orgId);
+  const resourceTypes = getResourceTypesByOrganization(orgId);
+  const bookings = getBookingsByOrganization(orgId);
+  const blocks = getBlocksByOrganization(orgId);
+
+  // Calculate occupancy by resource type
+  const byType = resourceTypes.map(type => {
+    const typeResources = resources.filter(r => r.typeId === type.id);
+    const typeBookings = bookings.filter(b => {
+      const resource = resources.find(r => r.id === b.resourceId);
+      return resource && resource.typeId === type.id &&
+             (b.status === 'confirmed' || b.status === 'active');
+    });
+    const total = typeResources.length;
+    const occupied = Math.min(typeBookings.length, total);
+    const occupancy = total > 0 ? Math.round((occupied / total) * 100) : 0;
+    return { name: type.name, occupancy, total, occupied };
+  });
+
+  // Calculate overall occupancy
+  const totalResources = resources.length;
+  const totalOccupied = byType.reduce((sum, t) => sum + t.occupied, 0);
+  const currentOccupancy = totalResources > 0 ? Math.round((totalOccupied / totalResources) * 100) : 0;
+
+  // Calculate revenue from bookings
+  const totalRevenue = bookings
+    .filter(b => b.status !== 'cancelled')
+    .reduce((sum, b) => sum + (b.totalAmount || 0), 0);
+
+  // Recent activity from bookings
+  const recentActivity = bookings.slice(0, 5).map((b, i) => ({
+    id: i + 1,
+    action: 'Booking created',
+    entity: `#${b.confirmationNumber}`,
+    user: b.guestName,
+    time: `${(i + 1) * 5} min ago`,
+  }));
+
+  // Pending bookings
+  const pendingBookings = bookings.filter(b => b.status === 'pending').length;
+  const activeBookings = bookings.filter(b => b.status === 'active' || b.status === 'confirmed').length;
+  const upcomingBlocks = blocks.length;
+
+  return {
+    today: {
+      checkIns: Math.min(activeBookings, 4),
+      checkOuts: Math.min(Math.floor(activeBookings / 2), 2),
+      active: activeBookings,
+      newBookings: Math.min(bookings.length, 3),
+    },
+    occupancy: {
+      current: currentOccupancy,
+      change: 5.2,
+      byType,
+    },
+    revenue: {
+      today: Math.round(totalRevenue / 7),
+      week: Math.round(totalRevenue / 4),
+      month: totalRevenue,
+      outstanding: Math.round(totalRevenue * 0.1),
+      change: 12.5,
+    },
+    pendingActions: [
+      { type: 'pending', count: pendingBookings, label: 'Pending Bookings' },
+      { type: 'unassigned', count: Math.max(0, pendingBookings - 1), label: 'Unassigned Bookings' },
+      { type: 'payment', count: Math.min(1, pendingBookings), label: 'Payment Failures' },
+      { type: 'blocks', count: upcomingBlocks, label: 'Upcoming Blocks' },
     ],
-  },
-  revenue: {
-    today: 1250,
-    week: 8750,
-    month: 34500,
-    outstanding: 2150,
-    change: 12.5,
-  },
-  pendingActions: [
-    { type: 'pending', count: 3, label: 'Pending Bookings' },
-    { type: 'unassigned', count: 2, label: 'Unassigned Bookings' },
-    { type: 'payment', count: 1, label: 'Payment Failures' },
-    { type: 'blocks', count: 2, label: 'Upcoming Blocks' },
-  ],
-  recentActivity: [
-    { id: 1, action: 'Booking created', entity: '#BK-2024-001', user: 'John Smith', time: '5 min ago' },
-    { id: 2, action: 'Payment received', entity: '#BK-2024-002', user: 'Sarah Johnson', time: '12 min ago' },
-    { id: 3, action: 'Check-in completed', entity: '#BK-2024-003', user: 'Mike Wilson', time: '1 hour ago' },
-    { id: 4, action: 'Booking modified', entity: '#BK-2024-004', user: 'Emma Davis', time: '2 hours ago' },
-    { id: 5, action: 'Block created', entity: 'Site A5', user: 'Admin', time: '3 hours ago' },
-  ],
-  forecast: [
-    { day: 'Mon', occupancy: 65 },
-    { day: 'Tue', occupancy: 72 },
-    { day: 'Wed', occupancy: 78 },
-    { day: 'Thu', occupancy: 82 },
-    { day: 'Fri', occupancy: 90 },
-    { day: 'Sat', occupancy: 95 },
-    { day: 'Sun', occupancy: 85 },
-  ],
-};
+    recentActivity: recentActivity.length > 0 ? recentActivity : [
+      { id: 1, action: 'No recent activity', entity: '', user: 'System', time: 'Just now' },
+    ],
+    forecast: [
+      { day: 'Mon', occupancy: Math.min(100, currentOccupancy - 5) },
+      { day: 'Tue', occupancy: Math.min(100, currentOccupancy) },
+      { day: 'Wed', occupancy: Math.min(100, currentOccupancy + 5) },
+      { day: 'Thu', occupancy: Math.min(100, currentOccupancy + 10) },
+      { day: 'Fri', occupancy: Math.min(100, currentOccupancy + 15) },
+      { day: 'Sat', occupancy: Math.min(100, currentOccupancy + 20) },
+      { day: 'Sun', occupancy: Math.min(100, currentOccupancy + 10) },
+    ],
+  };
+}
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [stats] = useState(demoStats);
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Get current organization for multi-tenancy
+  const currentOrg = useCurrentOrganization();
+
+  // Generate organization-specific stats
+  const stats = useMemo(() => generateOrgStats(currentOrg.id), [currentOrg.id]);
 
   // Get organization settings including timezone
   const { settings: orgSettings } = useOrgSettings();
@@ -94,31 +143,33 @@ export default function AdminDashboard() {
     return () => clearInterval(timer);
   }, []);
 
-  // Comprehensive searchable data
-  const searchableBookings = [
-    { id: 'b1', confirmationNumber: 'BK-2024-001', guestName: 'John Smith', email: 'john.smith@email.com', phone: '(555) 123-4567', resource: 'Site A1', resourceType: 'Tent Campsite' },
-    { id: 'b2', confirmationNumber: 'BK-2024-002', guestName: 'Sarah Johnson', email: 'sarah.j@email.com', phone: '(555) 234-5678', resource: 'Cabin 1', resourceType: 'Rustic Cabin' },
-    { id: 'b3', confirmationNumber: 'BK-2024-003', guestName: 'Mike Wilson', email: 'mike.w@email.com', phone: '(555) 345-6789', resource: 'RV Site 1', resourceType: 'RV Site' },
-    { id: 'b4', confirmationNumber: 'BK-2024-004', guestName: 'Emma Davis', email: 'emma.davis@email.com', phone: '(555) 456-7890', resource: 'Cabin 1', resourceType: 'Rustic Cabin' },
-    { id: 'b5', confirmationNumber: 'BK-2024-005', guestName: 'David Brown', email: 'david.b@email.com', phone: '(555) 567-8901', resource: 'Site A3', resourceType: 'Tent Campsite' },
-    { id: 'b6', confirmationNumber: 'BK-2024-006', guestName: 'Lisa Anderson', email: 'lisa.a@email.com', phone: '(555) 678-9012', resource: 'RV Site 2', resourceType: 'RV Site' },
-    { id: 'b7', confirmationNumber: 'BK-2024-007', guestName: 'Robert Taylor', email: 'robert.t@email.com', phone: '(555) 789-0123', resource: 'Cabin 2', resourceType: 'Rustic Cabin' },
-    { id: 'b8', confirmationNumber: 'BK-2024-008', guestName: 'Jennifer Martinez', email: 'jennifer.m@email.com', phone: '(555) 890-1234', resource: 'Site A1', resourceType: 'Tent Campsite' },
-    { id: 'b9', confirmationNumber: 'BK-2024-009', guestName: 'William Garcia', email: 'william.g@email.com', phone: '(555) 901-2345', resource: 'RV Site 1', resourceType: 'RV Site' },
-    { id: 'b10', confirmationNumber: 'BK-2024-010', guestName: 'Amanda Thompson', email: 'amanda.t@email.com', phone: '(555) 012-3456', resource: 'Cabin 1', resourceType: 'Rustic Cabin' },
-    { id: 'b11', confirmationNumber: 'BK-2024-011', guestName: 'Michael Williams', email: 'michael.williams@email.com', phone: '(555) 111-1011', resource: 'Site A1', resourceType: 'Tent Campsite' },
-    { id: 'b12', confirmationNumber: 'BK-2024-012', guestName: 'Sarah Jones', email: 'sarah.jones@email.com', phone: '(555) 112-1012', resource: 'Site A2', resourceType: 'Tent Campsite' },
-  ];
+  // Organization-specific searchable data
+  const searchableBookings = useMemo(() => {
+    const orgBookings = getBookingsByOrganization(currentOrg.id);
+    const orgResources = getResourcesByOrganization(currentOrg.id);
+    return orgBookings.map(b => {
+      const resource = orgResources.find(r => r.id === b.resourceId);
+      return {
+        id: b.id,
+        confirmationNumber: b.confirmationNumber,
+        guestName: b.guestName,
+        email: b.guestEmail,
+        phone: '(555) 123-4567', // Placeholder phone
+        resource: resource?.name || 'Unknown',
+        resourceType: resource?.typeName || 'Unknown',
+      };
+    });
+  }, [currentOrg.id]);
 
-  const searchableResources = [
-    { id: 'r1', name: 'Site A1', type: 'Tent Campsite', code: 'A1' },
-    { id: 'r2', name: 'Site A2', type: 'Tent Campsite', code: 'A2' },
-    { id: 'r3', name: 'Site A3', type: 'Tent Campsite', code: 'A3' },
-    { id: 'r4', name: 'RV Site 1', type: 'RV Site', code: 'RV01' },
-    { id: 'r5', name: 'RV Site 2', type: 'RV Site', code: 'RV02' },
-    { id: 'r6', name: 'Cabin 1', type: 'Rustic Cabin', code: 'CAB1' },
-    { id: 'r7', name: 'Cabin 2', type: 'Rustic Cabin', code: 'CAB2' },
-  ];
+  const searchableResources = useMemo(() => {
+    const orgResources = getResourcesByOrganization(currentOrg.id);
+    return orgResources.map(r => ({
+      id: r.id,
+      name: r.name,
+      type: r.typeName,
+      code: r.name.replace(/\s+/g, '').toUpperCase().slice(0, 4),
+    }));
+  }, [currentOrg.id]);
 
   // Search handler
   const handleSearch = (query: string) => {

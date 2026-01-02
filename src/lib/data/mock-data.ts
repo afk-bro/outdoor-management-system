@@ -1,0 +1,339 @@
+/**
+ * Centralized mock data for multi-tenancy demo
+ * Each organization has isolated data
+ */
+
+// Types
+export interface MockResource {
+  id: string;
+  organizationId: string;
+  name: string;
+  typeId: string;
+  typeName: string;
+  color: string;
+  capacity?: number;
+  basePrice?: number;
+}
+
+export interface MockBooking {
+  id: string;
+  organizationId: string;
+  resourceId: string;
+  guestName: string;
+  guestEmail: string;
+  startDate: Date;
+  endDate: Date;
+  status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled';
+  confirmationNumber: string;
+  totalAmount?: number;
+}
+
+export interface MockBlock {
+  id: string;
+  organizationId: string;
+  resourceId: string;
+  startDate: Date;
+  endDate: Date;
+  type: 'maintenance' | 'closure' | 'private_hold';
+  reason: string;
+}
+
+export interface MockResourceType {
+  id: string;
+  organizationId: string;
+  name: string;
+  color: string;
+}
+
+// Organization IDs
+export const ORG_PINE_VALLEY = 'demo-campground';
+export const ORG_SUNSET_MARINA = 'demo-marina';
+
+// Resource Types by Organization
+export const mockResourceTypes: MockResourceType[] = [
+  // Pine Valley Campground
+  { id: 'tent', organizationId: ORG_PINE_VALLEY, name: 'Tent Campsite', color: '#22c55e' },
+  { id: 'rv', organizationId: ORG_PINE_VALLEY, name: 'RV Site', color: '#3b82f6' },
+  { id: 'cabin', organizationId: ORG_PINE_VALLEY, name: 'Rustic Cabin', color: '#f59e0b' },
+  // Sunset Marina
+  { id: 'slip-small', organizationId: ORG_SUNSET_MARINA, name: 'Small Slip (under 30ft)', color: '#06b6d4' },
+  { id: 'slip-medium', organizationId: ORG_SUNSET_MARINA, name: 'Medium Slip (30-50ft)', color: '#8b5cf6' },
+  { id: 'slip-large', organizationId: ORG_SUNSET_MARINA, name: 'Large Slip (50ft+)', color: '#ec4899' },
+];
+
+// Resources by Organization
+export const mockResources: MockResource[] = [
+  // Pine Valley Campground Resources
+  { id: '1', organizationId: ORG_PINE_VALLEY, name: 'Site A1', typeId: 'tent', typeName: 'Tent Campsite', color: '#22c55e', capacity: 6, basePrice: 35 },
+  { id: '2', organizationId: ORG_PINE_VALLEY, name: 'Site A2', typeId: 'tent', typeName: 'Tent Campsite', color: '#22c55e', capacity: 6, basePrice: 35 },
+  { id: '3', organizationId: ORG_PINE_VALLEY, name: 'Site A3', typeId: 'tent', typeName: 'Tent Campsite', color: '#22c55e', capacity: 6, basePrice: 35 },
+  { id: '4', organizationId: ORG_PINE_VALLEY, name: 'RV Site 1', typeId: 'rv', typeName: 'RV Site', color: '#3b82f6', capacity: 4, basePrice: 55 },
+  { id: '5', organizationId: ORG_PINE_VALLEY, name: 'RV Site 2', typeId: 'rv', typeName: 'RV Site', color: '#3b82f6', capacity: 4, basePrice: 55 },
+  { id: '6', organizationId: ORG_PINE_VALLEY, name: 'Cabin 1', typeId: 'cabin', typeName: 'Rustic Cabin', color: '#f59e0b', capacity: 8, basePrice: 125 },
+  { id: '7', organizationId: ORG_PINE_VALLEY, name: 'Cabin 2', typeId: 'cabin', typeName: 'Rustic Cabin', color: '#f59e0b', capacity: 8, basePrice: 125 },
+
+  // Sunset Marina Resources
+  { id: '101', organizationId: ORG_SUNSET_MARINA, name: 'Slip A1', typeId: 'slip-small', typeName: 'Small Slip (under 30ft)', color: '#06b6d4', basePrice: 45 },
+  { id: '102', organizationId: ORG_SUNSET_MARINA, name: 'Slip A2', typeId: 'slip-small', typeName: 'Small Slip (under 30ft)', color: '#06b6d4', basePrice: 45 },
+  { id: '103', organizationId: ORG_SUNSET_MARINA, name: 'Slip B1', typeId: 'slip-medium', typeName: 'Medium Slip (30-50ft)', color: '#8b5cf6', basePrice: 75 },
+  { id: '104', organizationId: ORG_SUNSET_MARINA, name: 'Slip B2', typeId: 'slip-medium', typeName: 'Medium Slip (30-50ft)', color: '#8b5cf6', basePrice: 75 },
+  { id: '105', organizationId: ORG_SUNSET_MARINA, name: 'Slip C1', typeId: 'slip-large', typeName: 'Large Slip (50ft+)', color: '#ec4899', basePrice: 120 },
+];
+
+// Bookings by Organization
+export const mockBookings: MockBooking[] = [
+  // Pine Valley Campground Bookings
+  {
+    id: 'b1',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '1',
+    guestName: 'John Smith',
+    guestEmail: 'john.smith@example.com',
+    startDate: new Date(2025, 11, 28),
+    endDate: new Date(2026, 0, 2),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-001',
+    totalAmount: 175,
+  },
+  {
+    id: 'b2',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '2',
+    guestName: 'Sarah Johnson',
+    guestEmail: 'sarah.j@example.com',
+    startDate: new Date(2025, 11, 30),
+    endDate: new Date(2026, 0, 4),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-002',
+    totalAmount: 175,
+  },
+  {
+    id: 'b3',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '4',
+    guestName: 'Mike Wilson',
+    guestEmail: 'mike.w@example.com',
+    startDate: new Date(2026, 0, 1),
+    endDate: new Date(2026, 0, 5),
+    status: 'pending',
+    confirmationNumber: 'BK-2024-003',
+    totalAmount: 220,
+  },
+  {
+    id: 'b4',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '6',
+    guestName: 'Emma Davis',
+    guestEmail: 'emma.d@example.com',
+    startDate: new Date(2025, 11, 25),
+    endDate: new Date(2025, 11, 30),
+    status: 'active',
+    confirmationNumber: 'BK-2024-004',
+    totalAmount: 625,
+  },
+  {
+    id: 'b5',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '3',
+    guestName: 'David Brown',
+    guestEmail: 'david.b@example.com',
+    startDate: new Date(2026, 0, 10),
+    endDate: new Date(2026, 0, 15),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-005',
+    totalAmount: 175,
+  },
+  {
+    id: 'b6',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '5',
+    guestName: 'Lisa Anderson',
+    guestEmail: 'lisa.a@example.com',
+    startDate: new Date(2026, 0, 8),
+    endDate: new Date(2026, 0, 12),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-006',
+    totalAmount: 220,
+  },
+  {
+    id: 'b7',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '7',
+    guestName: 'Robert Taylor',
+    guestEmail: 'robert.t@example.com',
+    startDate: new Date(2026, 0, 3),
+    endDate: new Date(2026, 0, 7),
+    status: 'pending',
+    confirmationNumber: 'BK-2024-007',
+    totalAmount: 500,
+  },
+
+  // Sunset Marina Bookings
+  {
+    id: 'b101',
+    organizationId: ORG_SUNSET_MARINA,
+    resourceId: '101',
+    guestName: 'Captain Jack',
+    guestEmail: 'captain.jack@example.com',
+    startDate: new Date(2025, 11, 28),
+    endDate: new Date(2026, 0, 5),
+    status: 'confirmed',
+    confirmationNumber: 'MR-2024-001',
+    totalAmount: 360,
+  },
+  {
+    id: 'b102',
+    organizationId: ORG_SUNSET_MARINA,
+    resourceId: '103',
+    guestName: 'Marina Waters',
+    guestEmail: 'marina.w@example.com',
+    startDate: new Date(2026, 0, 1),
+    endDate: new Date(2026, 0, 8),
+    status: 'pending',
+    confirmationNumber: 'MR-2024-002',
+    totalAmount: 525,
+  },
+  {
+    id: 'b103',
+    organizationId: ORG_SUNSET_MARINA,
+    resourceId: '105',
+    guestName: 'Yacht Master',
+    guestEmail: 'yacht.master@example.com',
+    startDate: new Date(2026, 0, 3),
+    endDate: new Date(2026, 0, 10),
+    status: 'confirmed',
+    confirmationNumber: 'MR-2024-003',
+    totalAmount: 840,
+  },
+];
+
+// Blocks by Organization
+export const mockBlocks: MockBlock[] = [
+  // Pine Valley Campground Blocks
+  {
+    id: 'bl1',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '1',
+    startDate: new Date(2026, 0, 5),
+    endDate: new Date(2026, 0, 8),
+    type: 'maintenance',
+    reason: 'Site repairs',
+  },
+  {
+    id: 'bl2',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '4',
+    startDate: new Date(2026, 0, 15),
+    endDate: new Date(2026, 0, 18),
+    type: 'closure',
+    reason: 'Weather damage',
+  },
+
+  // Sunset Marina Blocks
+  {
+    id: 'bl101',
+    organizationId: ORG_SUNSET_MARINA,
+    resourceId: '102',
+    startDate: new Date(2026, 0, 10),
+    endDate: new Date(2026, 0, 15),
+    type: 'maintenance',
+    reason: 'Dock repairs',
+  },
+  {
+    id: 'bl102',
+    organizationId: ORG_SUNSET_MARINA,
+    resourceId: '104',
+    startDate: new Date(2026, 0, 1),
+    endDate: new Date(2026, 0, 3),
+    type: 'private_hold',
+    reason: 'VIP reservation',
+  },
+];
+
+// Helper functions to get data by organization
+export function getResourcesByOrganization(organizationId: string): MockResource[] {
+  return mockResources.filter(r => r.organizationId === organizationId);
+}
+
+export function getResourceTypesByOrganization(organizationId: string): MockResourceType[] {
+  return mockResourceTypes.filter(rt => rt.organizationId === organizationId);
+}
+
+export function getBookingsByOrganization(organizationId: string): MockBooking[] {
+  return mockBookings.filter(b => b.organizationId === organizationId);
+}
+
+export function getBlocksByOrganization(organizationId: string): MockBlock[] {
+  return mockBlocks.filter(bl => bl.organizationId === organizationId);
+}
+
+// Get resource by ID with organization validation
+export function getResourceById(resourceId: string, organizationId: string): MockResource | null {
+  const resource = mockResources.find(r => r.id === resourceId);
+  if (!resource || resource.organizationId !== organizationId) {
+    return null; // RLS simulation - resource doesn't exist for this org
+  }
+  return resource;
+}
+
+// Get booking by ID with organization validation
+export function getBookingById(bookingId: string, organizationId: string): MockBooking | null {
+  const booking = mockBookings.find(b => b.id === bookingId);
+  if (!booking || booking.organizationId !== organizationId) {
+    return null; // RLS simulation - booking doesn't exist for this org
+  }
+  return booking;
+}
+
+// Dashboard stats by organization
+export function getDashboardStats(organizationId: string) {
+  const bookings = getBookingsByOrganization(organizationId);
+  const resources = getResourcesByOrganization(organizationId);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const checkIns = bookings.filter(b => {
+    const start = new Date(b.startDate);
+    start.setHours(0, 0, 0, 0);
+    return start.getTime() === today.getTime();
+  }).length;
+
+  const checkOuts = bookings.filter(b => {
+    const end = new Date(b.endDate);
+    end.setHours(0, 0, 0, 0);
+    return end.getTime() === today.getTime();
+  }).length;
+
+  const activeBookings = bookings.filter(b => b.status === 'active').length;
+  const pendingBookings = bookings.filter(b => b.status === 'pending').length;
+  const confirmedBookings = bookings.filter(b => b.status === 'confirmed').length;
+
+  const totalRevenue = bookings
+    .filter(b => b.status !== 'cancelled')
+    .reduce((sum, b) => sum + (b.totalAmount || 0), 0);
+
+  const occupiedResources = bookings.filter(b =>
+    b.status === 'active' || b.status === 'confirmed'
+  ).length;
+
+  const occupancyPercent = resources.length > 0
+    ? Math.round((occupiedResources / resources.length) * 100)
+    : 0;
+
+  return {
+    checkIns,
+    checkOuts,
+    activeBookings,
+    pendingBookings,
+    confirmedBookings,
+    totalResources: resources.length,
+    occupancyPercent,
+    totalRevenue,
+    newBookingsToday: bookings.filter(_b => {
+      const created = new Date();
+      created.setHours(0, 0, 0, 0);
+      return true; // Simplified for demo
+    }).length,
+  };
+}

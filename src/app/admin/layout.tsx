@@ -41,6 +41,7 @@ const SESSION_WARNING_MS = 5 * 60 * 1000;
 // Check interval for session status (1 minute)
 const SESSION_CHECK_INTERVAL_MS = 60 * 1000;
 
+// Navigation items with optional role requirements
 const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Calendar', href: '/admin/calendar', icon: Calendar },
@@ -48,7 +49,7 @@ const navigation = [
   { name: 'Resources', href: '/admin/resources', icon: Map },
   { name: 'Blocks', href: '/admin/blocks', icon: Square },
   { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
-  { name: 'Settings', href: '/admin/settings', icon: Settings },
+  { name: 'Settings', href: '/admin/settings', icon: Settings, requiresAdmin: true },
   { name: 'Help', href: '/admin/help', icon: HelpCircle },
 ];
 
@@ -316,7 +317,15 @@ export default function AdminLayout({
         {/* Navigation */}
         <nav className="mt-6 px-3">
           <ul className="space-y-1">
-            {navigation.map((item) => {
+            {navigation
+              .filter((item) => {
+                // Hide Settings from members (only admin/owner can access)
+                if (item.requiresAdmin && user.role === 'member') {
+                  return false;
+                }
+                return true;
+              })
+              .map((item) => {
               const isActive =
                 pathname === item.href ||
                 (item.href !== '/admin' && pathname.startsWith(item.href));
@@ -414,14 +423,17 @@ export default function AdminLayout({
                       <User className="h-4 w-4" />
                       Profile
                     </Link>
-                    <Link
-                      href="/admin/settings"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700"
-                    >
-                      <Settings className="h-4 w-4" />
-                      Settings
-                    </Link>
+                    {/* Only show Settings for admin/owner roles */}
+                    {user.role !== 'member' && (
+                      <Link
+                        href="/admin/settings"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        <Settings className="h-4 w-4" />
+                        Settings
+                      </Link>
+                    )}
                     <div className="border-t border-gray-100 dark:border-gray-700">
                       <button
                         onClick={handleLogout}

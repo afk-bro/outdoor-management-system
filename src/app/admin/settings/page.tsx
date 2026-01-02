@@ -25,9 +25,12 @@ import {
   Eye,
   Code,
   Info,
+  ShieldAlert,
+  ArrowLeft,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
+import { useUserRole } from '@/lib/hooks/useUserRole';
 
 // Settings tabs
 const tabs = [
@@ -223,6 +226,7 @@ const templateVariables = [
 ];
 
 export default function SettingsPage() {
+  // All hooks must be called unconditionally at the top
   const [activeTab, setActiveTab] = useState('identity');
   const [settings, setSettings] = useState<SettingsType>(initialSettings);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -234,11 +238,14 @@ export default function SettingsPage() {
   const [showPreview, setShowPreview] = useState(false);
   const [showVariables, setShowVariables] = useState(false);
 
+  // Track if initial load is done to prevent overwriting user edits - must be before any conditional returns
+  const [isInitialized, setIsInitialized] = useState(false);
+
   // Get the org settings context
   const { settings: orgSettings, updateSettings: updateOrgSettings, updateLabels } = useOrgSettings();
 
-  // Track if initial load is done to prevent overwriting user edits
-  const [isInitialized, setIsInitialized] = useState(false);
+  // Get user role for access control
+  const { canAccessSettings, isLoading: roleLoading, role } = useUserRole();
 
   // Initialize settings from context on mount only
   useEffect(() => {
@@ -426,6 +433,46 @@ export default function SettingsPage() {
       setTimeout(() => setSaveStatus('idle'), 3000);
     }, 1000);
   };
+
+  // Access control checks - these must come after all hooks
+  // Show loading state while checking role
+  if (roleLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#06251c] border-t-transparent" />
+      </div>
+    );
+  }
+
+  // Check access - only admin and owner can access settings
+  if (!canAccessSettings) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6">
+        <div className="text-center max-w-md">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
+            <ShieldAlert className="h-8 w-8 text-red-600" />
+          </div>
+          <h1 className="mb-2 text-2xl font-bold text-gray-900">Access Denied</h1>
+          <p className="mb-6 text-gray-600">
+            You don&apos;t have permission to access the Settings page.
+            {role === 'member' && (
+              <span className="block mt-2 text-sm">
+                Members can view bookings and the calendar, but cannot modify organization settings.
+                Please contact an administrator if you need access.
+              </span>
+            )}
+          </p>
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 font-medium text-white transition-colors hover:bg-[#0a3d2e]"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            Back to Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6">
