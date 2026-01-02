@@ -9,17 +9,13 @@ import {
   X,
   MessageSquare,
   Clock,
-  Eye,
-  ThumbsUp,
-  ThumbsDown,
-  MoreHorizontal,
-  ChevronDown,
-  Calendar,
-  User,
-  MapPin,
-  AlertCircle,
   CheckCircle,
   XCircle,
+  User,
+  MapPin,
+  Calendar,
+  AlertCircle,
+  Eye,
 } from 'lucide-react';
 
 // Mock reviews data

@@ -197,7 +197,7 @@ export default function CheckInPage() {
         checkInData: formData,
         checkedInAt: new Date().toISOString(),
       };
-      setBooking(mockBookings[booking.confirmationNumber]);
+      setBooking(mockBookings[booking.confirmationNumber] || null);
     }
 
     setSubmitting(false);

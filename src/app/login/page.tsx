@@ -117,7 +117,7 @@ function LoginForm() {
       const demoSession = {
         id: 'demo-user-1',
         email: email,
-        name: email.split('@')[0],
+        name: email.split('@')[0] || email,
         role: selectedRole.id,
         organizationId: selectedOrg.id,
         organizationSlug: selectedOrg.slug,

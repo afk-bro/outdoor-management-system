@@ -1830,7 +1830,7 @@
       "Step 11: Verify new confirmation number generated",
       "Step 12: Verify original booking unchanged"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

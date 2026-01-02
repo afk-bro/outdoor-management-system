@@ -232,6 +232,9 @@ function PhotoLightbox({
 
   const currentPhoto = photos[currentIndex];
 
+  // Guard against undefined photo
+  if (!currentPhoto) return null;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
@@ -999,7 +1002,7 @@ export function Step3ResourceSelect({
                         }}
                       >
                         <img
-                          src={resource.photos.find(p => p.isPrimary)?.url || resource.photos[0].url}
+                          src={resource.photos.find(p => p.isPrimary)?.url || resource.photos[0]?.url || ''}
                           alt={resource.name}
                           className="h-full w-full object-cover transition-transform hover:scale-105"
                         />
@@ -1313,7 +1316,7 @@ export function Step3ResourceSelect({
                       }}
                     >
                       <img
-                        src={resource.photos.find(p => p.isPrimary)?.url || resource.photos[0].url}
+                        src={resource.photos.find(p => p.isPrimary)?.url || resource.photos[0]?.url || ''}
                         alt={resource.name}
                         className="h-full w-full object-cover transition-transform hover:scale-105"
                       />

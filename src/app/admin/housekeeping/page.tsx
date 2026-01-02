@@ -12,13 +12,9 @@ import {
   MapPin,
   User,
   Calendar,
-  Filter,
   Search,
   ChevronDown,
   X,
-  Upload,
-  Image as ImageIcon,
-  Check,
   CircleDot,
   FileImage,
 } from 'lucide-react';
@@ -155,7 +151,7 @@ function StatusBadge({ status }: { status: TaskStatus }) {
 }
 
 export default function HousekeepingPage() {
-  const { settings } = useOrgSettings();
+  useOrgSettings(); // Hook for future settings integration
   const [tasks, setTasks] = useState<HousekeepingTask[]>(mockTasks);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');

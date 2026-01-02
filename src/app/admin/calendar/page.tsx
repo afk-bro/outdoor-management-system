@@ -265,7 +265,7 @@ function CalendarPageContent() {
   };
 
   const handleMapTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
+    if (e.touches.length === 1 && e.touches[0]) {
       setIsDraggingMap(true);
       setDragStart({
         x: e.touches[0].clientX - mapPosition.x,
@@ -275,7 +275,7 @@ function CalendarPageContent() {
   };
 
   const handleMapTouchMove = (e: React.TouchEvent) => {
-    if (isDraggingMap && e.touches.length === 1) {
+    if (isDraggingMap && e.touches.length === 1 && e.touches[0]) {
       setMapPosition({
         x: e.touches[0].clientX - dragStart.x,
         y: e.touches[0].clientY - dragStart.y,
@@ -536,6 +536,8 @@ function CalendarPageContent() {
       endDate: new Date(newBookingForm.endDate),
       status: 'confirmed' as const,
       confirmationNumber: generateConfirmationNumber(),
+      groupId: undefined,
+      isGroupBooking: undefined,
     };
 
     setBookings(prev => [...prev, newBooking]);
@@ -1481,7 +1483,7 @@ function CalendarPageContent() {
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
                               {booking.isGroupBooking && (
-                                <Link2 className="h-3 w-3 mr-1 flex-shrink-0 text-blue-600" title="Group Booking" />
+                                <span title="Group Booking"><Link2 className="h-3 w-3 mr-1 flex-shrink-0 text-blue-600" /></span>
                               )}
                               <span className="truncate flex-1">{booking.guestName}</span>
                               {/* Resize handle on the right edge */}
@@ -1711,7 +1713,7 @@ function CalendarPageContent() {
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
                               {booking.isGroupBooking && (
-                                <Link2 className="h-3 w-3 mr-1 flex-shrink-0 text-blue-600" title="Group Booking" />
+                                <span title="Group Booking"><Link2 className="h-3 w-3 mr-1 flex-shrink-0 text-blue-600" /></span>
                               )}
                               <span className="truncate flex-1">{booking.guestName}</span>
                               {/* Resize handle on the right edge */}
@@ -1901,7 +1903,7 @@ function CalendarPageContent() {
                         >
                           <div className={`font-medium ${colors.text} flex items-center gap-2`}>
                             {booking.isGroupBooking && (
-                              <Link2 className="h-4 w-4 text-blue-600" title="Group Booking" />
+                              <span title="Group Booking"><Link2 className="h-4 w-4 text-blue-600" /></span>
                             )}
                             {booking.guestName}
                           </div>
@@ -2267,7 +2269,7 @@ function CalendarPageContent() {
                           <div className="flex items-center gap-1 overflow-hidden">
                             <GripVertical className="h-3 w-3 flex-shrink-0 text-gray-400" />
                             {booking.isGroupBooking && (
-                              <Link2 className="h-3 w-3 flex-shrink-0 text-blue-600" title="Group Booking" />
+                              <span title="Group Booking"><Link2 className="h-3 w-3 flex-shrink-0 text-blue-600" /></span>
                             )}
                             <span className={`truncate text-xs font-medium ${colors?.text || ''}`}>
                               {booking.guestName}

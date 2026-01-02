@@ -1092,7 +1092,7 @@ function ResourceFormModal({
     }
     // Check for sample photos
     if (resource?.id && samplePhotosByResourceId[resource.id]) {
-      return samplePhotosByResourceId[resource.id];
+      return samplePhotosByResourceId[resource.id] || [];
     }
     return [];
   };
@@ -1104,7 +1104,7 @@ function ResourceFormModal({
     }
     // Check for sample amenities
     if (resource?.id && sampleAmenitiesByResourceId[resource.id]) {
-      return sampleAmenitiesByResourceId[resource.id];
+      return sampleAmenitiesByResourceId[resource.id] || [];
     }
     return [];
   };
@@ -1186,7 +1186,7 @@ function ResourceFormModal({
     const newPhotos = photos.filter(p => p.id !== photoId);
 
     // If we removed the primary photo, make the first remaining photo primary
-    if (photo?.isPrimary && newPhotos.length > 0) {
+    if (photo?.isPrimary && newPhotos.length > 0 && newPhotos[0]) {
       newPhotos[0].isPrimary = true;
     }
 
@@ -1223,7 +1223,9 @@ function ResourceFormModal({
     // Reorder photos
     const newPhotos = [...photos];
     const [dragged] = newPhotos.splice(draggedIdx, 1);
-    newPhotos.splice(targetIdx, 0, dragged);
+    if (dragged) {
+      newPhotos.splice(targetIdx, 0, dragged);
+    }
 
     // Update sort orders
     newPhotos.forEach((p, idx) => {

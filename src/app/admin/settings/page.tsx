@@ -479,7 +479,8 @@ export default function SettingsPage() {
   }, [orgSettings, isInitialized]);
 
   // Handle settings change
-  const handleChange = (key: keyof SettingsType, value: string | number | boolean) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleChange = (key: keyof SettingsType, value: any) => {
     setSettings({ ...settings, [key]: value });
     setSaveStatus('idle');
     // Clear error when field is updated
@@ -2200,12 +2201,12 @@ export default function SettingsPage() {
                     <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-4">
                       <div className="bg-green-500 text-white rounded-2xl rounded-bl-none px-4 py-2 text-sm max-w-xs">
                         {editingSmsTemplate.message
-                          .replace(/\{\{guest_name\}\}/g, sampleData.guest_name)
-                          .replace(/\{\{confirmation_number\}\}/g, sampleData.confirmation_number)
-                          .replace(/\{\{organization_name\}\}/g, sampleData.organization_name)
-                          .replace(/\{\{check_in_date\}\}/g, sampleData.check_in_date)
-                          .replace(/\{\{check_in_time\}\}/g, sampleData.check_in_time)
-                          .replace(/\{\{resource_name\}\}/g, sampleData.resource_name)
+                          .replace(/\{\{guest_name\}\}/g, sampleData.guest_name || '')
+                          .replace(/\{\{confirmation_number\}\}/g, sampleData.confirmation_number || '')
+                          .replace(/\{\{organization_name\}\}/g, sampleData.organization_name || '')
+                          .replace(/\{\{check_in_date\}\}/g, sampleData.check_in_date || '')
+                          .replace(/\{\{check_in_time\}\}/g, sampleData.check_in_time || '')
+                          .replace(/\{\{resource_name\}\}/g, sampleData.resource_name || '')
                         }
                       </div>
                     </div>

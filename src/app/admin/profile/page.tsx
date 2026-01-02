@@ -388,13 +388,6 @@ export default function ProfilePage() {
     }
   };
 
-  // Generate TOTP URI for QR code
-  const getTOTPUri = () => {
-    const issuer = encodeURIComponent('OMS');
-    const account = encodeURIComponent(user?.email || 'user@example.com');
-    return `otpauth://totp/${issuer}:${account}?secret=${tempSecret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
-  };
-
   if (!user) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">

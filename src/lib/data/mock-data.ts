@@ -23,7 +23,7 @@ export interface MockBooking {
   guestEmail: string;
   startDate: Date;
   endDate: Date;
-  status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled' | 'checked_in_online';
   confirmationNumber: string;
   totalAmount?: number;
   paymentStatus?: 'pending' | 'deposit_paid' | 'paid' | 'refunded' | 'pay_on_arrival';
