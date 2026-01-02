@@ -41,6 +41,19 @@ import {
   Sparkles,
   Camera,
   Star,
+  Wifi,
+  Zap,
+  Droplets,
+  ParkingCircle,
+  Flame,
+  TreePine,
+  Dog,
+  Waves,
+  Mountain,
+  Utensils,
+  ShowerHead,
+  Bike,
+  Accessibility,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -55,6 +68,7 @@ const tabs = [
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'photos', name: 'Photos', icon: Camera },
+  { id: 'amenities', name: 'Amenities', icon: Wifi },
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
@@ -190,6 +204,23 @@ Thank you for choosing our campground!`,
   showLightboxNavigation: true,
   thumbnailSize: 'medium' as 'small' | 'medium' | 'large',
   galleryLayout: 'grid' as 'grid' | 'carousel' | 'masonry',
+
+  // Amenities
+  amenities: [
+    { id: 'wifi', name: 'WiFi', icon: 'Wifi', enabled: true },
+    { id: 'electric', name: 'Electric Hookup', icon: 'Zap', enabled: true },
+    { id: 'water', name: 'Water Hookup', icon: 'Droplets', enabled: true },
+    { id: 'parking', name: 'Parking', icon: 'ParkingCircle', enabled: true },
+    { id: 'fire-pit', name: 'Fire Pit', icon: 'Flame', enabled: true },
+    { id: 'shade', name: 'Shaded Area', icon: 'TreePine', enabled: true },
+    { id: 'pet-friendly', name: 'Pet Friendly', icon: 'Dog', enabled: true },
+    { id: 'waterfront', name: 'Waterfront', icon: 'Waves', enabled: true },
+    { id: 'mountain-view', name: 'Mountain View', icon: 'Mountain', enabled: true },
+    { id: 'picnic-table', name: 'Picnic Table', icon: 'Utensils', enabled: true },
+    { id: 'restrooms', name: 'Nearby Restrooms', icon: 'ShowerHead', enabled: true },
+    { id: 'bike-trails', name: 'Bike Trails Access', icon: 'Bike', enabled: true },
+    { id: 'accessible', name: 'ADA Accessible', icon: 'Accessibility', enabled: true },
+  ] as Array<{ id: string; name: string; icon: string; enabled: boolean }>,
 };
 
 type SettingsType = typeof initialSettings;
@@ -3155,6 +3186,162 @@ export default function SettingsPage() {
                     </div>
                   </>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Amenities Tab */}
+          {activeTab === 'amenities' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Amenities Management</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Configure amenities that can be assigned to resources for filtering
+                </p>
+              </div>
+
+              {/* Add New Amenity */}
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-4">
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Add New Amenity</h3>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="text"
+                    placeholder="Amenity name (e.g., Pool)"
+                    className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    id="new-amenity-name"
+                  />
+                  <select
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    id="new-amenity-icon"
+                    defaultValue="Wifi"
+                  >
+                    <option value="Wifi">WiFi</option>
+                    <option value="Zap">Electric</option>
+                    <option value="Droplets">Water</option>
+                    <option value="ParkingCircle">Parking</option>
+                    <option value="Flame">Fire/Heat</option>
+                    <option value="TreePine">Nature/Trees</option>
+                    <option value="Dog">Pets</option>
+                    <option value="Waves">Water/Lake</option>
+                    <option value="Mountain">Mountain</option>
+                    <option value="Utensils">Food/Dining</option>
+                    <option value="ShowerHead">Shower/Bath</option>
+                    <option value="Bike">Bike</option>
+                    <option value="Accessibility">Accessible</option>
+                  </select>
+                  <button
+                    onClick={() => {
+                      const nameInput = document.getElementById('new-amenity-name') as HTMLInputElement;
+                      const iconSelect = document.getElementById('new-amenity-icon') as HTMLSelectElement;
+                      if (nameInput?.value) {
+                        const newAmenity = {
+                          id: nameInput.value.toLowerCase().replace(/\s+/g, '-'),
+                          name: nameInput.value,
+                          icon: iconSelect.value,
+                          enabled: true,
+                        };
+                        handleChange('amenities', [...settings.amenities, newAmenity]);
+                        nameInput.value = '';
+                        toast.success(`Amenity "${newAmenity.name}" added`);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 transition-colors"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              {/* Amenities List */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-medium text-gray-900 dark:text-white">Available Amenities</h3>
+                {settings.amenities.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-600 p-8 text-center">
+                    <Wifi className="mx-auto h-8 w-8 text-gray-400" />
+                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">No amenities configured yet</p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500">Add your first amenity above</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {settings.amenities.map((amenity, index) => {
+                      // Get the icon component
+                      const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+                        Wifi, Zap, Droplets, ParkingCircle, Flame, TreePine, Dog, Waves, Mountain, Utensils, ShowerHead, Bike, Accessibility,
+                      };
+                      const IconComponent = iconMap[amenity.icon] || Wifi;
+
+                      return (
+                        <div
+                          key={amenity.id}
+                          className={`flex items-center justify-between rounded-lg border p-3 ${
+                            amenity.enabled
+                              ? 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
+                              : 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-900 opacity-60'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#06251c]/10 dark:bg-[#06251c]/20">
+                              <IconComponent className="h-5 w-5 text-[#06251c] dark:text-[#d4a574]" />
+                            </div>
+                            <div>
+                              <span className="font-medium text-gray-900 dark:text-white">{amenity.name}</span>
+                              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">({amenity.icon})</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {/* Toggle Enabled */}
+                            <button
+                              onClick={() => {
+                                const updated = settings.amenities.map((a, i) =>
+                                  i === index ? { ...a, enabled: !a.enabled } : a
+                                );
+                                handleChange('amenities', updated);
+                              }}
+                              className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                                amenity.enabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-700'
+                              }`}
+                            >
+                              <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                  amenity.enabled ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                              />
+                            </button>
+                            {/* Delete Button */}
+                            <button
+                              onClick={() => {
+                                const updated = settings.amenities.filter((_, i) => i !== index);
+                                handleChange('amenities', updated);
+                                toast.success(`Amenity "${amenity.name}" removed`);
+                              }}
+                              className="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Info Box */}
+              <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                <div className="flex gap-3">
+                  <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-800 dark:text-blue-300">
+                    <p className="font-medium mb-1">How Amenities Work</p>
+                    <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                      <li>• Add amenities here that can be assigned to resources</li>
+                      <li>• Edit each resource to assign specific amenities</li>
+                      <li>• Guests can filter resources by amenities in the booking wizard</li>
+                      <li>• Amenity icons display on resource cards</li>
+                      <li>• Disabled amenities won&apos;t appear in filters or resource selection</li>
+                    </ul>
+                  </div>
+                </div>
               </div>
             </div>
           )}

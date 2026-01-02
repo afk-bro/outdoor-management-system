@@ -1732,7 +1732,7 @@
       "Step 12: Verify only matching resources shown",
       "Step 13: Verify amenity icons display on resource cards"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

@@ -25,6 +25,19 @@ import {
   GripVertical,
   Star,
   Camera,
+  Wifi,
+  Zap,
+  Droplets,
+  ParkingCircle,
+  Flame,
+  TreePine,
+  Dog,
+  Waves,
+  Mountain,
+  Utensils,
+  ShowerHead,
+  Bike,
+  Accessibility,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
@@ -174,6 +187,13 @@ interface ResourcePhoto {
   sortOrder: number;
 }
 
+interface Amenity {
+  id: string;
+  name: string;
+  icon: string;
+  enabled: boolean;
+}
+
 interface Resource {
   id: string;
   name: string;
@@ -186,6 +206,7 @@ interface Resource {
   isActive: boolean;
   sortOrder: number;
   photos?: ResourcePhoto[];
+  amenities?: string[]; // Array of amenity IDs
 }
 
 // CSV Import types
@@ -202,6 +223,39 @@ interface ImportRow {
   errors: string[];
   isValid: boolean;
 }
+
+// Available amenities (would come from settings in production)
+const availableAmenities: Amenity[] = [
+  { id: 'wifi', name: 'WiFi', icon: 'Wifi', enabled: true },
+  { id: 'electric', name: 'Electric Hookup', icon: 'Zap', enabled: true },
+  { id: 'water', name: 'Water Hookup', icon: 'Droplets', enabled: true },
+  { id: 'parking', name: 'Parking', icon: 'ParkingCircle', enabled: true },
+  { id: 'fire-pit', name: 'Fire Pit', icon: 'Flame', enabled: true },
+  { id: 'shade', name: 'Shaded Area', icon: 'TreePine', enabled: true },
+  { id: 'pet-friendly', name: 'Pet Friendly', icon: 'Dog', enabled: true },
+  { id: 'waterfront', name: 'Waterfront', icon: 'Waves', enabled: true },
+  { id: 'mountain-view', name: 'Mountain View', icon: 'Mountain', enabled: true },
+  { id: 'picnic-table', name: 'Picnic Table', icon: 'Utensils', enabled: true },
+  { id: 'restrooms', name: 'Nearby Restrooms', icon: 'ShowerHead', enabled: true },
+  { id: 'bike-trails', name: 'Bike Trails Access', icon: 'Bike', enabled: true },
+  { id: 'accessible', name: 'ADA Accessible', icon: 'Accessibility', enabled: true },
+];
+
+// Icon mapping for amenities
+const amenityIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Wifi, Zap, Droplets, ParkingCircle, Flame, TreePine, Dog, Waves, Mountain, Utensils, ShowerHead, Bike, Accessibility,
+};
+
+// Sample amenities by resource ID (for demo data)
+const sampleAmenitiesByResourceId: Record<string, string[]> = {
+  '1': ['electric', 'water', 'fire-pit', 'picnic-table', 'restrooms', 'waterfront'], // Site A1
+  '2': ['electric', 'water', 'fire-pit', 'picnic-table', 'shade', 'pet-friendly'], // Site A2
+  '3': ['fire-pit', 'picnic-table', 'mountain-view'], // Site A3
+  '4': ['wifi', 'electric', 'water', 'parking', 'accessible'], // RV-01
+  '5': ['wifi', 'electric', 'water', 'parking'], // RV-02
+  '6': ['wifi', 'electric', 'water', 'parking', 'accessible'], // RV-05
+  '7': ['wifi', 'parking', 'pet-friendly', 'accessible', 'restrooms'], // Pine Cabin
+};
 
 export default function ResourcesPage() {
   // Get current organization from session
@@ -227,6 +281,7 @@ export default function ResourcesPage() {
       isActive: true,
       sortOrder: idx + 1,
       photos: samplePhotosByResourceId[r.id] || [],
+      amenities: sampleAmenitiesByResourceId[r.id] || [],
     }));
   }, [currentOrg.id]);
 
@@ -606,6 +661,30 @@ export default function ResourcesPage() {
                         <div>
                           <div className="font-medium text-gray-900">{resource.name}</div>
                           <div className="text-sm text-gray-500">Code: {resource.code}</div>
+                          {/* Amenity Icons */}
+                          {resource.amenities && resource.amenities.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {resource.amenities.slice(0, 5).map(amenityId => {
+                                const amenity = availableAmenities.find(a => a.id === amenityId);
+                                if (!amenity) return null;
+                                const IconComponent = amenityIconMap[amenity.icon] || Wifi;
+                                return (
+                                  <span
+                                    key={amenityId}
+                                    className="inline-flex items-center justify-center w-5 h-5 rounded bg-gray-100 text-gray-500"
+                                    title={amenity.name}
+                                  >
+                                    <IconComponent className="h-3 w-3" />
+                                  </span>
+                                );
+                              })}
+                              {resource.amenities.length > 5 && (
+                                <span className="text-xs text-gray-400">
+                                  +{resource.amenities.length - 5} more
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -993,7 +1072,7 @@ function ResourceFormModal({
   resourceTypes: { id: string; name: string; icon: string; color: string }[];
 }) {
   const isEdit = !!resource;
-  const [activeTab, setActiveTab] = useState<'details' | 'photos'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'photos' | 'amenities'>('details');
 
   const [formData, setFormData] = useState({
     name: resource?.name || '',
@@ -1018,7 +1097,20 @@ function ResourceFormModal({
     return [];
   };
 
+  // Get initial amenities for this resource
+  const getInitialAmenities = (): string[] => {
+    if (resource?.amenities && resource.amenities.length > 0) {
+      return resource.amenities;
+    }
+    // Check for sample amenities
+    if (resource?.id && sampleAmenitiesByResourceId[resource.id]) {
+      return sampleAmenitiesByResourceId[resource.id];
+    }
+    return [];
+  };
+
   const [photos, setPhotos] = useState<ResourcePhoto[]>(getInitialPhotos());
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(getInitialAmenities());
   const [draggedPhoto, setDraggedPhoto] = useState<string | null>(null);
   const [editingCaption, setEditingCaption] = useState<string | null>(null);
   const [newCaptionText, setNewCaptionText] = useState('');
@@ -1057,11 +1149,21 @@ function ResourceFormModal({
         ...resource,
         ...formData,
         photos: photos,
+        amenities: selectedAmenities,
       });
     } else {
-      onSave({ ...formData, photos: photos });
+      onSave({ ...formData, photos: photos, amenities: selectedAmenities });
     }
     toast.success(isEdit ? 'Resource updated successfully' : 'Resource created successfully');
+  };
+
+  // Toggle amenity selection
+  const toggleAmenity = (amenityId: string) => {
+    setSelectedAmenities(prev =>
+      prev.includes(amenityId)
+        ? prev.filter(id => id !== amenityId)
+        : [...prev, amenityId]
+    );
   };
 
   // Photo management functions
@@ -1197,6 +1299,23 @@ function ResourceFormModal({
                 {photos.length > 0 && (
                   <span className="bg-gray-200 text-gray-600 text-xs px-1.5 py-0.5 rounded-full">
                     {photos.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('amenities')}
+                className={`pb-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
+                  activeTab === 'amenities'
+                    ? 'border-[#06251c] text-[#06251c]'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                <Wifi className="h-4 w-4" />
+                Amenities
+                {selectedAmenities.length > 0 && (
+                  <span className="bg-gray-200 text-gray-600 text-xs px-1.5 py-0.5 rounded-full">
+                    {selectedAmenities.length}
                   </span>
                 )}
               </button>
@@ -1474,6 +1593,71 @@ function ResourceFormModal({
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Amenities Tab */}
+          {activeTab === 'amenities' && (
+            <div className="px-6 py-4 max-h-[60vh] overflow-y-auto">
+              <div className="mb-4">
+                <h3 className="font-medium text-gray-900">Select Amenities</h3>
+                <p className="text-sm text-gray-500">
+                  Choose the amenities available at this resource. These will be displayed to guests and used for filtering.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {availableAmenities.filter(a => a.enabled).map((amenity) => {
+                  const IconComponent = amenityIconMap[amenity.icon] || Wifi;
+                  const isSelected = selectedAmenities.includes(amenity.id);
+
+                  return (
+                    <button
+                      key={amenity.id}
+                      type="button"
+                      onClick={() => toggleAmenity(amenity.id)}
+                      className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all ${
+                        isSelected
+                          ? 'border-[#06251c] bg-[#06251c]/5'
+                          : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                      }`}
+                    >
+                      <div className={`flex items-center justify-center w-8 h-8 rounded-lg ${
+                        isSelected ? 'bg-[#06251c] text-white' : 'bg-gray-100 text-gray-500'
+                      }`}>
+                        <IconComponent className="h-4 w-4" />
+                      </div>
+                      <span className={`text-sm font-medium ${
+                        isSelected ? 'text-[#06251c]' : 'text-gray-700'
+                      }`}>
+                        {amenity.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedAmenities.length > 0 && (
+                <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+                  <p className="text-xs text-gray-500 mb-2">Selected amenities:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedAmenities.map(amenityId => {
+                      const amenity = availableAmenities.find(a => a.id === amenityId);
+                      if (!amenity) return null;
+                      const IconComponent = amenityIconMap[amenity.icon] || Wifi;
+                      return (
+                        <span
+                          key={amenityId}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#06251c]/10 text-[#06251c] text-xs font-medium"
+                        >
+                          <IconComponent className="h-3 w-3" />
+                          {amenity.name}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>

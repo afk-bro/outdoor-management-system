@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Check, MapPin, Users, AlertCircle, Sparkles, Clock, Bell, CheckCircle2, Mail, Phone, User, Users2, Tag, Link2, Camera, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, MapPin, Users, AlertCircle, Sparkles, Clock, Bell, CheckCircle2, Mail, Phone, User, Users2, Tag, Link2, Camera, X, ChevronLeft, ChevronRight, Wifi, Zap, Droplets, ParkingCircle, Flame, TreePine, Dog, Waves, Mountain, Utensils, ShowerHead, Bike, Accessibility, Filter } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
@@ -18,6 +18,36 @@ interface ResourcePhoto {
   caption: string;
   isPrimary: boolean;
 }
+
+// Amenity interface
+interface Amenity {
+  id: string;
+  name: string;
+  icon: string;
+  enabled: boolean;
+}
+
+// Available amenities for filtering
+const availableAmenities: Amenity[] = [
+  { id: 'wifi', name: 'WiFi', icon: 'Wifi', enabled: true },
+  { id: 'electric', name: 'Electric Hookup', icon: 'Zap', enabled: true },
+  { id: 'water', name: 'Water Hookup', icon: 'Droplets', enabled: true },
+  { id: 'parking', name: 'Parking', icon: 'ParkingCircle', enabled: true },
+  { id: 'fire-pit', name: 'Fire Pit', icon: 'Flame', enabled: true },
+  { id: 'shade', name: 'Shaded Area', icon: 'TreePine', enabled: true },
+  { id: 'pet-friendly', name: 'Pet Friendly', icon: 'Dog', enabled: true },
+  { id: 'waterfront', name: 'Waterfront', icon: 'Waves', enabled: true },
+  { id: 'mountain-view', name: 'Mountain View', icon: 'Mountain', enabled: true },
+  { id: 'picnic-table', name: 'Picnic Table', icon: 'Utensils', enabled: true },
+  { id: 'restrooms', name: 'Nearby Restrooms', icon: 'ShowerHead', enabled: true },
+  { id: 'bike-trails', name: 'Bike Trails Access', icon: 'Bike', enabled: true },
+  { id: 'accessible', name: 'ADA Accessible', icon: 'Accessibility', enabled: true },
+];
+
+// Icon mapping for amenities
+const amenityIconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Wifi, Zap, Droplets, ParkingCircle, Flame, TreePine, Dog, Waves, Mountain, Utensils, ShowerHead, Bike, Accessibility,
+};
 
 // Group discount percentage for booking 3+ resources
 const GROUP_DISCOUNT_PERCENT = 10;
@@ -36,6 +66,7 @@ const mockResources = [
     attributes: { location: 'Lakefront', shade: 'Partial', size: 'Large' },
     imageUrl: null,
     isAvailable: true,
+    amenities: ['electric', 'water', 'fire-pit', 'picnic-table', 'restrooms', 'waterfront'],
     photos: [
       { id: 'p1', url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=800', caption: 'Lakefront tent site with beautiful views', isPrimary: true },
       { id: 'p2', url: 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?w=800', caption: 'Fire pit area for evening gatherings', isPrimary: false },
@@ -52,6 +83,7 @@ const mockResources = [
     attributes: { location: 'Forest', shade: 'Full', size: 'Medium' },
     imageUrl: null,
     isAvailable: true,
+    amenities: ['electric', 'water', 'fire-pit', 'picnic-table', 'shade', 'pet-friendly'],
     photos: [
       { id: 'p4', url: 'https://images.unsplash.com/photo-1533873984035-25970ab07461?w=800', caption: 'Shaded forest campsite', isPrimary: true },
       { id: 'p5', url: 'https://images.unsplash.com/photo-1445308394109-4ec2920981b1?w=800', caption: 'Hiking trail access nearby', isPrimary: false },
@@ -67,6 +99,7 @@ const mockResources = [
     attributes: { location: 'Meadow', shade: 'None', size: 'Large' },
     imageUrl: null,
     isAvailable: false, // Not available - shows as unavailable
+    amenities: ['fire-pit', 'picnic-table', 'mountain-view'],
     photos: [
       { id: 'p11', url: 'https://images.unsplash.com/photo-1487730116445-4e6e8e6c44e3?w=800', caption: 'Spacious meadow site', isPrimary: true },
     ] as ResourcePhoto[],
@@ -82,6 +115,7 @@ const mockResources = [
     attributes: { hookups: 'Full', length: 45, pullThrough: true },
     imageUrl: null,
     isAvailable: true,
+    amenities: ['wifi', 'electric', 'water', 'parking', 'accessible'],
     photos: [
       { id: 'p6', url: 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?w=800', caption: 'Pull-through RV site with full hookups', isPrimary: true },
       { id: 'p7', url: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=800', caption: 'Spacious paved pad for large RVs', isPrimary: false },
@@ -97,6 +131,7 @@ const mockResources = [
     attributes: { hookups: 'Full', length: 35, pullThrough: false },
     imageUrl: null,
     isAvailable: true,
+    amenities: ['wifi', 'electric', 'water', 'parking'],
     photos: [
       { id: 'p13', url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=800', caption: 'Back-in RV site with trees', isPrimary: true },
     ] as ResourcePhoto[],
@@ -111,6 +146,7 @@ const mockResources = [
     attributes: { hookups: 'Full', length: 50, pullThrough: true, premium: true },
     imageUrl: null,
     isAvailable: true,
+    amenities: ['wifi', 'electric', 'water', 'parking', 'accessible', 'pet-friendly'],
     photos: [] as ResourcePhoto[],
   },
   // Rustic Cabins
@@ -121,6 +157,7 @@ const mockResources = [
     code: 'CB1',
     capacity: 4,
     basePrice: 95,
+    amenities: ['wifi', 'parking', 'mountain-view', 'restrooms'],
     attributes: { bedrooms: 1, bathrooms: 1, view: 'Mountain' },
     imageUrl: null,
     isAvailable: true,
@@ -137,6 +174,7 @@ const mockResources = [
     code: 'CB2',
     capacity: 6,
     basePrice: 125,
+    amenities: ['wifi', 'parking', 'waterfront', 'pet-friendly', 'accessible', 'restrooms'],
     attributes: { bedrooms: 2, bathrooms: 1, view: 'Lake' },
     imageUrl: null,
     isAvailable: true,
@@ -308,6 +346,24 @@ export function Step3ResourceSelect({
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [lightboxResourceName, setLightboxResourceName] = useState('');
 
+  // Amenity filter state
+  const [showAmenityFilter, setShowAmenityFilter] = useState(false);
+  const [selectedAmenityFilters, setSelectedAmenityFilters] = useState<string[]>([]);
+
+  // Toggle amenity filter
+  const toggleAmenityFilter = (amenityId: string) => {
+    setSelectedAmenityFilters(prev =>
+      prev.includes(amenityId)
+        ? prev.filter(id => id !== amenityId)
+        : [...prev, amenityId]
+    );
+  };
+
+  // Clear all amenity filters
+  const clearAmenityFilters = () => {
+    setSelectedAmenityFilters([]);
+  };
+
   // Open lightbox for a resource
   const openLightbox = (resource: typeof mockResources[0], photoIndex = 0) => {
     if (resource.photos && resource.photos.length > 0) {
@@ -331,6 +387,14 @@ export function Step3ResourceSelect({
 
   // Get available resources (for normal flow)
   const availableResources = allResources.filter((r) => r.isAvailable);
+
+  // Apply amenity filtering
+  const filteredResources = availableResources.filter((r) => {
+    if (selectedAmenityFilters.length === 0) return true;
+    return selectedAmenityFilters.every(amenityId =>
+      r.amenities?.includes(amenityId)
+    );
+  });
 
   // Determine if all resources are unavailable (fully booked)
   const isFullyBooked = isFullyBookedTest || (allResources.length > 0 && availableResources.length === 0);
@@ -894,7 +958,7 @@ export function Step3ResourceSelect({
             Available {config.labels.resourcePlural}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2">
-            {availableResources.map((resource) => {
+            {filteredResources.map((resource) => {
               const isSelected = (bookingState.selectedResourceIds || []).includes(resource.id);
               const pricing = calculatePrice(resource.basePrice);
 
@@ -970,6 +1034,31 @@ export function Step3ResourceSelect({
                     <span>Up to {resource.capacity} {config.labels.guestPlural.toLowerCase()}</span>
                   </div>
 
+                  {/* Amenities */}
+                  {resource.amenities && resource.amenities.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {resource.amenities.slice(0, 4).map(amenityId => {
+                        const amenity = availableAmenities.find(a => a.id === amenityId);
+                        if (!amenity) return null;
+                        const IconComponent = amenityIconMap[amenity.icon] || Wifi;
+                        return (
+                          <span
+                            key={amenityId}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs"
+                            title={amenity.name}
+                          >
+                            <IconComponent className="h-3 w-3" />
+                          </span>
+                        );
+                      })}
+                      {resource.amenities.length > 4 && (
+                        <span className="text-xs text-gray-400">
+                          +{resource.amenities.length - 4}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {/* Pricing */}
                   <div className="mt-4 border-t border-gray-100 dark:border-gray-700 pt-4">
                     <div className="flex items-baseline justify-between">
@@ -994,7 +1083,7 @@ export function Step3ResourceSelect({
         </div>
 
         {/* No Resources Available */}
-        {availableResources.length === 0 && (
+        {filteredResources.length === 0 && (
           <div className="mt-8 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-8 text-center">
             <MapPin className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-4 font-semibold text-gray-900 dark:text-white">No {config.labels.resourcePlural.toLowerCase()} available</h3>
@@ -1049,6 +1138,66 @@ export function Step3ResourceSelect({
           {errors.resourceId}
         </div>
       )}
+
+      {/* Amenity Filter */}
+      <div className="mt-6">
+        <button
+          type="button"
+          onClick={() => setShowAmenityFilter(!showAmenityFilter)}
+          className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+        >
+          <Filter className="h-4 w-4" />
+          Filter by amenities
+          {selectedAmenityFilters.length > 0 && (
+            <span className="ml-1 inline-flex items-center justify-center rounded-full bg-[var(--org-primary)] text-white text-xs px-2 py-0.5">
+              {selectedAmenityFilters.length}
+            </span>
+          )}
+        </button>
+
+        {showAmenityFilter && (
+          <div className="mt-3 p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Select amenities to filter</span>
+              {selectedAmenityFilters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAmenityFilters}
+                  className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {availableAmenities.filter(a => a.enabled).map((amenity) => {
+                const IconComponent = amenityIconMap[amenity.icon] || Wifi;
+                const isActive = selectedAmenityFilters.includes(amenity.id);
+                return (
+                  <button
+                    key={amenity.id}
+                    type="button"
+                    onClick={() => toggleAmenityFilter(amenity.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-[var(--org-primary)] text-white'
+                        : 'bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                    }`}
+                  >
+                    <IconComponent className="h-3.5 w-3.5" />
+                    {amenity.name}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedAmenityFilters.length > 0 && (
+              <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                Showing {filteredResources.length} of {availableResources.length} resources
+              </p>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Any Available Option */}
       <div className="mt-8">
@@ -1108,9 +1257,14 @@ export function Step3ResourceSelect({
       <div className="mt-6">
         <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
           Or choose a specific {config.labels.resourceSingular.toLowerCase()}
+          {selectedAmenityFilters.length > 0 && (
+            <span className="ml-2 text-xs font-normal">
+              ({filteredResources.length} of {availableResources.length} match)
+            </span>
+          )}
         </h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {allResources.map((resource) => {
+          {filteredResources.map((resource) => {
             const isSelected = bookingState.resourceId === resource.id && !bookingState.anyAvailable;
             const isDisabled = !resource.isAvailable;
             const pricing = calculatePrice(resource.basePrice);
@@ -1193,6 +1347,32 @@ export function Step3ResourceSelect({
                   <Users className="h-4 w-4" />
                   <span>Up to {resource.capacity} {config.labels.guestPlural.toLowerCase()}</span>
                 </div>
+
+                {/* Amenities */}
+                {resource.amenities && resource.amenities.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {resource.amenities.slice(0, 5).map(amenityId => {
+                      const amenity = availableAmenities.find(a => a.id === amenityId);
+                      if (!amenity) return null;
+                      const IconComponent = amenityIconMap[amenity.icon] || Wifi;
+                      return (
+                        <span
+                          key={amenityId}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs"
+                          title={amenity.name}
+                        >
+                          <IconComponent className="h-3 w-3" />
+                          <span className="hidden sm:inline">{amenity.name}</span>
+                        </span>
+                      );
+                    })}
+                    {resource.amenities.length > 5 && (
+                      <span className="text-xs text-gray-400">
+                        +{resource.amenities.length - 5} more
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Pricing */}
                 <div className="mt-4 border-t border-gray-100 dark:border-gray-700 pt-4">
