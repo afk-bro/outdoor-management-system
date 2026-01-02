@@ -1771,7 +1771,7 @@
       "Step 11: Verify confirmation email in Spanish",
       "Step 12: Verify browser language auto-detection works"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

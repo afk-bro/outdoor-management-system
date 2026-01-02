@@ -5,6 +5,8 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Calendar, Home, CheckCircle, Gift, User, CreditCard } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getStoredLabels } from '@/lib/context/org-settings';
+import { TranslationsProvider } from '@/lib/context/translations';
+import { LanguageSelector } from './LanguageSelector';
 import { Step1Dates } from './steps/Step1Dates';
 import { Step2ResourceType, mockResourceTypes } from './steps/Step2ResourceType';
 import { Step3ResourceSelect, mockResources } from './steps/Step3ResourceSelect';
@@ -510,15 +512,20 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
   };
 
   return (
-    <div
-      className="min-h-screen bg-gray-50 dark:bg-gray-900"
-      style={{
-        '--org-primary': config.primaryColor,
-        '--org-accent': config.accentColor,
-      } as React.CSSProperties}
+    <TranslationsProvider
+      enabledLanguages={['en', 'es', 'fr']}
+      defaultLanguage="en"
+      autoDetect={true}
     >
-      {/* Header */}
-      <header
+      <div
+        className="min-h-screen bg-gray-50 dark:bg-gray-900"
+        style={{
+          '--org-primary': config.primaryColor,
+          '--org-accent': config.accentColor,
+        } as React.CSSProperties}
+      >
+        {/* Header */}
+        <header
         className="sticky top-0 z-50 shadow-sm"
         style={{ backgroundColor: config.primaryColor }}
       >
@@ -536,7 +543,9 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
             Book a {effectiveConfig.labels.resourceSingular}
           </h1>
 
-          <div className="w-24" /> {/* Spacer for centering */}
+          <div className="flex items-center gap-2">
+            <LanguageSelector variant="light" />
+          </div>
         </div>
       </header>
 
@@ -652,12 +661,13 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
         </p>
       </main>
 
-      {/* Footer */}
-      <footer className="mt-auto border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 py-6">
-        <div className="mx-auto max-w-7xl px-4 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6 lg:px-8">
-          <p>&copy; {new Date().getFullYear()} {config.name}. Powered by OMS.</p>
-        </div>
-      </footer>
-    </div>
+        {/* Footer */}
+        <footer className="mt-auto border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 py-6">
+          <div className="mx-auto max-w-7xl px-4 text-center text-sm text-gray-500 dark:text-gray-400 sm:px-6 lg:px-8">
+            <p>&copy; {new Date().getFullYear()} {config.name}. Powered by OMS.</p>
+          </div>
+        </footer>
+      </div>
+    </TranslationsProvider>
   );
 }

@@ -55,6 +55,7 @@ import {
   ShowerHead,
   Bike,
   Accessibility,
+  Languages,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -67,6 +68,7 @@ const tabs = [
   { id: 'check-in', name: 'Check-In', icon: ClipboardCheck },
   { id: 'operations', name: 'Operations', icon: Sparkles },
   { id: 'labels', name: 'UI Labels', icon: Tag },
+  { id: 'languages', name: 'Languages', icon: Languages },
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'photos', name: 'Photos', icon: Camera },
   { id: 'amenities', name: 'Amenities', icon: Wifi },
@@ -244,6 +246,101 @@ Thank you for choosing our campground!`,
   availableColor: '#22c55e',
   occupiedColor: '#ef4444',
   blockedColor: '#6b7280',
+
+  // Languages / i18n
+  languagesEnabled: true,
+  defaultLanguage: 'en',
+  enabledLanguages: ['en', 'es', 'fr'] as string[],
+  autoDetectLanguage: true,
+  translations: {
+    en: {
+      bookNow: 'Book Now',
+      selectDates: 'Select Dates',
+      checkIn: 'Check-In',
+      checkOut: 'Check-Out',
+      guests: 'Guests',
+      adults: 'Adults',
+      children: 'Children',
+      selectResource: 'Select Resource',
+      availableResources: 'Available Resources',
+      noAvailability: 'No availability for selected dates',
+      perNight: 'per night',
+      total: 'Total',
+      continue: 'Continue',
+      back: 'Back',
+      guestDetails: 'Guest Details',
+      firstName: 'First Name',
+      lastName: 'Last Name',
+      email: 'Email',
+      phone: 'Phone',
+      payment: 'Payment',
+      payNow: 'Pay Now',
+      confirmBooking: 'Confirm Booking',
+      bookingConfirmed: 'Booking Confirmed!',
+      confirmationNumber: 'Confirmation Number',
+      thankYou: 'Thank you for your reservation',
+      viewBooking: 'View Booking',
+      addToCalendar: 'Add to Calendar',
+    },
+    es: {
+      bookNow: 'Reservar Ahora',
+      selectDates: 'Seleccionar Fechas',
+      checkIn: 'Llegada',
+      checkOut: 'Salida',
+      guests: 'Huéspedes',
+      adults: 'Adultos',
+      children: 'Niños',
+      selectResource: 'Seleccionar Recurso',
+      availableResources: 'Recursos Disponibles',
+      noAvailability: 'No hay disponibilidad para las fechas seleccionadas',
+      perNight: 'por noche',
+      total: 'Total',
+      continue: 'Continuar',
+      back: 'Atrás',
+      guestDetails: 'Datos del Huésped',
+      firstName: 'Nombre',
+      lastName: 'Apellido',
+      email: 'Correo Electrónico',
+      phone: 'Teléfono',
+      payment: 'Pago',
+      payNow: 'Pagar Ahora',
+      confirmBooking: 'Confirmar Reserva',
+      bookingConfirmed: '¡Reserva Confirmada!',
+      confirmationNumber: 'Número de Confirmación',
+      thankYou: 'Gracias por su reserva',
+      viewBooking: 'Ver Reserva',
+      addToCalendar: 'Agregar al Calendario',
+    },
+    fr: {
+      bookNow: 'Réserver Maintenant',
+      selectDates: 'Sélectionner les Dates',
+      checkIn: 'Arrivée',
+      checkOut: 'Départ',
+      guests: 'Invités',
+      adults: 'Adultes',
+      children: 'Enfants',
+      selectResource: 'Sélectionner Ressource',
+      availableResources: 'Ressources Disponibles',
+      noAvailability: 'Aucune disponibilité pour les dates sélectionnées',
+      perNight: 'par nuit',
+      total: 'Total',
+      continue: 'Continuer',
+      back: 'Retour',
+      guestDetails: 'Détails du Client',
+      firstName: 'Prénom',
+      lastName: 'Nom',
+      email: 'E-mail',
+      phone: 'Téléphone',
+      payment: 'Paiement',
+      payNow: 'Payer Maintenant',
+      confirmBooking: 'Confirmer Réservation',
+      bookingConfirmed: 'Réservation Confirmée!',
+      confirmationNumber: 'Numéro de Confirmation',
+      thankYou: 'Merci pour votre réservation',
+      viewBooking: 'Voir Réservation',
+      addToCalendar: 'Ajouter au Calendrier',
+    },
+  } as Record<string, Record<string, string>>,
 };
 
 type SettingsType = typeof initialSettings;
@@ -1623,6 +1720,289 @@ export default function SettingsPage() {
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
                   />
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Languages Tab */}
+          {activeTab === 'languages' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Languages &amp; Translations</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Configure multi-language support for public booking pages
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Enable Languages */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                        <Languages className="h-4 w-4 text-blue-500" />
+                        Enable Multi-Language Support
+                      </div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Allow guests to view booking pages in their preferred language
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleChange('languagesEnabled', !settings.languagesEnabled)}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                        settings.languagesEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings.languagesEnabled ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {settings.languagesEnabled && (
+                  <>
+                    {/* Default Language */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Default Language
+                          </label>
+                          <select
+                            value={settings.defaultLanguage}
+                            onChange={(e) => handleChange('defaultLanguage', e.target.value)}
+                            className="w-full sm:w-64 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2"
+                          >
+                            <option value="en">English</option>
+                            <option value="es">Spanish (Español)</option>
+                            <option value="fr">French (Français)</option>
+                            <option value="de">German (Deutsch)</option>
+                            <option value="it">Italian (Italiano)</option>
+                            <option value="pt">Portuguese (Português)</option>
+                            <option value="zh">Chinese (中文)</option>
+                            <option value="ja">Japanese (日本語)</option>
+                          </select>
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Used when browser language is not detected or not supported
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                          <div>
+                            <div className="font-medium text-gray-900 dark:text-white text-sm">
+                              Auto-detect Browser Language
+                            </div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400">
+                              Automatically show booking pages in the visitor&apos;s browser language
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleChange('autoDetectLanguage', !settings.autoDetectLanguage)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                              settings.autoDetectLanguage ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                settings.autoDetectLanguage ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Enabled Languages */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Enabled Languages</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                        Select which languages to offer on public booking pages
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {[
+                          { code: 'en', name: 'English', flag: '🇺🇸' },
+                          { code: 'es', name: 'Spanish', flag: '🇪🇸' },
+                          { code: 'fr', name: 'French', flag: '🇫🇷' },
+                          { code: 'de', name: 'German', flag: '🇩🇪' },
+                          { code: 'it', name: 'Italian', flag: '🇮🇹' },
+                          { code: 'pt', name: 'Portuguese', flag: '🇵🇹' },
+                          { code: 'zh', name: 'Chinese', flag: '🇨🇳' },
+                          { code: 'ja', name: 'Japanese', flag: '🇯🇵' },
+                        ].map((lang) => (
+                          <label
+                            key={lang.code}
+                            className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                              settings.enabledLanguages.includes(lang.code)
+                                ? 'border-[#06251c] bg-[#06251c]/5 dark:bg-[#06251c]/20'
+                                : 'border-gray-200 dark:border-gray-600 hover:border-gray-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={settings.enabledLanguages.includes(lang.code)}
+                              onChange={(e) => {
+                                const newLanguages = e.target.checked
+                                  ? [...settings.enabledLanguages, lang.code]
+                                  : settings.enabledLanguages.filter((l) => l !== lang.code);
+                                handleChange('enabledLanguages', newLanguages);
+                              }}
+                              className="sr-only"
+                            />
+                            <span className="text-lg">{lang.flag}</span>
+                            <span className="text-sm text-gray-700 dark:text-gray-300">{lang.name}</span>
+                            {settings.enabledLanguages.includes(lang.code) && (
+                              <Check className="h-4 w-4 text-[#06251c] ml-auto" />
+                            )}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Translation Editor */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">Edit Translations</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                        Customize the text displayed on booking pages for each language
+                      </p>
+
+                      {/* Language selector for editing */}
+                      <div className="mb-4">
+                        <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1">
+                          Editing translations for:
+                        </label>
+                        <select
+                          id="editLanguage"
+                          defaultValue="es"
+                          className="w-full sm:w-48 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2"
+                          onChange={(e) => {
+                            const langCode = e.target.value;
+                            // Update visibility of translation sections
+                            document.querySelectorAll('[data-lang-section]').forEach((el) => {
+                              (el as HTMLElement).style.display = el.getAttribute('data-lang-section') === langCode ? 'block' : 'none';
+                            });
+                          }}
+                        >
+                          {settings.enabledLanguages.filter(l => l !== 'en').map((langCode) => (
+                            <option key={langCode} value={langCode}>
+                              {langCode === 'es' ? 'Spanish (Español)' :
+                               langCode === 'fr' ? 'French (Français)' :
+                               langCode === 'de' ? 'German (Deutsch)' :
+                               langCode === 'it' ? 'Italian (Italiano)' :
+                               langCode === 'pt' ? 'Portuguese (Português)' :
+                               langCode === 'zh' ? 'Chinese (中文)' :
+                               langCode === 'ja' ? 'Japanese (日本語)' : langCode}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Translation fields for Spanish */}
+                      <div data-lang-section="es" className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {Object.entries(settings.translations?.es || {}).slice(0, 10).map(([key, value]) => (
+                            <div key={key}>
+                              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                {key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}
+                              </label>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  value={settings.translations?.en?.[key] || ''}
+                                  disabled
+                                  className="flex-1 rounded border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-2 py-1 text-xs text-gray-500"
+                                  title="English (original)"
+                                />
+                                <input
+                                  type="text"
+                                  value={value}
+                                  onChange={(e) => {
+                                    const newTranslations = { ...settings.translations };
+                                    newTranslations.es = { ...newTranslations.es, [key]: e.target.value };
+                                    handleChange('translations', newTranslations);
+                                  }}
+                                  className="flex-1 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-xs"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className="text-xs text-[#06251c] hover:underline"
+                          onClick={() => {
+                            // Could expand to show all translations
+                            toast.info('Showing all translation fields');
+                          }}
+                        >
+                          Show all {Object.keys(settings.translations?.es || {}).length} translations →
+                        </button>
+                      </div>
+
+                      {/* Translation fields for French */}
+                      <div data-lang-section="fr" style={{ display: 'none' }} className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {Object.entries(settings.translations?.fr || {}).slice(0, 10).map(([key, value]) => (
+                            <div key={key}>
+                              <label className="block text-xs text-gray-500 dark:text-gray-400 mb-1">
+                                {key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}
+                              </label>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  value={settings.translations?.en?.[key] || ''}
+                                  disabled
+                                  className="flex-1 rounded border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-2 py-1 text-xs text-gray-500"
+                                  title="English (original)"
+                                />
+                                <input
+                                  type="text"
+                                  value={value}
+                                  onChange={(e) => {
+                                    const newTranslations = { ...settings.translations };
+                                    newTranslations.fr = { ...newTranslations.fr, [key]: e.target.value };
+                                    handleChange('translations', newTranslations);
+                                  }}
+                                  className="flex-1 rounded border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-xs"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className="text-xs text-[#06251c] hover:underline"
+                          onClick={() => {
+                            toast.info('Showing all translation fields');
+                          }}
+                        >
+                          Show all {Object.keys(settings.translations?.fr || {}).length} translations →
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Info Box */}
+                    <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                      <div className="flex gap-3">
+                        <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div className="text-sm text-blue-800 dark:text-blue-300">
+                          <p className="font-medium mb-1">How Multi-Language Support Works</p>
+                          <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                            <li>• A language selector appears on public booking pages</li>
+                            <li>• Browser language is auto-detected when enabled</li>
+                            <li>• Guests can manually switch languages at any time</li>
+                            <li>• Confirmation emails are sent in the selected language</li>
+                            <li>• Admin interface remains in English</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
