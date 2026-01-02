@@ -1246,7 +1246,7 @@
       "Step 9: Verify check-in instructions are included",
       "Step 10: Verify reminder is not sent again"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
