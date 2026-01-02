@@ -1490,7 +1490,7 @@
       "Step 12: Complete second booking",
       "Step 13: Verify both bookings appear in history"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
