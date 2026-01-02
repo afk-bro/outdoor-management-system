@@ -5679,3 +5679,122 @@ Successfully implemented year-over-year comparison functionality for business an
 3. Test #99: Resource amenities management and filtering
 4. Test #100: Map view for resource layout and spatial visualization
 5. Test #101: Multi-language support (i18n) for public booking pages
+
+---
+
+## Session 26: Guest Reviews and Feedback Collection
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### 1. Added Reviews Settings Tab in Admin
+- Added Reviews tab to Settings page between Promo Codes and Users
+- Added Star icon to imports
+- Added review settings to initialSettings:
+  - reviewsEnabled: boolean toggle
+  - reviewRequestDays: 1 day after checkout
+  - requireApproval: moderation setting
+  - allowAnonymous: anonymous posting option
+  - reviewCategories: array with Cleanliness, Location, Value, Staff, Amenities
+  - reviewMinLength: 50 characters minimum
+  - reviewMaxLength: 1000 characters maximum
+  - displayAverageRating: boolean
+  - displayReviewCount: boolean
+- Complete Reviews tab UI with sections:
+  - Enable Guest Reviews toggle
+  - Review Request Timing settings
+  - Review Moderation options
+  - Rating Categories grid
+  - Written Review Requirements
+  - Display Settings
+
+#### 2. Created Guest Review Submission Page
+- Created /src/app/org/[slug]/review/[token]/page.tsx
+- Features:
+  - StarRating interactive component with hover states
+  - Booking summary display (resource, dates, guest name, confirmation)
+  - Overall Rating selector (1-5 stars, large size)
+  - Category Ratings grid (5 categories)
+  - Written Review textarea with character validation
+  - Display Name input with anonymous option
+  - Form validation (minimum 50 characters)
+  - Loading, error, and success states
+  - Mock booking data for demo
+- Fixed Tailwind v4 layout bug:
+  - Issue: max-w-2xl resolving to 48px instead of 672px
+  - Cause: Tailwind v4 uses --spacing-2xl variable (3rem) for max-width
+  - Fix: Changed to explicit max-w-[672px] with arbitrary value syntax
+
+#### 3. Created Admin Reviews Management Page
+- Created /src/app/admin/reviews/page.tsx
+- Features:
+  - Stats cards: Average Rating, Pending, Approved, Total Reviews
+  - Search reviews by guest name, resource, confirmation, text
+  - Filter by status (All, Pending, Approved, Rejected)
+  - Review cards with:
+    - Guest info with avatar placeholder
+    - Status badges (Pending, Approved, Rejected)
+    - Overall star rating display
+    - Booking details (resource, dates, confirmation)
+    - Full review text
+    - Category ratings breakdown
+    - Management response display
+    - Rejection reason display
+  - Actions:
+    - Approve button (changes status, updates stats)
+    - Reject button (changes status)
+    - Respond button (opens modal)
+    - View Booking button
+  - Response modal with review preview and textarea
+  - Mock data with 4 sample reviews in various states
+
+#### 4. Added Reviews Navigation Item
+- Added Star icon to admin layout imports
+- Added Reviews navigation item to sidebar
+- Positioned after Reports, before Settings
+- Route: /admin/reviews
+
+#### 5. Added Max-Width CSS Variables
+- Added to globals.css @theme block:
+  - --width-xs through --width-7xl
+  - Values from 20rem (320px) to 80rem (1280px)
+- Provides consistent max-width scale for future use
+
+### Files Created:
+- src/app/org/[slug]/review/[token]/page.tsx - Guest review submission page
+- src/app/admin/reviews/page.tsx - Admin reviews management page
+
+### Files Modified:
+- src/app/admin/settings/page.tsx - Added Reviews tab and settings
+- src/app/admin/layout.tsx - Added Reviews navigation item
+- src/app/globals.css - Added max-width CSS variables
+- feature_list.json - Marked test #97 as passing
+
+### Testing Results:
+- Settings > Reviews tab visible and configurable
+- Guest review submission page loads correctly
+- Star rating selection works with hover effects
+- Form validation enforces minimum 50 characters
+- Review submission shows confirmation page
+- Admin reviews page displays all reviews
+- Approve/Reject buttons update status and stats
+- Respond modal opens and closes properly
+- Reviews navigation item visible in sidebar
+
+### Current Status:
+- **95/175 tests passing** (~54%)
+- Test #97: Guest reviews and feedback collection - COMPLETE
+
+### Technical Notes:
+- Tailwind v4 max-width utilities use spacing variables, not traditional rem values
+- Use explicit pixel values like max-w-[672px] for precise widths
+- Star ratings use fill and text colors for filled/empty states
+- Modal uses fixed positioning with z-50 and backdrop blur
+
+### Next Steps for Future Sessions:
+1. Test #98: Resource photo gallery with multiple images and ordering
+2. Test #99: Resource amenities management and filtering
+3. Test #100: Map view for resource layout and spatial visualization
+4. Test #101: Multi-language support (i18n) for public booking pages
+5. Test #102: Guest return visit frequency tracking

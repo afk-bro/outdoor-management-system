@@ -40,6 +40,7 @@ import {
   CheckCircle2,
   Sparkles,
   Camera,
+  Star,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -59,6 +60,7 @@ const tabs = [
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
   { id: 'booking-sources', name: 'Booking Sources', icon: Target, isLink: true, href: '/admin/settings/booking-sources' },
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
+  { id: 'reviews', name: 'Reviews', icon: Star },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
 ];
 
@@ -158,6 +160,23 @@ Thank you for choosing our campground!`,
   ] as Array<{ id: string; label: string; required: boolean }>,
   requireTurnoverPhoto: true,
   turnoverPhotoDescription: 'Upload a photo showing the cleaned and ready site',
+
+  // Reviews
+  reviewsEnabled: true,
+  reviewRequestDays: 1,
+  requireApproval: true,
+  allowAnonymous: false,
+  reviewCategories: [
+    { id: '1', name: 'Cleanliness', enabled: true },
+    { id: '2', name: 'Location', enabled: true },
+    { id: '3', name: 'Value', enabled: true },
+    { id: '4', name: 'Staff', enabled: true },
+    { id: '5', name: 'Amenities', enabled: true },
+  ] as Array<{ id: string; name: string; enabled: boolean }>,
+  reviewMinLength: 50,
+  reviewMaxLength: 1000,
+  displayAverageRating: true,
+  displayReviewCount: true,
 };
 
 type SettingsType = typeof initialSettings;
@@ -2592,6 +2611,291 @@ export default function SettingsPage() {
                     Applied to all bookings (e.g., sales tax, lodging tax)
                   </p>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Reviews Tab */}
+          {activeTab === 'reviews' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Review Settings</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Configure guest reviews and feedback collection
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Enable Reviews */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                        <Star className="h-4 w-4 text-yellow-500" />
+                        Enable Guest Reviews
+                      </div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Collect and display reviews from guests after checkout
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.reviewsEnabled}
+                      onClick={() => handleChange('reviewsEnabled', !settings.reviewsEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.reviewsEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.reviewsEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {settings.reviewsEnabled && (
+                  <>
+                    {/* Review Request Timing */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <Clock className="h-4 w-4" />
+                        Review Request Timing
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-600 dark:text-gray-300">Send review request</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max="30"
+                          value={settings.reviewRequestDays}
+                          onChange={(e) => handleChange('reviewRequestDays', parseInt(e.target.value) || 0)}
+                          className="w-16 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 text-center focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                        <span className="text-sm text-gray-600 dark:text-gray-300">day(s) after checkout</span>
+                      </div>
+                      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                        {settings.reviewRequestDays === 0
+                          ? 'Review request will be sent immediately after checkout'
+                          : `Guests will receive an email inviting them to leave a review ${settings.reviewRequestDays} day(s) after their checkout date`}
+                      </p>
+                    </div>
+
+                    {/* Review Moderation */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <ShieldAlert className="h-4 w-4" />
+                        Review Moderation
+                      </h3>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Require Approval</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Reviews must be approved before being displayed publicly
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.requireApproval}
+                          onClick={() => handleChange('requireApproval', !settings.requireApproval)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.requireApproval ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.requireApproval ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Allow Anonymous Reviews</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Guests can submit reviews without displaying their name
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.allowAnonymous}
+                          onClick={() => handleChange('allowAnonymous', !settings.allowAnonymous)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.allowAnonymous ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.allowAnonymous ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Rating Categories */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Rating Categories
+                      </h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                        Select which categories guests can rate (in addition to overall rating)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {settings.reviewCategories.map((category) => (
+                          <div
+                            key={category.id}
+                            className={`flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                              category.enabled
+                                ? 'border-[#06251c] bg-green-50 dark:bg-green-900/20'
+                                : 'border-gray-200 dark:border-gray-700'
+                            }`}
+                          >
+                            <span className={`text-sm font-medium ${category.enabled ? 'text-[#06251c] dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`}>
+                              {category.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newCategories = settings.reviewCategories.map(c =>
+                                  c.id === category.id ? { ...c, enabled: !c.enabled } : c
+                                );
+                                handleChange('reviewCategories', newCategories);
+                              }}
+                              className={`p-1 rounded transition-colors ${
+                                category.enabled
+                                  ? 'text-[#06251c] dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40'
+                                  : 'text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                              }`}
+                            >
+                              {category.enabled ? (
+                                <Check className="h-5 w-5" />
+                              ) : (
+                                <Plus className="h-5 w-5" />
+                              )}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Review Length */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <Edit2 className="h-4 w-4" />
+                        Written Review Requirements
+                      </h3>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Minimum Characters
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            max="500"
+                            value={settings.reviewMinLength}
+                            onChange={(e) => handleChange('reviewMinLength', parseInt(e.target.value) || 0)}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">0 = no minimum</p>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Maximum Characters
+                          </label>
+                          <input
+                            type="number"
+                            min="100"
+                            max="5000"
+                            value={settings.reviewMaxLength}
+                            onChange={(e) => handleChange('reviewMaxLength', parseInt(e.target.value) || 1000)}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Display Settings */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <Eye className="h-4 w-4" />
+                        Display Settings
+                      </h3>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Show Average Rating</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Display overall average rating on public pages
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.displayAverageRating}
+                          onClick={() => handleChange('displayAverageRating', !settings.displayAverageRating)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.displayAverageRating ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.displayAverageRating ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Show Review Count</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Display number of reviews on public pages
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.displayReviewCount}
+                          onClick={() => handleChange('displayReviewCount', !settings.displayReviewCount)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.displayReviewCount ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.displayReviewCount ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Info Box */}
+                    <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                      <div className="flex gap-3">
+                        <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div className="text-sm text-blue-800 dark:text-blue-300">
+                          <p className="font-medium mb-1">How Reviews Work</p>
+                          <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                            <li>• After checkout, guests receive an email with a link to submit their review</li>
+                            <li>• Guests rate their overall experience (1-5 stars) plus selected categories</li>
+                            <li>• {settings.requireApproval ? 'Reviews require your approval before appearing publicly' : 'Reviews appear immediately on your public pages'}</li>
+                            <li>• Manage and respond to reviews from the Reviews section in the sidebar</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
