@@ -38,6 +38,13 @@ const reportTypes = [
     color: '#22c55e',
   },
   {
+    id: 'forecasting',
+    name: 'Revenue Forecasting',
+    description: 'Project future revenue based on bookings and availability',
+    icon: TrendingUp,
+    color: '#f59e0b',
+  },
+  {
     id: 'booking-sources',
     name: 'Booking Sources',
     description: 'Analyze where your bookings come from for marketing insights',
@@ -132,6 +139,85 @@ const mockPreviousYearRevenueData = {
   pending: 1850,
 };
 
+// Mock forecasting data
+const mockForecastData = {
+  periods: {
+    30: {
+      confirmed: 12500,
+      pending: 3200,
+      potential: 8500,
+      total: 24200,
+      occupancy: 68,
+      bookingCount: 28,
+      byResourceType: [
+        { id: 'tent', name: 'Tent Campsites', confirmed: 4800, pending: 1200, potential: 3500 },
+        { id: 'rv', name: 'RV Sites', confirmed: 5200, pending: 1400, potential: 3200 },
+        { id: 'cabin', name: 'Rustic Cabins', confirmed: 2500, pending: 600, potential: 1800 },
+      ],
+      dailyForecast: [
+        { date: '2026-01-03', confirmed: 420, pending: 100, potential: 280 },
+        { date: '2026-01-04', confirmed: 450, pending: 120, potential: 250 },
+        { date: '2026-01-05', confirmed: 480, pending: 80, potential: 320 },
+        { date: '2026-01-06', confirmed: 350, pending: 90, potential: 400 },
+        { date: '2026-01-07', confirmed: 380, pending: 110, potential: 350 },
+        { date: '2026-01-08', confirmed: 400, pending: 150, potential: 280 },
+        { date: '2026-01-09', confirmed: 420, pending: 100, potential: 320 },
+      ],
+    },
+    60: {
+      confirmed: 22800,
+      pending: 5400,
+      potential: 18200,
+      total: 46400,
+      occupancy: 62,
+      bookingCount: 52,
+      byResourceType: [
+        { id: 'tent', name: 'Tent Campsites', confirmed: 8800, pending: 2000, potential: 7500 },
+        { id: 'rv', name: 'RV Sites', confirmed: 9400, pending: 2400, potential: 6800 },
+        { id: 'cabin', name: 'Rustic Cabins', confirmed: 4600, pending: 1000, potential: 3900 },
+      ],
+      dailyForecast: [
+        { date: '2026-01-03', confirmed: 380, pending: 90, potential: 300 },
+        { date: '2026-01-04', confirmed: 400, pending: 100, potential: 280 },
+        { date: '2026-01-05', confirmed: 420, pending: 70, potential: 340 },
+        { date: '2026-01-06', confirmed: 320, pending: 80, potential: 420 },
+        { date: '2026-01-07', confirmed: 350, pending: 95, potential: 380 },
+        { date: '2026-01-08', confirmed: 370, pending: 130, potential: 310 },
+        { date: '2026-01-09', confirmed: 390, pending: 85, potential: 350 },
+      ],
+    },
+    90: {
+      confirmed: 32400,
+      pending: 7800,
+      potential: 28500,
+      total: 68700,
+      occupancy: 58,
+      bookingCount: 74,
+      byResourceType: [
+        { id: 'tent', name: 'Tent Campsites', confirmed: 12500, pending: 2900, potential: 11800 },
+        { id: 'rv', name: 'RV Sites', confirmed: 13200, pending: 3400, potential: 10800 },
+        { id: 'cabin', name: 'Rustic Cabins', confirmed: 6700, pending: 1500, potential: 5900 },
+      ],
+      dailyForecast: [
+        { date: '2026-01-03', confirmed: 360, pending: 85, potential: 320 },
+        { date: '2026-01-04', confirmed: 380, pending: 95, potential: 300 },
+        { date: '2026-01-05', confirmed: 400, pending: 65, potential: 360 },
+        { date: '2026-01-06', confirmed: 300, pending: 75, potential: 440 },
+        { date: '2026-01-07', confirmed: 330, pending: 90, potential: 400 },
+        { date: '2026-01-08', confirmed: 350, pending: 120, potential: 330 },
+        { date: '2026-01-09', confirmed: 370, pending: 80, potential: 370 },
+      ],
+    },
+  },
+  historicalAccuracy: {
+    last30Days: 94.2,
+    last60Days: 91.8,
+    last90Days: 89.5,
+    avgVariance: 5.3,
+    trend: 'improving',
+  },
+};
+
 // Format currency
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -194,6 +280,7 @@ export default function ReportsPage() {
     end: '2025-01-07',
   });
   const [compareToLastYear, setCompareToLastYear] = useState(false);
+  const [forecastPeriod, setForecastPeriod] = useState<30 | 60 | 90>(30);
 
   // Handle export
   const handleExport = (format: 'csv' | 'pdf') => {
@@ -980,6 +1067,277 @@ export default function ReportsPage() {
                     100%
                   </td>
                 </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Forecasting Report View
+  if (selectedReport === 'forecasting') {
+    const currentForecast = mockForecastData.periods[forecastPeriod];
+    const accuracy = mockForecastData.historicalAccuracy;
+
+    return (
+      <div className="p-6">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <button
+              onClick={handleBack}
+              className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+            >
+              ← Back to Reports
+            </button>
+            <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+              Revenue Forecasting
+            </h1>
+            <p className="mt-1 text-gray-600">
+              Next {forecastPeriod} days revenue projection
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleExport('csv')}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </button>
+            <button
+              onClick={() => handleExport('pdf')}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+            >
+              <Download className="h-4 w-4" />
+              Export PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Period Selector */}
+        <div className="mt-6 flex items-center gap-4">
+          <span className="text-sm font-medium text-gray-700">Forecast Period:</span>
+          <div className="flex rounded-lg border border-gray-200 overflow-hidden">
+            {[30, 60, 90].map((days) => (
+              <button
+                key={days}
+                onClick={() => setForecastPeriod(days as 30 | 60 | 90)}
+                className={`px-4 py-2 text-sm font-medium transition-colors ${
+                  forecastPeriod === days
+                    ? 'bg-[#06251c] text-white'
+                    : 'bg-white text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {days} Days
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Revenue Summary Cards */}
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Confirmed Revenue</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-green-600">
+                {formatCurrency(currentForecast.confirmed)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              From {currentForecast.bookingCount} confirmed bookings
+            </p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Pending Revenue</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-amber-600">
+                {formatCurrency(currentForecast.pending)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              Awaiting confirmation
+            </p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Potential Revenue</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-blue-600">
+                {formatCurrency(currentForecast.potential)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              From available dates ({currentForecast.occupancy}% occupancy)
+            </p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Total Forecast</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-gray-900">
+                {formatCurrency(currentForecast.total)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              Maximum possible revenue
+            </p>
+          </div>
+        </div>
+
+        {/* Revenue Breakdown Visual */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Revenue Breakdown</h3>
+          <div className="h-8 rounded-full overflow-hidden flex">
+            <div
+              className="bg-green-500 flex items-center justify-center text-xs font-medium text-white"
+              style={{ width: `${(currentForecast.confirmed / currentForecast.total) * 100}%` }}
+            >
+              {Math.round((currentForecast.confirmed / currentForecast.total) * 100)}%
+            </div>
+            <div
+              className="bg-amber-500 flex items-center justify-center text-xs font-medium text-white"
+              style={{ width: `${(currentForecast.pending / currentForecast.total) * 100}%` }}
+            >
+              {Math.round((currentForecast.pending / currentForecast.total) * 100)}%
+            </div>
+            <div
+              className="bg-blue-500 flex items-center justify-center text-xs font-medium text-white"
+              style={{ width: `${(currentForecast.potential / currentForecast.total) * 100}%` }}
+            >
+              {Math.round((currentForecast.potential / currentForecast.total) * 100)}%
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-6 text-sm">
+            <div className="flex items-center gap-2">
+              <div className="h-3 w-3 rounded bg-green-500" />
+              <span className="text-gray-600">Confirmed ({formatCurrency(currentForecast.confirmed)})</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-3 w-3 rounded bg-amber-500" />
+              <span className="text-gray-600">Pending ({formatCurrency(currentForecast.pending)})</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-3 w-3 rounded bg-blue-500" />
+              <span className="text-gray-600">Potential ({formatCurrency(currentForecast.potential)})</span>
+            </div>
+          </div>
+        </div>
+
+        {/* By Resource Type */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Forecast by Resource Type</h3>
+          <div className="space-y-4">
+            {currentForecast.byResourceType.map((type) => {
+              const typeTotal = type.confirmed + type.pending + type.potential;
+              return (
+                <div key={type.id} className="rounded-lg border border-gray-100 p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <ResourceIcon type={type.id} />
+                      <span className="font-medium text-gray-900">{type.name}</span>
+                    </div>
+                    <span className="font-semibold text-gray-900">{formatCurrency(typeTotal)}</span>
+                  </div>
+                  <div className="h-4 rounded-full overflow-hidden flex bg-gray-100">
+                    <div
+                      className="bg-green-500"
+                      style={{ width: `${(type.confirmed / typeTotal) * 100}%` }}
+                    />
+                    <div
+                      className="bg-amber-500"
+                      style={{ width: `${(type.pending / typeTotal) * 100}%` }}
+                    />
+                    <div
+                      className="bg-blue-500"
+                      style={{ width: `${(type.potential / typeTotal) * 100}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-500">
+                    <span>Confirmed: {formatCurrency(type.confirmed)}</span>
+                    <span>Pending: {formatCurrency(type.pending)}</span>
+                    <span>Potential: {formatCurrency(type.potential)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Historical Accuracy */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Forecast Accuracy (Historical)</h3>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="text-center p-4 rounded-lg bg-gray-50">
+              <div className="text-3xl font-bold text-green-600">{accuracy.last30Days}%</div>
+              <div className="text-sm text-gray-500 mt-1">30-Day Accuracy</div>
+            </div>
+            <div className="text-center p-4 rounded-lg bg-gray-50">
+              <div className="text-3xl font-bold text-green-600">{accuracy.last60Days}%</div>
+              <div className="text-sm text-gray-500 mt-1">60-Day Accuracy</div>
+            </div>
+            <div className="text-center p-4 rounded-lg bg-gray-50">
+              <div className="text-3xl font-bold text-amber-600">{accuracy.last90Days}%</div>
+              <div className="text-sm text-gray-500 mt-1">90-Day Accuracy</div>
+            </div>
+            <div className="text-center p-4 rounded-lg bg-gray-50">
+              <div className="text-3xl font-bold text-gray-900">±{accuracy.avgVariance}%</div>
+              <div className="text-sm text-gray-500 mt-1">Avg. Variance</div>
+            </div>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-sm">
+            <TrendingUp className="h-4 w-4 text-green-600" />
+            <span className="text-gray-600">
+              Forecast accuracy is <span className="font-medium text-green-600">{accuracy.trend}</span> over time
+            </span>
+          </div>
+        </div>
+
+        {/* Daily Forecast Table */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white overflow-hidden">
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h3 className="font-medium text-gray-900">Daily Forecast (Sample)</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Date
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-green-600">
+                    Confirmed
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-amber-600">
+                    Pending
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-blue-600">
+                    Potential
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 bg-white">
+                {currentForecast.dailyForecast.map((day) => (
+                  <tr key={day.date}>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      {formatDate(day.date)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-green-600">
+                      {formatCurrency(day.confirmed)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-amber-600">
+                      {formatCurrency(day.pending)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-blue-600">
+                      {formatCurrency(day.potential)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">
+                      {formatCurrency(day.confirmed + day.pending + day.potential)}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

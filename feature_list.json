@@ -1847,7 +1847,7 @@
       "Step 9: View historical accuracy comparison",
       "Step 10: Export forecast report"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
