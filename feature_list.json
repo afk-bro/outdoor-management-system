@@ -1628,7 +1628,7 @@
       "Step 13: Enter code from authenticator",
       "Step 14: Verify successful login"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

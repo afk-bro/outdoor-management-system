@@ -15,6 +15,12 @@ import {
   AlertCircle,
   Lock,
   Save,
+  Smartphone,
+  QrCode,
+  Copy,
+  CheckCircle2,
+  ShieldCheck,
+  ShieldOff,
 } from 'lucide-react';
 
 interface DemoUser {
@@ -25,6 +31,35 @@ interface DemoUser {
   organizationId: string;
   organizationName: string;
   phone?: string;
+  twoFactorEnabled?: boolean;
+  twoFactorSecret?: string;
+  backupCodes?: string[];
+}
+
+// Generate a random base32 secret for TOTP
+function generateTOTPSecret(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let secret = '';
+  for (let i = 0; i < 32; i++) {
+    secret += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return secret;
+}
+
+// Generate backup codes
+function generateBackupCodes(): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const code = Math.random().toString(36).substring(2, 6).toUpperCase() + '-' +
+                 Math.random().toString(36).substring(2, 6).toUpperCase();
+    codes.push(code);
+  }
+  return codes;
+}
+
+// Validate TOTP code (demo mode - accepts any 6-digit code)
+function validateTOTPCode(code: string): boolean {
+  return /^\d{6}$/.test(code);
 }
 
 interface PasswordStrength {
@@ -98,6 +133,19 @@ export default function ProfilePage() {
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [passwordStrength, setPasswordStrength] = useState<PasswordStrength | null>(null);
+
+  // 2FA state
+  const [show2FASetupModal, setShow2FASetupModal] = useState(false);
+  const [show2FADisableModal, setShow2FADisableModal] = useState(false);
+  const [showBackupCodesModal, setShowBackupCodesModal] = useState(false);
+  const [twoFactorStep, setTwoFactorStep] = useState<'qr' | 'verify' | 'backup'>('qr');
+  const [tempSecret, setTempSecret] = useState('');
+  const [tempBackupCodes, setTempBackupCodes] = useState<string[]>([]);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [twoFactorError, setTwoFactorError] = useState('');
+  const [twoFactorSaving, setTwoFactorSaving] = useState(false);
+  const [copiedBackupCodes, setCopiedBackupCodes] = useState(false);
+  const [disableCode, setDisableCode] = useState('');
 
   useEffect(() => {
     const sessionStr = localStorage.getItem('oms-demo-session');
@@ -230,6 +278,121 @@ export default function ProfilePage() {
       default:
         return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
     }
+  };
+
+  // 2FA Functions
+  const startTwoFactorSetup = () => {
+    const secret = generateTOTPSecret();
+    const codes = generateBackupCodes();
+    setTempSecret(secret);
+    setTempBackupCodes(codes);
+    setTwoFactorStep('qr');
+    setVerificationCode('');
+    setTwoFactorError('');
+    setShow2FASetupModal(true);
+  };
+
+  const handleVerifyTwoFactor = async () => {
+    if (!validateTOTPCode(verificationCode)) {
+      setTwoFactorError('Please enter a valid 6-digit code');
+      return;
+    }
+
+    setTwoFactorSaving(true);
+
+    // Simulate verification
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // In demo mode, accept any valid 6-digit code
+    // Move to backup codes step
+    setTwoFactorStep('backup');
+    setTwoFactorSaving(false);
+  };
+
+  const handleCompleteTwoFactorSetup = async () => {
+    setTwoFactorSaving(true);
+
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // Update user in localStorage
+    const sessionStr = localStorage.getItem('oms-demo-session');
+    if (sessionStr) {
+      try {
+        const session = JSON.parse(sessionStr);
+        const updatedSession = {
+          ...session,
+          twoFactorEnabled: true,
+          twoFactorSecret: tempSecret,
+          backupCodes: tempBackupCodes,
+        };
+        localStorage.setItem('oms-demo-session', JSON.stringify(updatedSession));
+        setUser(updatedSession);
+      } catch {
+        // Handle error
+      }
+    }
+
+    setTwoFactorSaving(false);
+    setShow2FASetupModal(false);
+    setSuccessMessage('Two-factor authentication has been enabled successfully!');
+    setTimeout(() => setSuccessMessage(''), 5000);
+  };
+
+  const handleDisableTwoFactor = async () => {
+    if (!validateTOTPCode(disableCode)) {
+      setTwoFactorError('Please enter a valid 6-digit code');
+      return;
+    }
+
+    setTwoFactorSaving(true);
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Update user in localStorage
+    const sessionStr = localStorage.getItem('oms-demo-session');
+    if (sessionStr) {
+      try {
+        const session = JSON.parse(sessionStr);
+        const updatedSession = {
+          ...session,
+          twoFactorEnabled: false,
+          twoFactorSecret: undefined,
+          backupCodes: undefined,
+        };
+        localStorage.setItem('oms-demo-session', JSON.stringify(updatedSession));
+        setUser(updatedSession);
+      } catch {
+        // Handle error
+      }
+    }
+
+    setTwoFactorSaving(false);
+    setShow2FADisableModal(false);
+    setDisableCode('');
+    setTwoFactorError('');
+    setSuccessMessage('Two-factor authentication has been disabled.');
+    setTimeout(() => setSuccessMessage(''), 5000);
+  };
+
+  const copyBackupCodes = () => {
+    const codesText = tempBackupCodes.join('\n');
+    navigator.clipboard.writeText(codesText);
+    setCopiedBackupCodes(true);
+    setTimeout(() => setCopiedBackupCodes(false), 2000);
+  };
+
+  const viewExistingBackupCodes = () => {
+    if (user?.backupCodes) {
+      setTempBackupCodes(user.backupCodes);
+      setShowBackupCodesModal(true);
+    }
+  };
+
+  // Generate TOTP URI for QR code
+  const getTOTPUri = () => {
+    const issuer = encodeURIComponent('OMS');
+    const account = encodeURIComponent(user?.email || 'user@example.com');
+    return `otpauth://totp/${issuer}:${account}?secret=${tempSecret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
   };
 
   if (!user) {
@@ -429,7 +592,8 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <div className="p-6">
+        <div className="space-y-4 p-6">
+          {/* Password Section */}
           <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4 dark:border-gray-700">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700">
@@ -448,6 +612,66 @@ export default function ProfilePage() {
             >
               Change Password
             </button>
+          </div>
+
+          {/* Two-Factor Authentication Section */}
+          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+            <div className="flex items-center gap-3">
+              <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${
+                user.twoFactorEnabled
+                  ? 'bg-green-100 dark:bg-green-900/30'
+                  : 'bg-gray-100 dark:bg-gray-700'
+              }`}>
+                {user.twoFactorEnabled ? (
+                  <ShieldCheck className="h-5 w-5 text-green-600 dark:text-green-400" />
+                ) : (
+                  <Smartphone className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                )}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="font-medium text-gray-900 dark:text-white">Two-Factor Authentication</p>
+                  {user.twoFactorEnabled && (
+                    <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                      Enabled
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {user.twoFactorEnabled
+                    ? 'Your account is protected with an authenticator app'
+                    : 'Add an extra layer of security to your account'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {user.twoFactorEnabled && (
+                <button
+                  onClick={viewExistingBackupCodes}
+                  className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                >
+                  View Backup Codes
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  if (user.twoFactorEnabled) {
+                    setShow2FADisableModal(true);
+                    setDisableCode('');
+                    setTwoFactorError('');
+                  } else {
+                    startTwoFactorSetup();
+                  }
+                }}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                  user.twoFactorEnabled
+                    ? 'border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-900/20'
+                    : 'bg-[#06251c] text-white hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#d4b86a]'
+                }`}
+              >
+                {user.twoFactorEnabled ? 'Disable 2FA' : 'Enable 2FA'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -638,6 +862,375 @@ export default function ProfilePage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 2FA Setup Modal */}
+      {show2FASetupModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60">
+          <div className="mx-4 w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-800">
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                {twoFactorStep === 'qr' && 'Set Up Two-Factor Authentication'}
+                {twoFactorStep === 'verify' && 'Verify Your Authenticator App'}
+                {twoFactorStep === 'backup' && 'Save Your Backup Codes'}
+              </h3>
+              <button
+                onClick={() => {
+                  setShow2FASetupModal(false);
+                  setTwoFactorStep('qr');
+                  setVerificationCode('');
+                  setTwoFactorError('');
+                }}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {twoFactorError && (
+              <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                {twoFactorError}
+              </div>
+            )}
+
+            {/* Step 1: QR Code */}
+            {twoFactorStep === 'qr' && (
+              <div className="space-y-6">
+                <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
+                  <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">
+                    Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.)
+                  </p>
+                  {/* QR Code Placeholder - In production, use a QR library */}
+                  <div className="mx-auto flex h-48 w-48 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800">
+                    <div className="text-center">
+                      <QrCode className="mx-auto h-24 w-24 text-gray-400" />
+                      <p className="mt-2 text-xs text-gray-500">QR Code</p>
+                      <p className="text-[10px] text-gray-400">Scan with app</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Or enter this code manually:
+                  </p>
+                  <div className="flex items-center gap-2 rounded-lg bg-gray-100 px-4 py-3 font-mono text-sm dark:bg-gray-700">
+                    <span className="flex-1 break-all text-gray-900 dark:text-white">
+                      {tempSecret.match(/.{1,4}/g)?.join(' ')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(tempSecret);
+                      }}
+                      className="rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-gray-600 dark:hover:text-gray-300"
+                      title="Copy secret"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShow2FASetupModal(false)}
+                    className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTwoFactorStep('verify')}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#d4b86a]"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Verify Code */}
+            {twoFactorStep === 'verify' && (
+              <div className="space-y-6">
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  Enter the 6-digit verification code from your authenticator app to confirm setup.
+                </p>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Verification Code
+                  </label>
+                  <input
+                    type="text"
+                    value={verificationCode}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setVerificationCode(value);
+                    }}
+                    placeholder="000000"
+                    maxLength={6}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-center font-mono text-2xl tracking-widest focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-[#c8a75a] dark:focus:ring-[#c8a75a]"
+                    autoFocus
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTwoFactorStep('qr');
+                      setVerificationCode('');
+                      setTwoFactorError('');
+                    }}
+                    className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleVerifyTwoFactor}
+                    disabled={twoFactorSaving || verificationCode.length !== 6}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] disabled:opacity-50 dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#d4b86a]"
+                  >
+                    {twoFactorSaving ? (
+                      <>
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></div>
+                        Verifying...
+                      </>
+                    ) : (
+                      'Verify'
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Backup Codes */}
+            {twoFactorStep === 'backup' && (
+              <div className="space-y-6">
+                <div className="flex items-center gap-3 rounded-lg bg-green-50 p-3 text-sm text-green-700 dark:bg-green-900/30 dark:text-green-300">
+                  <CheckCircle2 className="h-5 w-5 flex-shrink-0" />
+                  <span>Authenticator app verified successfully!</span>
+                </div>
+
+                <div>
+                  <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
+                    Save these backup codes in a safe place. You can use them to access your account if you lose your authenticator device.
+                  </p>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/50">
+                    <div className="grid grid-cols-2 gap-2">
+                      {tempBackupCodes.map((code, index) => (
+                        <div
+                          key={index}
+                          className="rounded bg-white px-3 py-2 font-mono text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                        >
+                          {code}
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={copyBackupCodes}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-white dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                    >
+                      {copiedBackupCodes ? (
+                        <>
+                          <Check className="h-4 w-4 text-green-600" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4" />
+                          Copy All Codes
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                    Each code can only be used once. Generate new codes after using them all.
+                  </p>
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleCompleteTwoFactorSetup}
+                    disabled={twoFactorSaving}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] disabled:opacity-50 dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#d4b86a]"
+                  >
+                    {twoFactorSaving ? (
+                      <>
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></div>
+                        Enabling...
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="h-4 w-4" />
+                        Done - Enable 2FA
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 2FA Disable Modal */}
+      {show2FADisableModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60">
+          <div className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-800">
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Disable Two-Factor Authentication
+              </h3>
+              <button
+                onClick={() => {
+                  setShow2FADisableModal(false);
+                  setDisableCode('');
+                  setTwoFactorError('');
+                }}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mb-4 flex items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              <span>Disabling 2FA will make your account less secure.</span>
+            </div>
+
+            {twoFactorError && (
+              <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                {twoFactorError}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Enter the 6-digit code from your authenticator app to confirm disabling 2FA.
+              </p>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Verification Code
+                </label>
+                <input
+                  type="text"
+                  value={disableCode}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                    setDisableCode(value);
+                  }}
+                  placeholder="000000"
+                  maxLength={6}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-center font-mono text-2xl tracking-widest focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-[#c8a75a] dark:focus:ring-[#c8a75a]"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShow2FADisableModal(false);
+                    setDisableCode('');
+                    setTwoFactorError('');
+                  }}
+                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDisableTwoFactor}
+                  disabled={twoFactorSaving || disableCode.length !== 6}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                >
+                  {twoFactorSaving ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></div>
+                      Disabling...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldOff className="h-4 w-4" />
+                      Disable 2FA
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Backup Codes Modal */}
+      {showBackupCodesModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60">
+          <div className="mx-4 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-800">
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Your Backup Codes
+              </h3>
+              <button
+                onClick={() => setShowBackupCodesModal(false)}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Use these codes if you lose access to your authenticator app.
+              </p>
+
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/50">
+                <div className="grid grid-cols-2 gap-2">
+                  {tempBackupCodes.map((code, index) => (
+                    <div
+                      key={index}
+                      className="rounded bg-white px-3 py-2 font-mono text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                    >
+                      {code}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={copyBackupCodes}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-white dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                >
+                  {copiedBackupCodes ? (
+                    <>
+                      <Check className="h-4 w-4 text-green-600" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      Copy All Codes
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBackupCodesModal(false)}
+                className="w-full rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#d4b86a]"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}

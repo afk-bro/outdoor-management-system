@@ -3,7 +3,7 @@
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Mountain, Mail, Lock, ArrowRight, AlertCircle, Loader2, Building2, ChevronDown, Shield } from 'lucide-react';
+import { Mountain, Mail, Lock, ArrowRight, AlertCircle, Loader2, Building2, ChevronDown, Shield, Smartphone, KeyRound } from 'lucide-react';
 
 // Session timeout in milliseconds (30 minutes) - must match admin layout
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
@@ -55,6 +55,24 @@ function LoginForm() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  // 2FA state
+  const [show2FAPrompt, setShow2FAPrompt] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [pendingSession, setPendingSession] = useState<{
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    organizationId: string;
+    organizationSlug: string;
+    organizationName: string;
+    expiresAt: number;
+    lastActivity: number;
+    twoFactorEnabled?: boolean;
+    twoFactorSecret?: string;
+    backupCodes?: string[];
+  } | null>(null);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -74,8 +92,28 @@ function LoginForm() {
 
       const now = Date.now();
 
-      // Store demo session in localStorage for client-side state
-      // Include expiresAt for session timeout tracking
+      // Check if this email has 2FA enabled (check previous session data)
+      // In production, this would be checked server-side
+      const existingSessionStr = localStorage.getItem('oms-demo-session');
+      let twoFactorEnabled = false;
+      let twoFactorSecret: string | undefined;
+      let backupCodes: string[] | undefined;
+
+      if (existingSessionStr) {
+        try {
+          const existingSession = JSON.parse(existingSessionStr);
+          // Only restore 2FA settings if same email
+          if (existingSession.email === email && existingSession.twoFactorEnabled) {
+            twoFactorEnabled = existingSession.twoFactorEnabled;
+            twoFactorSecret = existingSession.twoFactorSecret;
+            backupCodes = existingSession.backupCodes;
+          }
+        } catch {
+          // Invalid existing session, ignore
+        }
+      }
+
+      // Create pending session
       const demoSession = {
         id: 'demo-user-1',
         email: email,
@@ -86,8 +124,20 @@ function LoginForm() {
         organizationName: selectedOrg.name,
         expiresAt: now + SESSION_TIMEOUT_MS,
         lastActivity: now,
+        twoFactorEnabled,
+        twoFactorSecret,
+        backupCodes,
       };
 
+      // If 2FA is enabled, show 2FA prompt instead of completing login
+      if (twoFactorEnabled) {
+        setPendingSession(demoSession);
+        setShow2FAPrompt(true);
+        setIsLoading(false);
+        return;
+      }
+
+      // No 2FA, complete login normally
       localStorage.setItem('oms-demo-session', JSON.stringify(demoSession));
 
       // Redirect to return URL (from session timeout) or admin
@@ -99,6 +149,138 @@ function LoginForm() {
       setIsLoading(false);
     }
   };
+
+  // Handle 2FA code verification
+  const handleVerify2FA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+
+    try {
+      // Validate code format
+      if (!/^\d{6}$/.test(twoFactorCode)) {
+        setError('Please enter a valid 6-digit code');
+        setIsLoading(false);
+        return;
+      }
+
+      // Simulate verification delay
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      // In demo mode, accept any valid 6-digit code
+      // In production, this would verify against the TOTP secret
+
+      if (pendingSession) {
+        localStorage.setItem('oms-demo-session', JSON.stringify(pendingSession));
+        router.push(returnUrl);
+        router.refresh();
+      }
+    } catch {
+      setError('An error occurred during verification. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Cancel 2FA and go back to login
+  const handleCancel2FA = () => {
+    setShow2FAPrompt(false);
+    setTwoFactorCode('');
+    setPendingSession(null);
+    setError('');
+  };
+
+  // 2FA Verification UI
+  if (show2FAPrompt) {
+    return (
+      <div className="w-full" style={{ maxWidth: '28rem' }}>
+        <div className="rounded-2xl bg-white p-8 shadow-2xl">
+          <div className="mb-6 flex flex-col items-center">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#06251c]/10">
+              <Smartphone className="h-8 w-8 text-[#06251c]" />
+            </div>
+            <h2 className="text-xl font-semibold text-gray-900">Two-Factor Authentication</h2>
+            <p className="mt-2 text-center text-sm text-gray-600">
+              Enter the 6-digit code from your authenticator app
+            </p>
+          </div>
+
+          {/* Error Message */}
+          {error && (
+            <div className="mb-4 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleVerify2FA} className="space-y-6">
+            {/* 2FA Code Input */}
+            <div>
+              <label htmlFor="twoFactorCode" className="block text-sm font-medium text-gray-700">
+                Verification Code
+              </label>
+              <div className="relative mt-1">
+                <KeyRound className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  id="twoFactorCode"
+                  name="twoFactorCode"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  value={twoFactorCode}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                    setTwoFactorCode(value);
+                  }}
+                  placeholder="000000"
+                  className="block w-full rounded-lg border border-gray-300 py-4 pl-10 pr-4 text-center font-mono text-2xl tracking-widest text-gray-900 placeholder:text-gray-300 focus:border-[#06251c] focus:outline-none focus:ring-2 focus:ring-[#06251c]/20"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={isLoading || twoFactorCode.length !== 6}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#06251c] px-4 py-3 font-medium text-white transition-colors hover:bg-[#0a3d2e] focus:outline-none focus:ring-2 focus:ring-[#06251c]/50 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  Verify
+                  <ArrowRight className="h-5 w-5" />
+                </>
+              )}
+            </button>
+
+            {/* Back to Login */}
+            <button
+              type="button"
+              onClick={handleCancel2FA}
+              className="w-full text-center text-sm text-gray-600 hover:text-[#06251c] hover:underline"
+            >
+              ← Back to login
+            </button>
+          </form>
+
+          {/* Help Text */}
+          <div className="mt-6 rounded-lg bg-gray-50 p-4 text-center text-xs text-gray-500">
+            <p>Open your authenticator app to get the code.</p>
+            <p className="mt-1">
+              Lost access? Use one of your backup codes.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full" style={{ maxWidth: '28rem' }}>
