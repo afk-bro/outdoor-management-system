@@ -5248,3 +5248,63 @@ Fresh context verification session. Verified the "Guest account creation and boo
 4. Digital check-in with pre-arrival form
 5. Guest reviews and ratings
 6. Resource photo gallery
+
+---
+
+## Session 19: January 2, 2026
+
+### Implemented: Year-over-Year Comparison Reports
+
+Successfully implemented year-over-year comparison functionality for business analytics reports.
+
+### Changes Made:
+
+1. **Updated Reports Page** (`src/app/admin/reports/page.tsx`)
+   - Added "Compare to Previous Year" toggle checkbox
+   - Added mock data for previous year (occupancy and revenue)
+   - Added `calculateYoYChange()` helper function
+   - Added `ChangeIndicator` component for displaying percentage changes
+   - Occupancy Report shows:
+     - Overall occupancy with YoY change and previous year value
+     - Resource type occupancy with overlaid bars and change indicators
+     - Daily breakdown with YoY comparisons for occupancy, bookings, and revenue
+     - Legend showing "Current Year" vs "Previous Year"
+   - Revenue Report shows:
+     - Total revenue with YoY percentage and previous year value
+     - Breakdown cards (Stays, Extras, Pending) with YoY changes
+     - Revenue by Resource Type with booking counts and YoY changes
+   - Blue comparison banner showing "Comparing 2025 to 2024"
+   - Export functionality message includes both periods when comparison enabled
+
+2. **Fixed TypeScript Strict Mode Issues**
+   - Fixed useEffect return type in bookings page
+   - Fixed array index access issues in:
+     - `src/lib/data/booking-sources-store.ts`
+     - `src/lib/data/invoice-store.ts`
+     - `src/lib/data/promo-codes-store.ts`
+   - Fixed unused import warnings in multiple files
+
+### Files Modified:
+- `src/app/admin/reports/page.tsx` (MAJOR - added YoY comparison)
+- `src/app/admin/bookings/page.tsx` (FIX - TypeScript)
+- `src/app/admin/reports/booking-sources/page.tsx` (FIX - TypeScript)
+- `src/app/admin/settings/booking-sources/page.tsx` (FIX - TypeScript)
+- `src/app/admin/settings/invoicing/page.tsx` (FIX - unused import)
+- `src/lib/data/booking-sources-store.ts` (FIX - TypeScript)
+- `src/lib/data/invoice-store.ts` (FIX - TypeScript)
+- `src/lib/data/promo-codes-store.ts` (FIX - TypeScript)
+- `feature_list.json` (MODIFIED - marked test as passing)
+
+### Current Status:
+- **89/175 tests passing** (~51%)
+- Year-over-year comparison reports feature fully implemented
+- Both Occupancy and Revenue reports support YoY comparison
+- Feature verified through browser automation with screenshots
+
+### Next Steps for Future Sessions:
+1. Two-factor authentication (2FA)
+2. Group bookings with multiple resources
+3. Digital check-in with pre-arrival form
+4. Guest reviews and ratings
+5. Resource photo gallery
+6. Resource amenities management
