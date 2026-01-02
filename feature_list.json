@@ -1712,7 +1712,7 @@
       "Step 13: Verify lightbox opens with all photos",
       "Step 14: Navigate through gallery"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

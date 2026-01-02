@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Check, MapPin, Users, AlertCircle, Sparkles, Clock, Bell, CheckCircle2, Mail, Phone, User, Users2, Tag, Link2 } from 'lucide-react';
+import { Check, MapPin, Users, AlertCircle, Sparkles, Clock, Bell, CheckCircle2, Mail, Phone, User, Users2, Tag, Link2, Camera, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
@@ -10,6 +10,14 @@ import {
   getWaitlistCount,
   WaitlistEntry,
 } from '@/lib/data/waitlist-store';
+
+// Photo interface
+interface ResourcePhoto {
+  id: string;
+  url: string;
+  caption: string;
+  isPrimary: boolean;
+}
 
 // Group discount percentage for booking 3+ resources
 const GROUP_DISCOUNT_PERCENT = 10;
@@ -28,6 +36,11 @@ const mockResources = [
     attributes: { location: 'Lakefront', shade: 'Partial', size: 'Large' },
     imageUrl: null,
     isAvailable: true,
+    photos: [
+      { id: 'p1', url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=800', caption: 'Lakefront tent site with beautiful views', isPrimary: true },
+      { id: 'p2', url: 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?w=800', caption: 'Fire pit area for evening gatherings', isPrimary: false },
+      { id: 'p3', url: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?w=800', caption: 'Morning mist over the lake', isPrimary: false },
+    ] as ResourcePhoto[],
   },
   {
     id: 'site-a2',
@@ -39,6 +52,10 @@ const mockResources = [
     attributes: { location: 'Forest', shade: 'Full', size: 'Medium' },
     imageUrl: null,
     isAvailable: true,
+    photos: [
+      { id: 'p4', url: 'https://images.unsplash.com/photo-1533873984035-25970ab07461?w=800', caption: 'Shaded forest campsite', isPrimary: true },
+      { id: 'p5', url: 'https://images.unsplash.com/photo-1445308394109-4ec2920981b1?w=800', caption: 'Hiking trail access nearby', isPrimary: false },
+    ] as ResourcePhoto[],
   },
   {
     id: 'site-a3',
@@ -50,6 +67,9 @@ const mockResources = [
     attributes: { location: 'Meadow', shade: 'None', size: 'Large' },
     imageUrl: null,
     isAvailable: false, // Not available - shows as unavailable
+    photos: [
+      { id: 'p11', url: 'https://images.unsplash.com/photo-1487730116445-4e6e8e6c44e3?w=800', caption: 'Spacious meadow site', isPrimary: true },
+    ] as ResourcePhoto[],
   },
   // RV Sites
   {
@@ -62,6 +82,10 @@ const mockResources = [
     attributes: { hookups: 'Full', length: 45, pullThrough: true },
     imageUrl: null,
     isAvailable: true,
+    photos: [
+      { id: 'p6', url: 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?w=800', caption: 'Pull-through RV site with full hookups', isPrimary: true },
+      { id: 'p7', url: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=800', caption: 'Spacious paved pad for large RVs', isPrimary: false },
+    ] as ResourcePhoto[],
   },
   {
     id: 'rv-2',
@@ -73,6 +97,9 @@ const mockResources = [
     attributes: { hookups: 'Full', length: 35, pullThrough: false },
     imageUrl: null,
     isAvailable: true,
+    photos: [
+      { id: 'p13', url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=800', caption: 'Back-in RV site with trees', isPrimary: true },
+    ] as ResourcePhoto[],
   },
   {
     id: 'rv-3',
@@ -84,6 +111,7 @@ const mockResources = [
     attributes: { hookups: 'Full', length: 50, pullThrough: true, premium: true },
     imageUrl: null,
     isAvailable: true,
+    photos: [] as ResourcePhoto[],
   },
   // Rustic Cabins
   {
@@ -96,6 +124,11 @@ const mockResources = [
     attributes: { bedrooms: 1, bathrooms: 1, view: 'Mountain' },
     imageUrl: null,
     isAvailable: true,
+    photos: [
+      { id: 'p8', url: 'https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=800', caption: 'Cozy cabin exterior', isPrimary: true },
+      { id: 'p9', url: 'https://images.unsplash.com/photo-1520984032042-162d526883e0?w=800', caption: 'Rustic interior with wood stove', isPrimary: false },
+      { id: 'p10', url: 'https://images.unsplash.com/photo-1542718610-a1d656d1884c?w=800', caption: 'Porch with mountain views', isPrimary: false },
+    ] as ResourcePhoto[],
   },
   {
     id: 'cabin-2',
@@ -107,6 +140,11 @@ const mockResources = [
     attributes: { bedrooms: 2, bathrooms: 1, view: 'Lake' },
     imageUrl: null,
     isAvailable: true,
+    photos: [
+      { id: 'p14', url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800', caption: 'Cabin with forest backdrop', isPrimary: true },
+      { id: 'p15', url: 'https://images.unsplash.com/photo-1475855581690-80accde3ae2b?w=800', caption: 'Comfortable bedroom', isPrimary: false },
+      { id: 'p16', url: 'https://images.unsplash.com/photo-1507089947368-19c1da9775ae?w=800', caption: 'Outdoor deck area', isPrimary: false },
+    ] as ResourcePhoto[],
   },
 ];
 
@@ -119,6 +157,129 @@ interface Step3ResourceSelectProps {
   updateBookingState: (updates: Partial<BookingState>) => void;
   errors: Record<string, string>;
   slug?: string;
+}
+
+// Photo Lightbox Component
+function PhotoLightbox({
+  photos,
+  initialIndex,
+  onClose,
+  resourceName,
+}: {
+  photos: ResourcePhoto[];
+  initialIndex: number;
+  onClose: () => void;
+  resourceName: string;
+}) {
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+
+  const goToNext = () => {
+    setCurrentIndex((prev) => (prev + 1) % photos.length);
+  };
+
+  const goToPrevious = () => {
+    setCurrentIndex((prev) => (prev - 1 + photos.length) % photos.length);
+  };
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') goToNext();
+      if (e.key === 'ArrowLeft') goToPrevious();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const currentPhoto = photos[currentIndex];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+      onClick={onClose}
+    >
+      {/* Close button */}
+      <button
+        onClick={onClose}
+        className="absolute top-4 right-4 z-50 rounded-full bg-white/20 p-2 text-white hover:bg-white/30 transition-colors"
+        aria-label="Close gallery"
+      >
+        <X className="h-6 w-6" />
+      </button>
+
+      {/* Main image container */}
+      <div
+        className="relative w-full h-full flex items-center justify-center p-4 sm:p-12"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Previous button */}
+        {photos.length > 1 && (
+          <button
+            onClick={goToPrevious}
+            className="absolute left-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition-colors"
+            aria-label="Previous photo"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+        )}
+
+        {/* Image */}
+        <div className="relative max-w-full max-h-full">
+          <img
+            src={currentPhoto.url}
+            alt={currentPhoto.caption || `${resourceName} photo ${currentIndex + 1}`}
+            className="max-h-[80vh] max-w-full rounded-lg object-contain"
+          />
+
+          {/* Caption and counter */}
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4 rounded-b-lg">
+            <p className="text-white text-center">{currentPhoto.caption}</p>
+            <p className="text-white/70 text-sm text-center mt-1">
+              {currentIndex + 1} of {photos.length}
+            </p>
+          </div>
+        </div>
+
+        {/* Next button */}
+        {photos.length > 1 && (
+          <button
+            onClick={goToNext}
+            className="absolute right-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition-colors"
+            aria-label="Next photo"
+          >
+            <ChevronRight className="h-6 w-6" />
+          </button>
+        )}
+      </div>
+
+      {/* Thumbnail strip */}
+      {photos.length > 1 && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 max-w-full overflow-x-auto px-4 py-2">
+          {photos.map((photo, idx) => (
+            <button
+              key={photo.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentIndex(idx);
+              }}
+              className={`flex-shrink-0 w-16 h-12 rounded overflow-hidden border-2 transition-all ${
+                idx === currentIndex
+                  ? 'border-white scale-110'
+                  : 'border-transparent opacity-60 hover:opacity-100'
+              }`}
+            >
+              <img
+                src={photo.url}
+                alt={photo.caption}
+                className="w-full h-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function Step3ResourceSelect({
@@ -140,6 +301,22 @@ export function Step3ResourceSelect({
   });
   const [waitlistErrors, setWaitlistErrors] = useState<Record<string, string>>({});
   const [currentWaitlistCount, setCurrentWaitlistCount] = useState(0);
+
+  // Lightbox state
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxPhotos, setLightboxPhotos] = useState<ResourcePhoto[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [lightboxResourceName, setLightboxResourceName] = useState('');
+
+  // Open lightbox for a resource
+  const openLightbox = (resource: typeof mockResources[0], photoIndex = 0) => {
+    if (resource.photos && resource.photos.length > 0) {
+      setLightboxPhotos(resource.photos);
+      setLightboxIndex(photoIndex);
+      setLightboxResourceName(resource.name);
+      setLightboxOpen(true);
+    }
+  };
 
   // Get selected resource type
   const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
@@ -747,6 +924,36 @@ export function Step3ResourceSelect({
                     </div>
                   )}
 
+                  {/* Photo Thumbnails */}
+                  {resource.photos && resource.photos.length > 0 && (
+                    <div className="mb-4 -mx-5 -mt-5">
+                      <div
+                        className="relative h-32 w-full cursor-pointer overflow-hidden rounded-t-xl"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openLightbox(resource, 0);
+                        }}
+                      >
+                        <img
+                          src={resource.photos.find(p => p.isPrimary)?.url || resource.photos[0].url}
+                          alt={resource.name}
+                          className="h-full w-full object-cover transition-transform hover:scale-105"
+                        />
+                        {/* Photo count badge */}
+                        {resource.photos.length > 1 && (
+                          <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-xs text-white">
+                            <Camera className="h-3 w-3" />
+                            {resource.photos.length}
+                          </div>
+                        )}
+                        {/* View Gallery overlay on hover */}
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 hover:opacity-100 transition-opacity">
+                          <span className="text-white text-sm font-medium">View Gallery</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Resource Header */}
                   <div className="flex items-start justify-between">
                     <div>
@@ -795,6 +1002,16 @@ export function Step3ResourceSelect({
               Sorry, there are no {config.labels.resourcePlural.toLowerCase()} available for your selected dates.
             </p>
           </div>
+        )}
+
+        {/* Photo Lightbox for Group Booking */}
+        {lightboxOpen && lightboxPhotos.length > 0 && (
+          <PhotoLightbox
+            photos={lightboxPhotos}
+            initialIndex={lightboxIndex}
+            onClose={() => setLightboxOpen(false)}
+            resourceName={lightboxResourceName}
+          />
         )}
       </div>
     );
@@ -931,6 +1148,36 @@ export function Step3ResourceSelect({
                   </div>
                 )}
 
+                {/* Photo Thumbnails */}
+                {resource.photos && resource.photos.length > 0 && (
+                  <div className="mb-4 -mx-5 -mt-5">
+                    <div
+                      className="relative h-32 w-full cursor-pointer overflow-hidden rounded-t-xl"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openLightbox(resource, 0);
+                      }}
+                    >
+                      <img
+                        src={resource.photos.find(p => p.isPrimary)?.url || resource.photos[0].url}
+                        alt={resource.name}
+                        className="h-full w-full object-cover transition-transform hover:scale-105"
+                      />
+                      {/* Photo count badge */}
+                      {resource.photos.length > 1 && (
+                        <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-xs text-white">
+                          <Camera className="h-3 w-3" />
+                          {resource.photos.length}
+                        </div>
+                      )}
+                      {/* View Gallery overlay on hover */}
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 hover:opacity-100 transition-opacity">
+                        <span className="text-white text-sm font-medium">View Gallery</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Resource Header */}
                 <div className="flex items-start justify-between">
                   <div>
@@ -998,6 +1245,16 @@ export function Step3ResourceSelect({
             Please try different dates or a different {config.labels.resourceSingular.toLowerCase()} type.
           </p>
         </div>
+      )}
+
+      {/* Photo Lightbox */}
+      {lightboxOpen && lightboxPhotos.length > 0 && (
+        <PhotoLightbox
+          photos={lightboxPhotos}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxOpen(false)}
+          resourceName={lightboxResourceName}
+        />
       )}
     </div>
   );

@@ -54,6 +54,7 @@ const tabs = [
   { id: 'operations', name: 'Operations', icon: Sparkles },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'branding', name: 'Branding', icon: Palette },
+  { id: 'photos', name: 'Photos', icon: Camera },
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
@@ -177,6 +178,18 @@ Thank you for choosing our campground!`,
   reviewMaxLength: 1000,
   displayAverageRating: true,
   displayReviewCount: true,
+
+  // Photos / Gallery
+  photosEnabled: true,
+  maxPhotosPerResource: 10,
+  maxPhotoSizeMB: 5,
+  allowedImageTypes: ['image/jpeg', 'image/png', 'image/webp'] as string[],
+  autoCompressImages: true,
+  compressToWidth: 1920,
+  showGalleryInBooking: true,
+  showLightboxNavigation: true,
+  thumbnailSize: 'medium' as 'small' | 'medium' | 'large',
+  galleryLayout: 'grid' as 'grid' | 'carousel' | 'masonry',
 };
 
 type SettingsType = typeof initialSettings;
@@ -2890,6 +2903,252 @@ export default function SettingsPage() {
                             <li>• Guests rate their overall experience (1-5 stars) plus selected categories</li>
                             <li>• {settings.requireApproval ? 'Reviews require your approval before appearing publicly' : 'Reviews appear immediately on your public pages'}</li>
                             <li>• Manage and respond to reviews from the Reviews section in the sidebar</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Photos Tab */}
+          {activeTab === 'photos' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Photo Gallery Settings</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Configure photo upload and gallery display options for resources
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Enable Photos */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                        <Camera className="h-4 w-4 text-blue-500" />
+                        Enable Photo Gallery
+                      </div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Allow uploading and displaying photos for resources
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.photosEnabled}
+                      onClick={() => handleChange('photosEnabled', !settings.photosEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.photosEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.photosEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {settings.photosEnabled && (
+                  <>
+                    {/* Upload Limits */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <ImageIcon className="h-4 w-4" />
+                        Upload Settings
+                      </h3>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Max Photos Per Resource
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="50"
+                            value={settings.maxPhotosPerResource}
+                            onChange={(e) => handleChange('maxPhotosPerResource', parseInt(e.target.value) || 10)}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Maximum number of photos that can be uploaded per resource
+                          </p>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Max File Size (MB)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="20"
+                            value={settings.maxPhotoSizeMB}
+                            onChange={(e) => handleChange('maxPhotoSizeMB', parseInt(e.target.value) || 5)}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Maximum file size for each uploaded photo
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Image Processing */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <Sparkles className="h-4 w-4" />
+                        Image Processing
+                      </h3>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Auto-Compress Images</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Automatically resize and compress uploaded images for faster loading
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.autoCompressImages}
+                          onClick={() => handleChange('autoCompressImages', !settings.autoCompressImages)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.autoCompressImages ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.autoCompressImages ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {settings.autoCompressImages && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Compress to Max Width (px)
+                          </label>
+                          <select
+                            value={settings.compressToWidth}
+                            onChange={(e) => handleChange('compressToWidth', parseInt(e.target.value))}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          >
+                            <option value={1280}>1280px (Standard)</option>
+                            <option value={1920}>1920px (HD)</option>
+                            <option value={2560}>2560px (2K)</option>
+                          </select>
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Images wider than this will be resized proportionally
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Gallery Display */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+                      <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                        <Eye className="h-4 w-4" />
+                        Gallery Display
+                      </h3>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Show in Booking Wizard</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Display photo gallery on resource cards in the booking wizard
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.showGalleryInBooking}
+                          onClick={() => handleChange('showGalleryInBooking', !settings.showGalleryInBooking)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.showGalleryInBooking ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.showGalleryInBooking ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Show Lightbox Navigation</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Show prev/next arrows and thumbnails in full-screen lightbox view
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.showLightboxNavigation}
+                          onClick={() => handleChange('showLightboxNavigation', !settings.showLightboxNavigation)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.showLightboxNavigation ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.showLightboxNavigation ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Thumbnail Size
+                          </label>
+                          <select
+                            value={settings.thumbnailSize}
+                            onChange={(e) => handleChange('thumbnailSize', e.target.value as 'small' | 'medium' | 'large')}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          >
+                            <option value="small">Small (80x80px)</option>
+                            <option value="medium">Medium (120x120px)</option>
+                            <option value="large">Large (160x160px)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Gallery Layout
+                          </label>
+                          <select
+                            value={settings.galleryLayout}
+                            onChange={(e) => handleChange('galleryLayout', e.target.value as 'grid' | 'carousel' | 'masonry')}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          >
+                            <option value="grid">Grid</option>
+                            <option value="carousel">Carousel</option>
+                            <option value="masonry">Masonry</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Info Box */}
+                    <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                      <div className="flex gap-3">
+                        <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div className="text-sm text-blue-800 dark:text-blue-300">
+                          <p className="font-medium mb-1">How Photo Gallery Works</p>
+                          <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                            <li>• Upload photos when editing each resource in Resources &gt; Edit</li>
+                            <li>• Drag and drop photos to reorder them</li>
+                            <li>• The first photo becomes the primary/featured image</li>
+                            <li>• Add captions to provide context for each photo</li>
+                            <li>• Photos appear in the booking wizard when guests select resources</li>
                           </ul>
                         </div>
                       </div>

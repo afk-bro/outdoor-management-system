@@ -21,6 +21,10 @@ import {
   AlertTriangle,
   X,
   Anchor,
+  Image as ImageIcon,
+  GripVertical,
+  Star,
+  Camera,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
@@ -162,6 +166,14 @@ function ResourceTypeIcon({ type, className = 'h-5 w-5' }: { type: string; class
   }
 }
 
+interface ResourcePhoto {
+  id: string;
+  url: string;
+  caption: string;
+  isPrimary: boolean;
+  sortOrder: number;
+}
+
 interface Resource {
   id: string;
   name: string;
@@ -173,6 +185,7 @@ interface Resource {
   attributes: Record<string, unknown>;
   isActive: boolean;
   sortOrder: number;
+  photos?: ResourcePhoto[];
 }
 
 // CSV Import types
@@ -213,6 +226,7 @@ export default function ResourcesPage() {
       attributes: {},
       isActive: true,
       sortOrder: idx + 1,
+      photos: samplePhotosByResourceId[r.id] || [],
     }));
   }, [currentOrg.id]);
 
@@ -925,6 +939,47 @@ export default function ResourcesPage() {
   );
 }
 
+// Sample photos for demo resources - keyed by resource ID matching mock-data.ts
+const samplePhotosByResourceId: Record<string, ResourcePhoto[]> = {
+  // Site A1 (id: '1')
+  '1': [
+    { id: 'p1', url: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=800', caption: 'Lakefront tent site with beautiful views', isPrimary: true, sortOrder: 1 },
+    { id: 'p2', url: 'https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?w=800', caption: 'Fire pit area for evening gatherings', isPrimary: false, sortOrder: 2 },
+    { id: 'p3', url: 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?w=800', caption: 'Morning mist over the lake', isPrimary: false, sortOrder: 3 },
+  ],
+  // Site A2 (id: '2')
+  '2': [
+    { id: 'p4', url: 'https://images.unsplash.com/photo-1533873984035-25970ab07461?w=800', caption: 'Shaded forest campsite', isPrimary: true, sortOrder: 1 },
+    { id: 'p5', url: 'https://images.unsplash.com/photo-1445308394109-4ec2920981b1?w=800', caption: 'Hiking trail access nearby', isPrimary: false, sortOrder: 2 },
+  ],
+  // Site A3 (id: '3')
+  '3': [
+    { id: 'p11', url: 'https://images.unsplash.com/photo-1487730116445-4e6e8e6c44e3?w=800', caption: 'Spacious meadow site', isPrimary: true, sortOrder: 1 },
+    { id: 'p12', url: 'https://images.unsplash.com/photo-1517823382935-51bfcb0ec6bc?w=800', caption: 'Picnic table and seating area', isPrimary: false, sortOrder: 2 },
+  ],
+  // RV Site 1 (id: '4')
+  '4': [
+    { id: 'p6', url: 'https://images.unsplash.com/photo-1523987355523-c7b5b0dd90a7?w=800', caption: 'Pull-through RV site with full hookups', isPrimary: true, sortOrder: 1 },
+    { id: 'p7', url: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=800', caption: 'Spacious paved pad for large RVs', isPrimary: false, sortOrder: 2 },
+  ],
+  // RV Site 2 (id: '5')
+  '5': [
+    { id: 'p13', url: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=800', caption: 'Back-in RV site with trees', isPrimary: true, sortOrder: 1 },
+  ],
+  // Cabin 1 (id: '6')
+  '6': [
+    { id: 'p8', url: 'https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?w=800', caption: 'Cozy cabin exterior', isPrimary: true, sortOrder: 1 },
+    { id: 'p9', url: 'https://images.unsplash.com/photo-1520984032042-162d526883e0?w=800', caption: 'Rustic interior with wood stove', isPrimary: false, sortOrder: 2 },
+    { id: 'p10', url: 'https://images.unsplash.com/photo-1542718610-a1d656d1884c?w=800', caption: 'Porch with mountain views', isPrimary: false, sortOrder: 3 },
+  ],
+  // Cabin 2 (id: '7')
+  '7': [
+    { id: 'p14', url: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800', caption: 'Cabin with forest backdrop', isPrimary: true, sortOrder: 1 },
+    { id: 'p15', url: 'https://images.unsplash.com/photo-1475855581690-80accde3ae2b?w=800', caption: 'Comfortable bedroom', isPrimary: false, sortOrder: 2 },
+    { id: 'p16', url: 'https://images.unsplash.com/photo-1507089947368-19c1da9775ae?w=800', caption: 'Outdoor deck area', isPrimary: false, sortOrder: 3 },
+  ],
+};
+
 // Resource Form Modal Component
 function ResourceFormModal({
   resource,
@@ -938,6 +993,7 @@ function ResourceFormModal({
   resourceTypes: { id: string; name: string; icon: string; color: string }[];
 }) {
   const isEdit = !!resource;
+  const [activeTab, setActiveTab] = useState<'details' | 'photos'>('details');
 
   const [formData, setFormData] = useState({
     name: resource?.name || '',
@@ -949,6 +1005,23 @@ function ResourceFormModal({
     attributes: resource?.attributes || {},
     isActive: resource?.isActive ?? true,
   });
+
+  // Get sample photos for this resource
+  const getInitialPhotos = (): ResourcePhoto[] => {
+    if (resource?.photos && resource.photos.length > 0) {
+      return resource.photos;
+    }
+    // Check for sample photos
+    if (resource?.id && samplePhotosByResourceId[resource.id]) {
+      return samplePhotosByResourceId[resource.id];
+    }
+    return [];
+  };
+
+  const [photos, setPhotos] = useState<ResourcePhoto[]>(getInitialPhotos());
+  const [draggedPhoto, setDraggedPhoto] = useState<string | null>(null);
+  const [editingCaption, setEditingCaption] = useState<string | null>(null);
+  const [newCaptionText, setNewCaptionText] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -983,161 +1056,428 @@ function ResourceFormModal({
       onSave({
         ...resource,
         ...formData,
+        photos: photos,
       });
     } else {
-      onSave(formData);
+      onSave({ ...formData, photos: photos });
     }
+    toast.success(isEdit ? 'Resource updated successfully' : 'Resource created successfully');
+  };
+
+  // Photo management functions
+  const handleAddPhoto = () => {
+    // In a real app, this would open a file picker
+    // For demo, we'll add a placeholder
+    const newPhoto: ResourcePhoto = {
+      id: `p${Date.now()}`,
+      url: `https://images.unsplash.com/photo-1517824806704-9040b037703b?w=800&random=${Date.now()}`,
+      caption: '',
+      isPrimary: photos.length === 0, // First photo is primary
+      sortOrder: photos.length + 1,
+    };
+    setPhotos([...photos, newPhoto]);
+    toast.success('Photo added');
+  };
+
+  const handleRemovePhoto = (photoId: string) => {
+    const photo = photos.find(p => p.id === photoId);
+    const newPhotos = photos.filter(p => p.id !== photoId);
+
+    // If we removed the primary photo, make the first remaining photo primary
+    if (photo?.isPrimary && newPhotos.length > 0) {
+      newPhotos[0].isPrimary = true;
+    }
+
+    // Update sort orders
+    newPhotos.forEach((p, idx) => {
+      p.sortOrder = idx + 1;
+    });
+
+    setPhotos(newPhotos);
+    toast.success('Photo removed');
+  };
+
+  const handleSetPrimary = (photoId: string) => {
+    setPhotos(photos.map(p => ({
+      ...p,
+      isPrimary: p.id === photoId,
+    })));
+    toast.success('Primary photo updated');
+  };
+
+  const handleDragStart = (photoId: string) => {
+    setDraggedPhoto(photoId);
+  };
+
+  const handleDragOver = (e: React.DragEvent, targetPhotoId: string) => {
+    e.preventDefault();
+    if (!draggedPhoto || draggedPhoto === targetPhotoId) return;
+
+    const draggedIdx = photos.findIndex(p => p.id === draggedPhoto);
+    const targetIdx = photos.findIndex(p => p.id === targetPhotoId);
+
+    if (draggedIdx === -1 || targetIdx === -1) return;
+
+    // Reorder photos
+    const newPhotos = [...photos];
+    const [dragged] = newPhotos.splice(draggedIdx, 1);
+    newPhotos.splice(targetIdx, 0, dragged);
+
+    // Update sort orders
+    newPhotos.forEach((p, idx) => {
+      p.sortOrder = idx + 1;
+    });
+
+    setPhotos(newPhotos);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedPhoto(null);
+  };
+
+  const handleCaptionEdit = (photoId: string, caption: string) => {
+    setEditingCaption(photoId);
+    setNewCaptionText(caption);
+  };
+
+  const handleCaptionSave = (photoId: string) => {
+    setPhotos(photos.map(p =>
+      p.id === photoId ? { ...p, caption: newCaptionText } : p
+    ));
+    setEditingCaption(null);
+    setNewCaptionText('');
+    toast.success('Caption updated');
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div
         className="bg-white rounded-xl shadow-xl mx-4 w-full overflow-hidden"
-        style={{ maxWidth: '32rem' }}
+        style={{ maxWidth: '48rem' }}
       >
         <form onSubmit={handleSubmit}>
           {/* Header */}
           <div className="border-b border-gray-200 px-6 py-4">
-            <h2 className="font-semibold text-lg text-gray-900">
-              {isEdit ? 'Edit Resource' : 'New Resource'}
-            </h2>
-          </div>
-
-          {/* Form Fields */}
-          <div className="px-6 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
-            {/* Resource Type */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Resource Type <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={formData.typeId}
-                onChange={(e) => handleTypeChange(e.target.value)}
-                className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
-                  errors.typeId
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold text-lg text-gray-900">
+                {isEdit ? 'Edit Resource' : 'New Resource'}
+              </h2>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {/* Tabs */}
+            <div className="flex gap-4 mt-4">
+              <button
+                type="button"
+                onClick={() => setActiveTab('details')}
+                className={`pb-2 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === 'details'
+                    ? 'border-[#06251c] text-[#06251c]'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
-                {resourceTypes.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-              {errors.typeId && <p className="mt-1 text-sm text-red-600">{errors.typeId}</p>}
-            </div>
-
-            {/* Name */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g., Site A1 - Lakefront"
-                className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
-                  errors.name
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                Details
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('photos')}
+                className={`pb-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
+                  activeTab === 'photos'
+                    ? 'border-[#06251c] text-[#06251c]'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
-              />
-              {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name}</p>}
-            </div>
-
-            {/* Code */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Code <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                placeholder="e.g., A1"
-                className={`w-full rounded-lg border px-3 py-2 font-mono uppercase focus:outline-none focus:ring-1 ${
-                  errors.code
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
-                }`}
-              />
-              {errors.code && <p className="mt-1 text-sm text-red-600">{errors.code}</p>}
-              <p className="mt-1 text-xs text-gray-500">
-                Short unique identifier for this resource
-              </p>
-            </div>
-
-            {/* Capacity and Price */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Capacity <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="number"
-                    min="1"
-                    value={formData.capacity}
-                    onChange={(e) =>
-                      setFormData({ ...formData, capacity: parseInt(e.target.value) || 1 })
-                    }
-                    className={`w-full rounded-lg border pl-9 pr-3 py-2 focus:outline-none focus:ring-1 ${
-                      errors.capacity
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                        : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
-                    }`}
-                  />
-                </div>
-                {errors.capacity && <p className="mt-1 text-sm text-red-600">{errors.capacity}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Base Price <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={formData.basePrice}
-                    onChange={(e) =>
-                      setFormData({ ...formData, basePrice: parseFloat(e.target.value) || 0 })
-                    }
-                    className={`w-full rounded-lg border pl-9 pr-3 py-2 focus:outline-none focus:ring-1 ${
-                      errors.basePrice
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                        : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
-                    }`}
-                  />
-                </div>
-                {errors.basePrice && (
-                  <p className="mt-1 text-sm text-red-600">{errors.basePrice}</p>
+              >
+                <Camera className="h-4 w-4" />
+                Photos
+                {photos.length > 0 && (
+                  <span className="bg-gray-200 text-gray-600 text-xs px-1.5 py-0.5 rounded-full">
+                    {photos.length}
+                  </span>
                 )}
-                <p className="mt-1 text-xs text-gray-500">Per night</p>
-              </div>
+              </button>
             </div>
-
-            {/* Active Status (edit only) */}
-            {isEdit && (
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={formData.isActive}
-                  onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
-                />
-                <label htmlFor="isActive" className="text-sm text-gray-700">
-                  Active (available for booking)
-                </label>
-              </div>
-            )}
           </div>
+
+          {/* Details Tab */}
+          {activeTab === 'details' && (
+            <div className="px-6 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
+              {/* Resource Type */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Resource Type <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={formData.typeId}
+                  onChange={(e) => handleTypeChange(e.target.value)}
+                  className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
+                    errors.typeId
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                      : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                  }`}
+                >
+                  {resourceTypes.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.typeId && <p className="mt-1 text-sm text-red-600">{errors.typeId}</p>}
+              </div>
+
+              {/* Name */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g., Site A1 - Lakefront"
+                  className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
+                    errors.name
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                      : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                  }`}
+                />
+                {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name}</p>}
+              </div>
+
+              {/* Code */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Code <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.code}
+                  onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                  placeholder="e.g., A1"
+                  className={`w-full rounded-lg border px-3 py-2 font-mono uppercase focus:outline-none focus:ring-1 ${
+                    errors.code
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                      : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                  }`}
+                />
+                {errors.code && <p className="mt-1 text-sm text-red-600">{errors.code}</p>}
+                <p className="mt-1 text-xs text-gray-500">
+                  Short unique identifier for this resource
+                </p>
+              </div>
+
+              {/* Capacity and Price */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Capacity <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="number"
+                      min="1"
+                      value={formData.capacity}
+                      onChange={(e) =>
+                        setFormData({ ...formData, capacity: parseInt(e.target.value) || 1 })
+                      }
+                      className={`w-full rounded-lg border pl-9 pr-3 py-2 focus:outline-none focus:ring-1 ${
+                        errors.capacity
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                  </div>
+                  {errors.capacity && <p className="mt-1 text-sm text-red-600">{errors.capacity}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Base Price <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={formData.basePrice}
+                      onChange={(e) =>
+                        setFormData({ ...formData, basePrice: parseFloat(e.target.value) || 0 })
+                      }
+                      className={`w-full rounded-lg border pl-9 pr-3 py-2 focus:outline-none focus:ring-1 ${
+                        errors.basePrice
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                          : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                      }`}
+                    />
+                  </div>
+                  {errors.basePrice && (
+                    <p className="mt-1 text-sm text-red-600">{errors.basePrice}</p>
+                  )}
+                  <p className="mt-1 text-xs text-gray-500">Per night</p>
+                </div>
+              </div>
+
+              {/* Active Status (edit only) */}
+              {isEdit && (
+                <div className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id="isActive"
+                    checked={formData.isActive}
+                    onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                    className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                  />
+                  <label htmlFor="isActive" className="text-sm text-gray-700">
+                    Active (available for booking)
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Photos Tab */}
+          {activeTab === 'photos' && (
+            <div className="px-6 py-4 max-h-[60vh] overflow-y-auto">
+              {/* Add Photo Button */}
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-medium text-gray-900">Photo Gallery</h3>
+                  <p className="text-sm text-gray-500">
+                    Drag photos to reorder. First photo is the primary/featured image.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddPhoto}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-3 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Photo
+                </button>
+              </div>
+
+              {photos.length === 0 ? (
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                  <ImageIcon className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+                  <p className="text-gray-600 font-medium">No photos yet</p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Add photos to showcase this resource to guests
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddPhoto}
+                    className="mt-4 inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    <Upload className="h-4 w-4" />
+                    Upload Photos
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  {photos.map((photo, index) => (
+                    <div
+                      key={photo.id}
+                      draggable
+                      onDragStart={() => handleDragStart(photo.id)}
+                      onDragOver={(e) => handleDragOver(e, photo.id)}
+                      onDragEnd={handleDragEnd}
+                      className={`relative group rounded-lg overflow-hidden border-2 transition-all ${
+                        photo.isPrimary ? 'border-yellow-400' : 'border-gray-200'
+                      } ${draggedPhoto === photo.id ? 'opacity-50 scale-95' : ''}`}
+                    >
+                      {/* Photo Image */}
+                      <div className="aspect-square bg-gray-100">
+                        <img
+                          src={photo.url}
+                          alt={photo.caption || `Photo ${index + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+
+                      {/* Primary Badge */}
+                      {photo.isPrimary && (
+                        <div className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 text-xs font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <Star className="h-3 w-3" fill="currentColor" />
+                          Primary
+                        </div>
+                      )}
+
+                      {/* Drag Handle */}
+                      <div className="absolute top-2 right-2 bg-black/50 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab">
+                        <GripVertical className="h-4 w-4" />
+                      </div>
+
+                      {/* Action Buttons Overlay */}
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        {!photo.isPrimary && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetPrimary(photo.id)}
+                            className="bg-yellow-400 text-yellow-900 rounded-lg p-2 hover:bg-yellow-500 transition-colors"
+                            title="Set as primary"
+                          >
+                            <Star className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(photo.id)}
+                          className="bg-red-500 text-white rounded-lg p-2 hover:bg-red-600 transition-colors"
+                          title="Remove photo"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      {/* Caption */}
+                      <div className="p-2 bg-white">
+                        {editingCaption === photo.id ? (
+                          <div className="flex gap-1">
+                            <input
+                              type="text"
+                              value={newCaptionText}
+                              onChange={(e) => setNewCaptionText(e.target.value)}
+                              className="flex-1 text-xs border border-gray-300 rounded px-2 py-1 focus:outline-none focus:border-[#06251c]"
+                              placeholder="Add caption..."
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleCaptionSave(photo.id)}
+                              className="text-green-600 hover:text-green-700 p-1"
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCaption(null)}
+                              className="text-gray-400 hover:text-gray-600 p-1"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleCaptionEdit(photo.id, photo.caption)}
+                            className="text-xs text-gray-500 hover:text-gray-700 w-full text-left truncate"
+                          >
+                            {photo.caption || 'Add caption...'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Footer */}
           <div className="border-t border-gray-200 px-6 py-4 flex gap-3">
