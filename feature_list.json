@@ -1811,7 +1811,7 @@
       "Step 12: Verify availability by date displayed",
       "Step 13: Manually adjust inventory count"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

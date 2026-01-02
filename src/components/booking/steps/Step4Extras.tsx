@@ -1,125 +1,173 @@
 'use client';
 
-import { Plus, Minus, Package, ShoppingBag, AlertCircle } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { Plus, Minus, Package, ShoppingBag, AlertCircle, AlertTriangle } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
 import { mockResources } from './Step3ResourceSelect';
 
-// Mock extras data - in production, this would come from the API
-// Some extras are linked to specific resource types, others are available for all
-export const mockExtras = [
+// Extra type with inventory tracking
+interface Extra {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  pricingType: 'per_booking' | 'per_night' | 'per_person' | 'per_person_per_night';
+  category: string;
+  isActive: boolean;
+  trackInventory: boolean;
+  totalQuantity: number;
+  lowStockThreshold: number;
+  resourceTypeIds?: string[] | null;
+  maxQuantity?: number;
+}
+
+// Default extras if none in localStorage
+const defaultExtras: Extra[] = [
   {
-    id: 'extra-firewood',
-    name: 'Firewood Bundle',
-    description: 'One bundle of seasoned firewood for your campfire',
-    price: 8,
-    category: 'Supplies',
-    imageUrl: null,
-    resourceTypeIds: ['campsite-tent', 'campsite-rv'], // Available for campsites
-    isActive: true,
-    maxQuantity: 10,
-  },
-  {
-    id: 'extra-camping-chairs',
-    name: 'Camping Chairs (Set of 2)',
-    description: 'Comfortable folding chairs for your campsite',
-    price: 15,
-    category: 'Equipment',
-    imageUrl: null,
-    resourceTypeIds: ['campsite-tent', 'campsite-rv'],
-    isActive: true,
-    maxQuantity: 3,
-  },
-  {
-    id: 'extra-cooler',
-    name: 'Cooler Rental',
-    description: '48-quart cooler to keep your food and drinks cold',
-    price: 12,
-    category: 'Equipment',
-    imageUrl: null,
-    resourceTypeIds: ['campsite-tent', 'campsite-rv', 'cabin'],
-    isActive: true,
-    maxQuantity: 2,
-  },
-  {
-    id: 'extra-breakfast',
-    name: 'Breakfast Basket',
-    description: 'Fresh pastries, fruit, and coffee delivered to your site',
-    price: 25,
-    category: 'Food & Beverage',
-    imageUrl: null,
-    resourceTypeIds: null, // Available for all resource types
-    isActive: true,
-    maxQuantity: 5,
-  },
-  {
-    id: 'extra-smores',
-    name: "S'mores Kit",
-    description: 'Everything you need for the perfect campfire treat',
-    price: 10,
-    category: 'Food & Beverage',
-    imageUrl: null,
-    resourceTypeIds: ['campsite-tent', 'campsite-rv', 'cabin'],
-    isActive: true,
-    maxQuantity: 5,
-  },
-  {
-    id: 'extra-late-checkout',
-    name: 'Late Checkout (2pm)',
-    description: 'Extend your checkout time from 11am to 2pm',
-    price: 30,
-    category: 'Services',
-    imageUrl: null,
-    resourceTypeIds: null, // Available for all
-    isActive: true,
-    maxQuantity: 1,
-  },
-  {
-    id: 'extra-early-checkin',
-    name: 'Early Check-in (11am)',
-    description: 'Arrive early and start your stay at 11am instead of 3pm',
-    price: 30,
-    category: 'Services',
-    imageUrl: null,
-    resourceTypeIds: null, // Available for all
-    isActive: true,
-    maxQuantity: 1,
-  },
-  {
-    id: 'extra-bedding',
-    name: 'Premium Bedding Package',
-    description: 'Fresh linens, pillows, and blankets for cabin stays',
+    id: 'extra-1',
+    name: 'Kayak Rental',
+    description: 'Single kayak rental with paddle and life jacket',
     price: 35,
-    category: 'Amenities',
-    imageUrl: null,
-    resourceTypeIds: ['cabin'], // Only for cabins
+    pricingType: 'per_night',
+    category: 'equipment',
     isActive: true,
-    maxQuantity: 1,
+    trackInventory: true,
+    totalQuantity: 5,
+    lowStockThreshold: 1,
   },
   {
-    id: 'extra-kayak',
-    name: 'Kayak Rental (per day)',
-    description: 'Single kayak with paddle and life jacket',
-    price: 45,
-    category: 'Recreation',
-    imageUrl: null,
-    resourceTypeIds: null, // Available for all
+    id: 'extra-2',
+    name: 'Firewood Bundle',
+    description: 'Pre-cut firewood bundle for campfires',
+    price: 12,
+    pricingType: 'per_booking',
+    category: 'supplies',
     isActive: true,
-    maxQuantity: 4,
+    trackInventory: true,
+    totalQuantity: 50,
+    lowStockThreshold: 10,
   },
   {
-    id: 'extra-bikes',
-    name: 'Bike Rental (per day)',
-    description: 'Adult mountain bike with helmet',
+    id: 'extra-3',
+    name: 'Early Check-in',
+    description: 'Arrive before standard check-in time (subject to availability)',
     price: 25,
-    category: 'Recreation',
-    imageUrl: null,
-    resourceTypeIds: null, // Available for all
+    pricingType: 'per_booking',
+    category: 'services',
     isActive: true,
-    maxQuantity: 6,
+    trackInventory: false,
+    totalQuantity: 0,
+    lowStockThreshold: 0,
+  },
+  {
+    id: 'extra-4',
+    name: 'Late Check-out',
+    description: 'Extended stay past standard check-out time',
+    price: 25,
+    pricingType: 'per_booking',
+    category: 'services',
+    isActive: true,
+    trackInventory: false,
+    totalQuantity: 0,
+    lowStockThreshold: 0,
+  },
+  {
+    id: 'extra-5',
+    name: 'Bike Rental',
+    description: 'Mountain bike rental for exploring trails',
+    price: 20,
+    pricingType: 'per_night',
+    category: 'equipment',
+    isActive: true,
+    trackInventory: true,
+    totalQuantity: 8,
+    lowStockThreshold: 2,
+  },
+  {
+    id: 'extra-6',
+    name: 'Fishing Gear',
+    description: 'Fishing rod, tackle box, and bait',
+    price: 15,
+    pricingType: 'per_night',
+    category: 'equipment',
+    isActive: true,
+    trackInventory: true,
+    totalQuantity: 6,
+    lowStockThreshold: 1,
+  },
+  {
+    id: 'extra-7',
+    name: 'BBQ Grill Rental',
+    description: 'Portable propane grill with utensils',
+    price: 30,
+    pricingType: 'per_booking',
+    category: 'equipment',
+    isActive: true,
+    trackInventory: true,
+    totalQuantity: 3,
+    lowStockThreshold: 1,
+  },
+  {
+    id: 'extra-8',
+    name: 'Pet Fee',
+    description: 'Fee per pet per night',
+    price: 15,
+    pricingType: 'per_person_per_night',
+    category: 'fees',
+    isActive: true,
+    trackInventory: false,
+    totalQuantity: 0,
+    lowStockThreshold: 0,
   },
 ];
+
+// Legacy mockExtras for backward compatibility (also exported)
+export const mockExtras = defaultExtras.map(e => ({
+  id: e.id,
+  name: e.name,
+  description: e.description,
+  price: e.price,
+  category: e.category.charAt(0).toUpperCase() + e.category.slice(1),
+  imageUrl: null,
+  resourceTypeIds: e.resourceTypeIds || null,
+  isActive: e.isActive,
+  maxQuantity: e.trackInventory ? e.totalQuantity : 99,
+}));
+
+// Get dates array between check-in and check-out
+function getDateRange(checkIn: string, checkOut: string): string[] {
+  const dates: string[] = [];
+  const start = new Date(checkIn + 'T00:00:00');
+  const end = new Date(checkOut + 'T00:00:00');
+
+  const current = new Date(start);
+  while (current < end) {
+    const dateStr = current.toISOString().split('T')[0];
+    if (dateStr) {
+      dates.push(dateStr);
+    }
+    current.setDate(current.getDate() + 1);
+  }
+
+  return dates;
+}
+
+// Get booked extras from localStorage
+function getBookedExtras(): Record<string, { date: string; quantity: number }[]> {
+  if (typeof window === 'undefined') return {};
+
+  const stored = localStorage.getItem('oms_extras_bookings');
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
 
 interface Step4ExtrasProps {
   config: OrganizationConfig;
@@ -133,6 +181,28 @@ export function Step4Extras({
   bookingState,
   updateBookingState,
 }: Step4ExtrasProps) {
+  // Load extras from localStorage (synced with admin)
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const [bookedExtras, setBookedExtras] = useState<Record<string, { date: string; quantity: number }[]>>({});
+  const [inventoryError, setInventoryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Load extras from localStorage (same source as admin page)
+    const stored = localStorage.getItem('oms_extras');
+    if (stored) {
+      try {
+        setExtras(JSON.parse(stored));
+      } catch {
+        setExtras(defaultExtras);
+      }
+    } else {
+      setExtras(defaultExtras);
+    }
+
+    // Load booked extras to calculate availability
+    setBookedExtras(getBookedExtras());
+  }, []);
+
   // Get selected resource type
   const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
 
@@ -149,24 +219,52 @@ export function Step4Extras({
       )
     : 1;
 
-  // Filter extras by resource type
-  const availableExtras = mockExtras.filter((extra) => {
-    if (!extra.isActive) return false;
-    // If extra has no resourceTypeIds restriction, it's available for all
-    if (!extra.resourceTypeIds) return true;
-    // Otherwise, check if current resource type is in the list
-    return extra.resourceTypeIds.includes(bookingState.resourceTypeId || '');
-  });
+  // Get booking dates
+  const bookingDates = useMemo(() => {
+    if (!bookingState.checkInDate || !bookingState.checkOutDate) return [];
+    return getDateRange(bookingState.checkInDate, bookingState.checkOutDate);
+  }, [bookingState.checkInDate, bookingState.checkOutDate]);
+
+  // Calculate minimum available quantity for an extra across booking dates
+  const getMinAvailableQuantity = (extra: Extra): number => {
+    if (!extra.trackInventory) return 99; // Unlimited for non-tracked
+
+    const existingBookings = bookedExtras[extra.id] || [];
+
+    // Get max reserved on any day within the booking date range
+    let maxReserved = 0;
+    for (const date of bookingDates) {
+      const booking = existingBookings.find(b => b.date === date);
+      if (booking && booking.quantity > maxReserved) {
+        maxReserved = booking.quantity;
+      }
+    }
+
+    return Math.max(0, extra.totalQuantity - maxReserved);
+  };
+
+  // Filter extras by resource type and active status
+  const availableExtras = useMemo(() => {
+    return extras.filter((extra) => {
+      if (!extra.isActive) return false;
+      // If extra has no resourceTypeIds restriction, it's available for all
+      if (!extra.resourceTypeIds) return true;
+      // Otherwise, check if current resource type is in the list
+      return extra.resourceTypeIds.includes(bookingState.resourceTypeId || '');
+    });
+  }, [extras, bookingState.resourceTypeId]);
 
   // Group extras by category
-  const extrasByCategory = availableExtras.reduce((acc, extra) => {
-    const category = extra.category;
-    if (!acc[category]) {
-      acc[category] = [];
-    }
-    acc[category].push(extra);
-    return acc;
-  }, {} as Record<string, typeof mockExtras>);
+  const extrasByCategory = useMemo(() => {
+    return availableExtras.reduce((acc, extra) => {
+      const category = extra.category;
+      if (!acc[category]) {
+        acc[category] = [];
+      }
+      acc[category].push(extra);
+      return acc;
+    }, {} as Record<string, Extra[]>);
+  }, [availableExtras]);
 
   // Get quantity for an extra
   const getExtraQuantity = (extraId: string): number => {
@@ -174,9 +272,9 @@ export function Step4Extras({
     return item?.quantity || 0;
   };
 
-  // Update extra quantity
+  // Update extra quantity with inventory validation
   const updateExtraQuantity = (extraId: string, quantity: number) => {
-    const extra = mockExtras.find((e) => e.id === extraId);
+    const extra = extras.find((e) => e.id === extraId);
     if (!extra) return;
 
     const newExtras = [...bookingState.extras];
@@ -187,9 +285,28 @@ export function Step4Extras({
       if (existingIndex !== -1) {
         newExtras.splice(existingIndex, 1);
       }
+      setInventoryError(null);
     } else {
-      // Clamp quantity to max
-      const clampedQuantity = Math.min(quantity, extra.maxQuantity);
+      // Calculate max allowed (inventory-based or fallback maxQuantity)
+      let maxAllowed: number;
+      if (extra.trackInventory) {
+        maxAllowed = getMinAvailableQuantity(extra);
+      } else {
+        maxAllowed = extra.maxQuantity || 99;
+      }
+
+      // Check if trying to exceed limit
+      if (quantity > maxAllowed) {
+        if (extra.trackInventory) {
+          setInventoryError(
+            `Only ${maxAllowed} ${extra.name}${maxAllowed !== 1 ? 's' : ''} available for your selected dates`
+          );
+        }
+        return; // Don't update if exceeding limit
+      }
+
+      setInventoryError(null);
+      const clampedQuantity = Math.min(quantity, maxAllowed);
 
       if (existingIndex !== -1) {
         newExtras[existingIndex] = { id: extraId, quantity: clampedQuantity };
@@ -207,7 +324,7 @@ export function Step4Extras({
 
   // Calculate extras total
   const extrasTotal = bookingState.extras.reduce((total, item) => {
-    const extra = mockExtras.find((e) => e.id === item.id);
+    const extra = extras.find((e) => e.id === item.id);
     return total + (extra?.price || 0) * item.quantity;
   }, 0);
 
@@ -253,23 +370,38 @@ export function Step4Extras({
         </div>
       </div>
 
+      {/* Inventory Error Alert */}
+      {inventoryError && (
+        <div className="mt-6 flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">
+          <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+          <p className="text-sm">{inventoryError}</p>
+        </div>
+      )}
+
       {/* Extras Grid */}
       <div className="mt-8 space-y-8">
-        {Object.entries(extrasByCategory).map(([category, extras]) => (
+        {Object.entries(extrasByCategory).map(([category, categoryExtras]) => (
           <div key={category}>
             <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
               {category}
             </h3>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {extras.map((extra) => {
+              {categoryExtras.map((extra) => {
                 const quantity = getExtraQuantity(extra.id);
                 const isAdded = quantity > 0;
+                const availableQty = getMinAvailableQuantity(extra);
+                const isTracked = extra.trackInventory;
+                const isSoldOut = isTracked && availableQty === 0;
+                const isLowStock = isTracked && availableQty > 0 && availableQty <= extra.lowStockThreshold;
+                const maxAllowed = isTracked ? availableQty : (extra.maxQuantity || 99);
 
                 return (
                   <div
                     key={extra.id}
                     className={`rounded-xl border-2 p-5 transition-all ${
-                      isAdded
+                      isSoldOut
+                        ? 'border-gray-200 bg-gray-50 opacity-60'
+                        : isAdded
                         ? 'border-[var(--org-primary)] bg-[var(--org-primary)]/5'
                         : 'border-gray-200 bg-white hover:border-gray-300'
                     }`}
@@ -288,7 +420,29 @@ export function Step4Extras({
 
                       {/* Content */}
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-semibold text-gray-900">{extra.name}</h4>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-semibold text-gray-900">{extra.name}</h4>
+                          {isTracked && (
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              isSoldOut
+                                ? 'bg-red-100 text-red-700'
+                                : isLowStock
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-green-100 text-green-700'
+                            }`}>
+                              {isSoldOut ? (
+                                'Sold Out'
+                              ) : isLowStock ? (
+                                <>
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Only {availableQty} left
+                                </>
+                              ) : (
+                                `${availableQty} available`
+                              )}
+                            </span>
+                          )}
+                        </div>
                         <p className="mt-1 text-sm text-gray-500 line-clamp-2">
                           {extra.description}
                         </p>
@@ -296,10 +450,14 @@ export function Step4Extras({
                           <span className="text-lg font-semibold text-gray-900">
                             ${extra.price}
                           </span>
-                          {extra.maxQuantity === 1 ? (
+                          {extra.pricingType === 'per_booking' ? (
                             <span className="text-sm text-gray-500">one-time</span>
+                          ) : extra.pricingType === 'per_night' ? (
+                            <span className="text-sm text-gray-500">/night</span>
+                          ) : extra.pricingType === 'per_person' ? (
+                            <span className="text-sm text-gray-500">/person</span>
                           ) : (
-                            <span className="text-sm text-gray-500">each</span>
+                            <span className="text-sm text-gray-500">/person/night</span>
                           )}
                         </div>
                       </div>
@@ -307,7 +465,11 @@ export function Step4Extras({
 
                     {/* Quantity Controls */}
                     <div className="mt-4 flex items-center justify-between">
-                      {!isAdded ? (
+                      {isSoldOut ? (
+                        <span className="text-sm font-medium text-gray-400">
+                          Not available for these dates
+                        </span>
+                      ) : !isAdded ? (
                         <button
                           type="button"
                           onClick={() => updateExtraQuantity(extra.id, 1)}
@@ -336,7 +498,7 @@ export function Step4Extras({
                           <button
                             type="button"
                             onClick={() => updateExtraQuantity(extra.id, quantity + 1)}
-                            disabled={quantity >= extra.maxQuantity}
+                            disabled={quantity >= maxAllowed}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="Increase quantity"
                           >
@@ -353,9 +515,12 @@ export function Step4Extras({
                     </div>
 
                     {/* Max quantity hint */}
-                    {isAdded && quantity >= extra.maxQuantity && (
+                    {isAdded && quantity >= maxAllowed && (
                       <p className="mt-2 text-xs text-amber-600">
-                        Maximum quantity reached
+                        {isTracked
+                          ? 'Maximum availability reached for your dates'
+                          : 'Maximum quantity reached'
+                        }
                       </p>
                     )}
                   </div>
@@ -404,7 +569,7 @@ export function Step4Extras({
                 {/* Individual extras */}
                 <div className="mt-2 space-y-1">
                   {bookingState.extras.map((item) => {
-                    const extra = mockExtras.find((e) => e.id === item.id);
+                    const extra = extras.find((e) => e.id === item.id);
                     if (!extra) return null;
                     return (
                       <div
