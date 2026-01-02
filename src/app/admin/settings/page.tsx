@@ -38,6 +38,8 @@ import {
   MessageSquare,
   Key,
   CheckCircle2,
+  Sparkles,
+  Camera,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -48,6 +50,7 @@ const tabs = [
   { id: 'identity', name: 'Identity', icon: Building },
   { id: 'booking', name: 'Booking', icon: Calendar },
   { id: 'check-in', name: 'Check-In', icon: ClipboardCheck },
+  { id: 'operations', name: 'Operations', icon: Sparkles },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'notifications', name: 'Notifications', icon: Bell },
@@ -138,6 +141,23 @@ Thank you for choosing our campground!`,
   acceptCash: true,
   acceptCard: true,
   taxRate: 8.0,
+
+  // Operations / Housekeeping
+  housekeepingEnabled: true,
+  autoCreateTurnoverTasks: true,
+  turnoverTaskTitle: 'Site Turnover',
+  turnoverChecklist: [
+    { id: '1', label: 'Clean bathroom/restroom', required: true },
+    { id: '2', label: 'Change linens and towels', required: true },
+    { id: '3', label: 'Empty trash and recycling', required: true },
+    { id: '4', label: 'Vacuum/sweep floors', required: true },
+    { id: '5', label: 'Wipe down surfaces', required: true },
+    { id: '6', label: 'Restock supplies', required: false },
+    { id: '7', label: 'Check for damages', required: true },
+    { id: '8', label: 'Test appliances/utilities', required: false },
+  ] as Array<{ id: string; label: string; required: boolean }>,
+  requireTurnoverPhoto: true,
+  turnoverPhotoDescription: 'Upload a photo showing the cleaned and ready site',
 };
 
 type SettingsType = typeof initialSettings;
@@ -1196,6 +1216,199 @@ export default function SettingsPage() {
                           <li>Guest accepts terms and conditions</li>
                           <li>Booking status updates to &quot;Checked In Online&quot;</li>
                           <li>Admin can view submitted data in booking details</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Operations Tab */}
+          {activeTab === 'operations' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Operations & Housekeeping</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Configure turnover tasks and housekeeping checklists
+                </p>
+              </div>
+
+              {/* Master Toggle */}
+              <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
+                    <Sparkles className="h-5 w-5 text-purple-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900">Housekeeping Tasks</h3>
+                    <p className="text-sm text-gray-500">Enable turnover task management</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => handleChange('housekeepingEnabled', !settings.housekeepingEnabled)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    settings.housekeepingEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      settings.housekeepingEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {settings.housekeepingEnabled && (
+                <>
+                  {/* Auto-Create Tasks */}
+                  <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+                    <div>
+                      <h3 className="font-medium text-gray-900">Auto-Create Turnover Tasks</h3>
+                      <p className="text-sm text-gray-500">Automatically create tasks when bookings check out</p>
+                    </div>
+                    <button
+                      onClick={() => handleChange('autoCreateTurnoverTasks', !settings.autoCreateTurnoverTasks)}
+                      className={`relative h-6 w-11 rounded-full transition-colors ${
+                        settings.autoCreateTurnoverTasks ? 'bg-[#06251c]' : 'bg-gray-300'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                          settings.autoCreateTurnoverTasks ? 'translate-x-5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Task Title */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Default Task Title
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.turnoverTaskTitle}
+                      onChange={(e) => handleChange('turnoverTaskTitle', e.target.value)}
+                      className="w-full max-w-md rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      placeholder="Site Turnover"
+                    />
+                  </div>
+
+                  {/* Turnover Checklist */}
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <h3 className="font-medium text-gray-900">Turnover Checklist</h3>
+                        <p className="text-sm text-gray-500">Items staff must complete during turnover</p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const newId = String(settings.turnoverChecklist.length + 1);
+                          const newChecklist = [...settings.turnoverChecklist, { id: newId, label: '', required: false }];
+                          setSettings({ ...settings, turnoverChecklist: newChecklist });
+                        }}
+                        className="flex items-center gap-1.5 rounded-lg bg-[#06251c] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add Item
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {settings.turnoverChecklist.map((item, index) => (
+                        <div key={item.id} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3">
+                          <GripVertical className="h-4 w-4 text-gray-400 cursor-grab" />
+                          <input
+                            type="text"
+                            value={item.label}
+                            onChange={(e) => {
+                              const newChecklist = [...settings.turnoverChecklist];
+                              newChecklist[index] = { ...item, label: e.target.value };
+                              setSettings({ ...settings, turnoverChecklist: newChecklist });
+                            }}
+                            className="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            placeholder="Checklist item..."
+                          />
+                          <label className="flex items-center gap-2 text-sm text-gray-600 whitespace-nowrap">
+                            <input
+                              type="checkbox"
+                              checked={item.required}
+                              onChange={(e) => {
+                                const newChecklist = [...settings.turnoverChecklist];
+                                newChecklist[index] = { ...item, required: e.target.checked };
+                                setSettings({ ...settings, turnoverChecklist: newChecklist });
+                              }}
+                              className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                            />
+                            Required
+                          </label>
+                          <button
+                            onClick={() => {
+                              const newChecklist = settings.turnoverChecklist.filter((_, i) => i !== index);
+                              setSettings({ ...settings, turnoverChecklist: newChecklist });
+                            }}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Photo Requirement */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+                      <div className="flex items-center gap-3">
+                        <Camera className="h-5 w-5 text-gray-500" />
+                        <div>
+                          <h3 className="font-medium text-gray-900">Require Completion Photo</h3>
+                          <p className="text-sm text-gray-500">Staff must upload a photo when completing task</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleChange('requireTurnoverPhoto', !settings.requireTurnoverPhoto)}
+                        className={`relative h-6 w-11 rounded-full transition-colors ${
+                          settings.requireTurnoverPhoto ? 'bg-[#06251c]' : 'bg-gray-300'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                            settings.requireTurnoverPhoto ? 'translate-x-5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {settings.requireTurnoverPhoto && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Photo Instructions
+                        </label>
+                        <input
+                          type="text"
+                          value={settings.turnoverPhotoDescription}
+                          onChange={(e) => handleChange('turnoverPhotoDescription', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          placeholder="Instructions for the completion photo..."
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info Box */}
+                  <div className="rounded-lg bg-purple-50 border border-purple-200 p-4">
+                    <div className="flex items-start gap-3">
+                      <Info className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-purple-900">How Housekeeping Works</h4>
+                        <ul className="mt-2 text-sm text-purple-800 space-y-1 list-disc list-inside">
+                          <li>Tasks are auto-created when bookings complete checkout</li>
+                          <li>Staff view tasks in the Housekeeping dashboard</li>
+                          <li>Each checklist item must be marked complete</li>
+                          <li>Photo upload confirms site is ready for next guest</li>
+                          <li>Resource status updates to &quot;Ready&quot; when task completes</li>
                         </ul>
                       </div>
                     </div>

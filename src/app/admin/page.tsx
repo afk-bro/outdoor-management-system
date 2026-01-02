@@ -99,6 +99,7 @@ function generateOrgStats(orgId: string) {
       { type: 'unassigned', count: Math.max(0, pendingBookings - 1), label: 'Unassigned Bookings' },
       { type: 'payment', count: Math.min(1, pendingBookings), label: 'Payment Failures' },
       { type: 'blocks', count: upcomingBlocks, label: 'Upcoming Blocks' },
+      { type: 'turnovers', count: Math.max(1, Math.floor(activeBookings / 4)), label: 'Pending Turnovers' },
     ],
     recentActivity: recentActivity.length > 0 ? recentActivity : [
       { id: 1, action: 'No recent activity', entity: '', user: 'System', time: 'Just now' },
@@ -428,13 +429,15 @@ export default function AdminDashboard() {
             {stats.pendingActions.map((action) => (
               <Link
                 key={action.type}
-                href={`/admin/bookings?filter=${action.type}`}
+                href={action.type === 'turnovers' ? '/admin/housekeeping?filter=pending' : `/admin/bookings?filter=${action.type}`}
                 className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
               >
                 <span className="text-gray-700 dark:text-gray-300">{action.label}</span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                   action.type === 'payment'
                     ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                    : action.type === 'turnovers'
+                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                     : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                 }`}>
                   {action.count}
