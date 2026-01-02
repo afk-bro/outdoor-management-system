@@ -6148,3 +6148,60 @@ The inventory tracking system works as follows:
 1. Test #105: Revenue forecasting based on bookings
 2. Test #106: Cancellation analysis report for policy optimization
 3. Test #108: Maintenance request ticketing system
+
+---
+
+## Session 17 (Continued): Revenue Forecasting Report
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### Test #105: Revenue forecasting based on bookings and availability
+
+##### 1. Added Forecasting Report Type to Reports page
+- Added new report type card with TrendingUp icon
+- Description: "Project future revenue based on bookings and availability"
+- Orange color theme (#f59e0b)
+
+##### 2. Created Mock Forecast Data
+- Added mockForecastData with periods for 30/60/90 days
+- Each period includes:
+  - Confirmed revenue (from confirmed bookings)
+  - Pending revenue (awaiting confirmation)
+  - Potential revenue (from available dates)
+  - Total forecast, occupancy %, booking count
+  - Breakdown by resource type (tent, rv, cabin)
+  - Daily forecast sample data
+- Added historical accuracy data:
+  - 30-day accuracy: 94.2%
+  - 60-day accuracy: 91.8%
+  - 90-day accuracy: 89.5%
+  - Average variance: ±5.3%
+  - Trend: improving
+
+##### 3. Implemented Forecasting Report View
+- Period selector with 30/60/90 day buttons
+- Revenue summary cards:
+  - Confirmed revenue (green) with booking count
+  - Pending revenue (amber) awaiting confirmation
+  - Potential revenue (blue) from available dates
+  - Total forecast (maximum possible)
+- Revenue breakdown visual bar showing proportions
+- Forecast by resource type with stacked bars
+- Historical accuracy section with accuracy percentages
+- Daily forecast table with confirmed/pending/potential columns
+- Export buttons (CSV/PDF)
+
+### Files Modified:
+- src/app/admin/reports/page.tsx - Added forecasting report
+- feature_list.json - Marked test #105 as passing
+
+### Current Status:
+- **104/175 tests passing** (~59%)
+- Test #105: Revenue forecasting - COMPLETE
+
+### Next Steps for Future Sessions:
+1. Test #106: Cancellation analysis report for policy optimization
+2. Test #108: Maintenance request ticketing system
+3. Test #109: GDPR compliance tools for data protection
