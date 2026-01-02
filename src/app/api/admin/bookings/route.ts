@@ -1,10 +1,13 @@
 /**
  * Admin Bookings API Route
- * GET /api/admin/bookings - List all bookings (requires auth)
+ * GET /api/admin/bookings - List all bookings for current organization (requires auth)
  * GET /api/admin/bookings?id=<id> - Get a specific booking by ID
  * POST /api/admin/bookings - Create a new booking (admin can bypass payment)
  *
  * Rate Limited: 100 requests per minute for admin endpoints
+ *
+ * Multi-Tenancy: All operations are scoped to the current organization.
+ * Attempting to access another org's data returns 404 (RLS simulation).
  *
  * This route demonstrates proper API error responses:
  * - 400 for validation errors with field-specific messages
@@ -17,13 +20,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import {
-  getAllBookings,
-  createBooking,
-  getBooking,
-} from '@/lib/engines/booking';
-import {
   validationError,
-  notFoundError,
   unauthorizedError,
   serverError,
   validateRequiredFields,
@@ -36,23 +33,58 @@ import {
   addRateLimitHeaders,
   createRateLimitedResponse,
 } from '@/lib/api/rate-limit';
+import { getOrganizationFromRequest, notFoundDueToIsolation } from '@/lib/api/auth';
+import {
+  getBookingsByOrganization,
+  getBookingById,
+  mockBookings,
+  ORG_PINE_VALLEY,
+  type MockBooking,
+} from '@/lib/data/mock-data';
 
 /**
- * Check if the request is authenticated
+ * Check if the request is authenticated and get organization context
  * In demo mode, we check for the oms_auth cookie
  */
-async function checkAuth(request: NextRequest): Promise<{ authenticated: boolean; userId?: string }> {
+async function checkAuth(request: NextRequest): Promise<{
+  authenticated: boolean;
+  userId?: string;
+  organizationId?: string;
+}> {
   const cookieStore = await cookies();
   const authCookie = cookieStore.get('oms_auth');
 
+  // Also check x-session header (set by client from localStorage)
+  const sessionHeader = request.headers.get('x-session');
+
   // Also check Authorization header for API clients
   const authHeader = request.headers.get('Authorization');
+
+  // Check session header first (preferred for demo mode)
+  if (sessionHeader) {
+    try {
+      const session = JSON.parse(sessionHeader);
+      if (session.email) {
+        return {
+          authenticated: true,
+          userId: session.id || 'demo-user',
+          organizationId: session.organizationId,
+        };
+      }
+    } catch {
+      // Invalid session format
+    }
+  }
 
   if (authCookie?.value) {
     try {
       const session = JSON.parse(authCookie.value);
       if (session.isLoggedIn && session.user) {
-        return { authenticated: true, userId: session.user.id || 'demo-user' };
+        return {
+          authenticated: true,
+          userId: session.user.id || 'demo-user',
+          organizationId: session.organizationId,
+        };
       }
     } catch {
       // Invalid cookie format
@@ -64,7 +96,11 @@ async function checkAuth(request: NextRequest): Promise<{ authenticated: boolean
     // In production, validate the JWT token
     // For demo, accept any non-empty token
     if (token.length > 0) {
-      return { authenticated: true, userId: 'api-user' };
+      return {
+        authenticated: true,
+        userId: 'api-user',
+        organizationId: getOrganizationFromRequest(request) || ORG_PINE_VALLEY,
+      };
     }
   }
 
@@ -86,20 +122,25 @@ export async function GET(request: NextRequest) {
       return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'ADMIN');
     }
 
+    // Get organization context - default to demo-campground for backwards compatibility
+    const organizationId = auth.organizationId || getOrganizationFromRequest(request) || ORG_PINE_VALLEY;
+
     const searchParams = request.nextUrl.searchParams;
     const bookingId = searchParams.get('id');
 
-    // If ID is provided, return specific booking
+    // If ID is provided, return specific booking with org validation
     if (bookingId) {
-      const booking = getBooking(bookingId);
+      const booking = getBookingById(bookingId, organizationId);
       if (!booking) {
-        return notFoundError('Booking', bookingId);
+        // RLS simulation: if booking exists but belongs to different org,
+        // we still return 404 (not 403) to avoid leaking information
+        return notFoundDueToIsolation('Booking', bookingId);
       }
       return NextResponse.json({ data: booking });
     }
 
-    // Otherwise return all bookings
-    const bookings = getAllBookings();
+    // Return all bookings for this organization
+    const bookings = getBookingsByOrganization(organizationId);
     const response = NextResponse.json({
       data: {
         bookings,
@@ -107,7 +148,11 @@ export async function GET(request: NextRequest) {
           total: bookings.length,
           page: 1,
           per_page: bookings.length,
-        }
+        },
+        // Include organization context in response
+        organization: {
+          id: organizationId,
+        },
       }
     });
     return addRateLimitHeaders(response, rateLimitResult, 'ADMIN');
@@ -146,6 +191,9 @@ export async function POST(request: NextRequest) {
     if (!rateLimitResult.allowed) {
       return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'ADMIN');
     }
+
+    // Get organization context
+    const organizationId = auth.organizationId || getOrganizationFromRequest(request) || ORG_PINE_VALLEY;
 
     let body: CreateBookingInput;
     try {
@@ -205,13 +253,23 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create booking (admin can set any payment status)
+    // Create booking for this organization
     const guestName = `${body.guest_first_name} ${body.guest_last_name}`.trim();
-    const newBooking = createBooking({
-      guest_name: guestName,
-      start_at: body.start_at,
-      end_at: body.end_at,
-    });
+    const newBooking: MockBooking = {
+      id: `booking-${Date.now()}`,
+      organizationId,
+      resourceId: body.resource_id || '1',
+      guestName,
+      guestEmail: body.guest_email || '',
+      startDate: body.start_at ? new Date(body.start_at) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      endDate: body.end_at ? new Date(body.end_at) : new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      status: 'pending',
+      confirmationNumber: `BK-${Date.now()}`,
+      totalAmount: 0,
+    };
+
+    // Add to mock data
+    mockBookings.push(newBooking);
 
     // Add extra fields for response
     const responseBooking = {

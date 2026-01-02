@@ -3654,3 +3654,95 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Headers follow standard conventions: X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset
 - 429 response includes Retry-After header with seconds until reset
 - Test script created: test-rate-limit.js for verification
+---
+
+## Session 20: Role-Based Access Control Implementation
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Implemented User Role System (Test #44)
+
+**Created New Files:**
+1. `src/lib/hooks/useUserRole.ts`:
+   - Centralized hook for role-based access control
+   - Defines UserRole type: 'owner' | 'admin' | 'member'
+   - Role hierarchy: owner (3) > admin (2) > member (1)
+   - Permission checks:
+     - `canAccessSettings` - admin or owner
+     - `canDeleteResourceTypes` - owner only
+     - `canManageUsers` - owner only
+     - `canEditSettings` - admin or owner
+     - `canManageResources` - admin or owner
+     - `canViewReports` - all authenticated users
+     - `canManageBookings` - all authenticated users
+   - `hasRoleLevel()` helper for custom role level checks
+   - Reads role from localStorage session
+   - Listens for storage events for cross-tab sync
+
+2. `src/lib/hooks/useCurrentOrganization.ts`:
+   - Hook for multi-tenancy organization context
+   - Gets organization from session storage
+
+3. `src/lib/data/mock-data.ts`:
+   - Centralized mock data for demo mode
+   - Consistent data across all components
+
+**Modified Files:**
+
+1. `src/app/login/page.tsx`:
+   - Added role selector dropdown for demo mode
+   - Three options: Owner, Admin, Member with descriptions
+   - Shield icon for role indicator
+   - Role stored in session on login
+
+2. `src/app/admin/settings/page.tsx`:
+   - Added useUserRole hook integration
+   - Access denied UI for non-admin/non-owner users
+   - Fixed React hooks order (hooks before conditional returns)
+
+3. `src/app/admin/settings/resource-types/page.tsx`:
+   - Added access control for the entire page
+   - Delete button disabled for non-owners
+   - Toast notification when deletion attempted by non-owner
+   - Owner sees red delete buttons, others see disabled gray
+   - Fixed React hooks order issue
+
+4. `src/app/admin/layout.tsx`:
+   - Added `requiresAdmin` flag to Settings navigation item
+   - Filter navigation items based on user role
+   - Hide Settings from member role users
+   - Hide Settings in user dropdown for members
+
+#### 2. Fixed React Hooks Order Issue
+- **Problem**: "Rendered more hooks than during the previous render"
+- **Cause**: useState hooks called AFTER conditional early returns
+- **Solution**: Moved ALL useState declarations to component top, before any conditional returns
+- Applied fix to Settings page and Resource Types page
+
+### Verification Testing Completed:
+- Member role: Settings hidden from navigation, Access Denied on direct URL access
+- Admin role: Settings visible, Resource Types accessible, delete button disabled
+- Owner role: Full access, delete buttons enabled (red color)
+- Role persists across page navigation
+- Login role selector works correctly
+
+### Tests Passing: 73/79 (92%)
+- All previous 72 tests
+- Test #44: User roles restrict access appropriately
+
+### Remaining Failing Tests (6):
+- Test #43: Multi-tenancy isolates data between organizations
+- Test #46: Stripe webhook handles payment events correctly
+- Test #64: Confirmation emails contain correct booking links
+- Test #69: Reminder emails are scheduled and sent correctly
+- Test #72: Concurrent booking race conditions
+- Test #73: PWA install prompt and offline indicators work
+
+### Technical Notes:
+- React hooks MUST be called unconditionally at component top
+- Role hierarchy enables "at least X role" permission checks
+- localStorage used for session (would use secure cookies in production)
+- Cross-tab sync via storage event listener
+- Permission flags computed from role for easy UI integration

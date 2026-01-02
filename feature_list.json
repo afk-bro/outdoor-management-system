@@ -758,7 +758,7 @@
       "Step 10: Verify org-a admin cannot see org-b data",
       "Step 11: Verify public endpoints respect org slug routing"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

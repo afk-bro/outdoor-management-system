@@ -1,17 +1,17 @@
 /**
  * Bookings API Route
- * GET /api/bookings - List all bookings
- * GET /api/bookings?id=<id> - Get a specific booking by ID
+ * GET /api/bookings - List all bookings for the current organization
+ * GET /api/bookings?id=<id> - Get a specific booking by ID (with org validation)
  * POST /api/bookings - Create a new booking
  *
  * Rate Limited: 10 requests per minute for public access
+ *
+ * Multi-Tenancy: All operations are scoped to the current organization.
+ * Attempting to access another org's data returns 404 (RLS simulation).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  getAllBookings,
-  createBooking,
-  getBooking,
   getAllAuditLogs,
   VALID_TRANSITIONS,
   STATUS_DESCRIPTIONS,
@@ -19,13 +19,20 @@ import {
 } from '@/lib/engines/booking';
 import {
   validationError,
-  notFoundError,
   serverError,
   validateDateFormat,
   validateDateRange,
   validateEmail,
 } from '@/lib/api/errors';
 import { checkRateLimit, addRateLimitHeaders, createRateLimitedResponse } from '@/lib/api/rate-limit';
+import { getOrganizationFromRequest, notFoundDueToIsolation } from '@/lib/api/auth';
+import {
+  getBookingsByOrganization,
+  getBookingById,
+  mockBookings,
+  ORG_PINE_VALLEY,
+  type MockBooking,
+} from '@/lib/data/mock-data';
 
 // Helper to get client ID
 function getClientId(request: NextRequest): string {
@@ -46,20 +53,25 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // Get organization context - default to demo-campground for backwards compatibility
+    const organizationId = getOrganizationFromRequest(request) || ORG_PINE_VALLEY;
+
     const searchParams = request.nextUrl.searchParams;
     const bookingId = searchParams.get('id');
 
-    // If ID is provided, return specific booking
+    // If ID is provided, return specific booking with org validation
     if (bookingId) {
-      const booking = getBooking(bookingId);
+      const booking = getBookingById(bookingId, organizationId);
       if (!booking) {
-        return notFoundError('Booking', bookingId);
+        // RLS simulation: if booking exists but belongs to different org,
+        // we still return 404 (not 403) to avoid leaking information
+        return notFoundDueToIsolation('Booking', bookingId);
       }
       return NextResponse.json({ data: booking });
     }
 
-    // Otherwise return all bookings
-    const bookings = getAllBookings();
+    // Return all bookings for this organization
+    const bookings = getBookingsByOrganization(organizationId);
     const auditLogs = getAllAuditLogs();
 
     const response = NextResponse.json({
@@ -70,6 +82,10 @@ export async function GET(request: NextRequest) {
           transitions: VALID_TRANSITIONS,
           descriptions: STATUS_DESCRIPTIONS,
           diagram: STATE_MACHINE_DIAGRAM,
+        },
+        // Include organization context in response
+        organization: {
+          id: organizationId,
         },
       },
     });
@@ -98,9 +114,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // Get organization context - required for creating bookings
+    const organizationId = getOrganizationFromRequest(request) || ORG_PINE_VALLEY;
+
     const body = await request.json() as CreateBookingInput;
 
-    const { guest_name, guest_email, start_at, end_at } = body;
+    const { guest_name, guest_email, start_at, end_at, resource_id } = body;
 
     // Validate required fields with specific messages
     const missingFields: { field: string; message: string }[] = [];
@@ -136,12 +155,22 @@ export async function POST(request: NextRequest) {
       if (rangeError) return rangeError;
     }
 
-    // Create booking
-    const newBooking = createBooking({
-      guest_name: guest_name!,
-      start_at,
-      end_at,
-    });
+    // Create booking for this organization
+    const newBooking: MockBooking = {
+      id: `booking-${Date.now()}`,
+      organizationId,
+      resourceId: resource_id || '1',
+      guestName: guest_name!,
+      guestEmail: guest_email || '',
+      startDate: start_at ? new Date(start_at) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      endDate: end_at ? new Date(end_at) : new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+      status: 'pending',
+      confirmationNumber: `BK-${Date.now()}`,
+      totalAmount: 0,
+    };
+
+    // Add to mock data
+    mockBookings.push(newBooking);
 
     const response = NextResponse.json({ data: newBooking }, { status: 201 });
     return addRateLimitHeaders(response, rateLimitResult, 'PUBLIC_BOOKINGS');

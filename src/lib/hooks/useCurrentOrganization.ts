@@ -12,6 +12,11 @@ export interface CurrentOrganization {
   name: string;
 }
 
+export interface UseCurrentOrganizationReturn {
+  org: CurrentOrganization;
+  isLoading: boolean;
+}
+
 interface SessionData {
   organizationId: string;
   organizationSlug?: string;
@@ -24,26 +29,77 @@ const DEFAULT_ORG: CurrentOrganization = {
   name: 'Pine Valley Campground',
 };
 
-export function useCurrentOrganization(): CurrentOrganization {
-  const [org, setOrg] = useState<CurrentOrganization>(DEFAULT_ORG);
+/**
+ * Helper to get organization from localStorage synchronously
+ * Used for initial state to avoid hydration mismatch
+ */
+function getOrgFromStorage(): CurrentOrganization {
+  if (typeof window === 'undefined') {
+    return DEFAULT_ORG;
+  }
 
-  useEffect(() => {
+  try {
     const sessionStr = localStorage.getItem('oms-demo-session');
     if (sessionStr) {
-      try {
-        const session: SessionData = JSON.parse(sessionStr);
-        setOrg({
-          id: session.organizationId,
-          slug: session.organizationSlug || session.organizationId,
-          name: session.organizationName,
-        });
-      } catch (e) {
-        console.error('Error parsing session:', e);
-      }
+      const session: SessionData = JSON.parse(sessionStr);
+      return {
+        id: session.organizationId,
+        slug: session.organizationSlug || session.organizationId,
+        name: session.organizationName,
+      };
     }
+  } catch (e) {
+    console.error('Error parsing session:', e);
+  }
+  return DEFAULT_ORG;
+}
+
+export function useCurrentOrganization(): CurrentOrganization {
+  // Initialize with value from localStorage to avoid flash of default data
+  const [org, setOrg] = useState<CurrentOrganization>(() => getOrgFromStorage());
+
+  useEffect(() => {
+    // Re-read from storage on mount to handle any SSR/hydration issues
+    const currentOrg = getOrgFromStorage();
+    setOrg(currentOrg);
+
+    // Listen for storage changes (e.g., login in another tab)
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'oms-demo-session') {
+        setOrg(getOrgFromStorage());
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   return org;
+}
+
+/**
+ * Extended hook that also returns loading state
+ */
+export function useCurrentOrganizationWithLoading(): UseCurrentOrganizationReturn {
+  const [org, setOrg] = useState<CurrentOrganization>(DEFAULT_ORG);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const currentOrg = getOrgFromStorage();
+    setOrg(currentOrg);
+    setIsLoading(false);
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'oms-demo-session') {
+        setOrg(getOrgFromStorage());
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  return { org, isLoading };
 }
 
 /**

@@ -18,7 +18,7 @@ const DEMO_ORGANIZATIONS = [
   {
     id: 'demo-marina',
     name: 'Sunset Marina',
-    slug: 'demo',
+    slug: 'demo-marina',
   },
 ];
 
