@@ -4624,3 +4624,94 @@ Started a fresh context window for continued development. Performed mandatory ve
 
 ### Conclusion:
 The Outdoor Management System (OMS) remains complete with all 79 test cases passing. All core features verified functional. No new implementation needed since all tests are already passing. Application is production-ready.
+
+---
+
+## Session 31: Profile Settings and Password Change
+
+### Date: January 1, 2026
+
+### Session Summary:
+Implemented the "Password change and profile settings for logged-in users" feature from added_feature_list.json.
+
+### Verification Tests Completed (Core Functionality):
+
+#### 1. Admin Login Flow (Test #2 from original list) ✅
+- Login page renders with demo mode notice
+- Email/password fields functional
+- Redirects to dashboard after login
+
+#### 2. Admin Dashboard (Test #4 from original list) ✅
+- All 6 widgets displaying correctly
+- Navigation sidebar functional
+
+#### 3. Calendar View (Test #8 from original list) ✅
+- Month view displays January 2026
+- Resources, bookings, and blocks visible
+
+### New Feature Implemented:
+
+#### Password Change and Profile Settings (added_feature_list Test #2) ✅
+
+Created `/admin/profile/page.tsx` with:
+
+**Profile Section:**
+- User avatar with initial
+- Name, email, and role badge display
+- Edit Profile functionality with editable fields:
+  - Full Name
+  - Email Address
+  - Phone Number
+  - Organization (read-only)
+- Cancel and Save Changes buttons
+
+**Security Section:**
+- Change Password button
+- Password change modal with:
+  - Current password field (with show/hide toggle)
+  - New password field (with show/hide toggle)
+  - Confirm password field (with show/hide toggle)
+  - Real-time password strength validation:
+    - Score-based strength indicator (Very Weak to Strong)
+    - Visual progress bar
+    - Requirement checklist (8+ chars, uppercase, lowercase, number, special)
+  - Form validation
+  - Success/error messages
+
+**User Menu Integration:**
+- Profile link accessible from user dropdown menu in top nav
+- Shows Profile, Settings (for admin/owner), and Logout options
+
+### Files Created:
+1. `src/app/admin/profile/page.tsx` - Complete profile settings page (~600 lines)
+
+### Tests Updated:
+- added_feature_list.json: Marked "Password change and profile settings" as passing
+
+### Current Status:
+- **79/79 original tests passing** (100%)
+- **1/46 added tests passing** (~2%)
+- **80/125 total tests passing** (~64%)
+
+### Screenshots Captured:
+1. login-page-verification - Admin login form
+2. dashboard-after-login - Dashboard with all widgets
+3. calendar-verification - Calendar month view
+4. profile-page-initial - Profile settings page
+5. profile-page-security-section - Security section with password change
+6. profile-edit-mode - Profile in edit mode
+7. change-password-modal - Password change modal
+8. password-strength-indicator - Password strength validation
+9. user-menu-dropdown - User menu with Profile link
+
+### Technical Notes:
+- Profile settings stored in localStorage (demo mode)
+- Password strength calculation uses 5 criteria
+- Modal uses z-index 100 for proper layering
+- Form validation with real-time feedback
+- Responsive design with dark mode support
+
+### Next Steps for Future Sessions:
+1. Implement more features from added_feature_list.json
+2. Consider implementing Calendar Timeline/Gantt view (Test #8 in added list)
+3. Consider implementing Invoice generation (Test #10 in added list)
