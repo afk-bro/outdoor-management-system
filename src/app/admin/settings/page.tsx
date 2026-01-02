@@ -41,6 +41,7 @@ const tabs = [
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
+  { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },

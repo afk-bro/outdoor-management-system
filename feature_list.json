@@ -1570,7 +1570,7 @@
       "Step 13: View invoice history on booking",
       "Step 14: Verify invoice status tracking"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

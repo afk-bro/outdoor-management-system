@@ -40,6 +40,16 @@ import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import { getBookingsByOrganization, getResourcesByOrganization } from '@/lib/data/mock-data';
+import {
+  createInvoice,
+  getInvoicesByBookingId,
+  getInvoiceSettings,
+  sendInvoice,
+  formatInvoiceCurrency,
+  formatInvoiceDate,
+  type Invoice,
+  type InvoiceLineItem,
+} from '@/lib/data/invoice-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -679,6 +689,36 @@ export default function BookingsPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
 
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState<{
+    booking: Booking;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Handle right-click context menu
+  const handleContextMenu = (e: React.MouseEvent, booking: Booking) => {
+    e.preventDefault();
+    setContextMenu({
+      booking,
+      x: e.clientX,
+      y: e.clientY,
+    });
+  };
+
+  // Close context menu on click outside
+  useEffect(() => {
+    const handleClickOutside = () => setContextMenu(null);
+    if (contextMenu) {
+      document.addEventListener('click', handleClickOutside);
+      document.addEventListener('contextmenu', handleClickOutside);
+      return () => {
+        document.removeEventListener('click', handleClickOutside);
+        document.removeEventListener('contextmenu', handleClickOutside);
+      };
+    }
+  }, [contextMenu]);
+
   // Record payment modal state
   const [showRecordPaymentModal, setShowRecordPaymentModal] = useState(false);
   const [recordPaymentBooking, setRecordPaymentBooking] = useState<Booking | null>(null);
@@ -686,6 +726,13 @@ export default function BookingsPage() {
   const [recordPaymentMethod, setRecordPaymentMethod] = useState('cash');
   const [recordPaymentNotes, setRecordPaymentNotes] = useState('');
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
+
+  // Invoice modal state
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [invoiceBooking, setInvoiceBooking] = useState<Booking | null>(null);
+  const [generatedInvoice, setGeneratedInvoice] = useState<Invoice | null>(null);
+  const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false);
+  const [isSendingInvoice, setIsSendingInvoice] = useState(false);
 
   // Get deposit settings
   const [depositSettings, setDepositSettings] = useState(getDepositSettings);
@@ -907,6 +954,218 @@ export default function BookingsPage() {
 
     // Show the newly created booking in detail view
     setSelectedBooking(newBooking);
+  };
+
+  // Generate Invoice for a booking
+  const handleGenerateInvoice = async (booking: Booking) => {
+    setInvoiceBooking(booking);
+    setShowInvoiceModal(true);
+    setIsGeneratingInvoice(true);
+
+    // Check if invoice already exists for this booking
+    const existingInvoices = getInvoicesByBookingId(booking.id);
+    if (existingInvoices.length > 0) {
+      // Show existing invoice
+      setGeneratedInvoice(existingInvoices[0]);
+      setIsGeneratingInvoice(false);
+      return;
+    }
+
+    // Calculate nights
+    const nights = Math.round((booking.endDate.getTime() - booking.startDate.getTime()) / (1000 * 60 * 60 * 24));
+    const nightlyRate = Math.round((booking.totalAmount - (booking.extras?.reduce((sum, e) => sum + e.price, 0) || 0)) / nights);
+
+    // Build line items
+    const lineItems: InvoiceLineItem[] = [
+      {
+        description: `${booking.resourceName} - ${nights} night${nights !== 1 ? 's' : ''}`,
+        quantity: nights,
+        unitPrice: nightlyRate,
+        total: nightlyRate * nights,
+      },
+    ];
+
+    // Add extras
+    if (booking.extras && booking.extras.length > 0) {
+      booking.extras.forEach(extra => {
+        lineItems.push({
+          description: extra.name,
+          quantity: extra.quantity,
+          unitPrice: extra.price / extra.quantity,
+          total: extra.price,
+        });
+      });
+    }
+
+    // Simulate API call delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    try {
+      const invoice = createInvoice({
+        organizationId: currentOrg.id,
+        bookingId: booking.id,
+        confirmationNumber: booking.confirmationNumber,
+        guestName: `${booking.guestFirstName} ${booking.guestLastName}`,
+        guestEmail: booking.guestEmail,
+        guestPhone: booking.guestPhone,
+        guestAddress: booking.guestAddress,
+        lineItems,
+        resourceName: booking.resourceName,
+        checkInDate: booking.startDate,
+        checkOutDate: booking.endDate,
+        amountPaid: booking.amountPaid,
+      });
+
+      setGeneratedInvoice(invoice);
+      toast.success('Invoice generated successfully');
+    } catch {
+      toast.error('Failed to generate invoice');
+    } finally {
+      setIsGeneratingInvoice(false);
+    }
+  };
+
+  // Send invoice by email
+  const handleSendInvoice = async () => {
+    if (!generatedInvoice) return;
+
+    setIsSendingInvoice(true);
+
+    // Simulate sending email
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    try {
+      sendInvoice(generatedInvoice.id);
+      setGeneratedInvoice({ ...generatedInvoice, status: 'sent', sentAt: new Date() });
+      toast.success(`Invoice sent to ${generatedInvoice.guestEmail}`);
+    } catch {
+      toast.error('Failed to send invoice');
+    } finally {
+      setIsSendingInvoice(false);
+    }
+  };
+
+  // Download invoice as PDF (simulated)
+  const handleDownloadInvoice = () => {
+    if (!generatedInvoice) return;
+
+    // Create a printable invoice and trigger print dialog
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      const invoiceSettings = getInvoiceSettings(currentOrg.id);
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Invoice ${generatedInvoice.invoiceNumber}</title>
+          <style>
+            body { font-family: system-ui, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+            .header { display: flex; justify-content: space-between; margin-bottom: 40px; }
+            .company { }
+            .company h1 { font-size: 24px; margin: 0 0 8px 0; color: #06251c; }
+            .company p { margin: 2px 0; font-size: 14px; color: #666; }
+            .invoice-title { text-align: right; }
+            .invoice-title h2 { font-size: 32px; margin: 0; color: #06251c; }
+            .invoice-title p { margin: 4px 0; font-size: 14px; color: #666; }
+            .bill-to { margin-bottom: 30px; }
+            .bill-to h3 { font-size: 12px; color: #999; text-transform: uppercase; margin: 0 0 8px 0; }
+            .bill-to p { margin: 2px 0; font-size: 14px; }
+            .booking-ref { background: #f5f5f5; padding: 12px; margin-bottom: 30px; border-radius: 4px; }
+            .booking-ref p { margin: 2px 0; font-size: 13px; color: #666; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+            th { text-align: left; padding: 10px 0; border-bottom: 2px solid #ddd; font-size: 12px; color: #999; text-transform: uppercase; }
+            td { padding: 12px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+            .text-right { text-align: right; }
+            .totals { margin-left: auto; width: 300px; }
+            .totals .row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; }
+            .totals .total { border-top: 2px solid #06251c; font-size: 18px; font-weight: bold; }
+            .totals .total span:last-child { color: #06251c; }
+            .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; font-size: 14px; color: #666; }
+            .terms { margin-top: 20px; font-size: 12px; color: #999; }
+            @media print { body { padding: 20px; } }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="company">
+              <h1>${invoiceSettings.companyName}</h1>
+              <p>${invoiceSettings.companyAddress.replace(/\n/g, '<br>')}</p>
+              <p>${invoiceSettings.companyEmail}</p>
+              <p>${invoiceSettings.companyPhone}</p>
+            </div>
+            <div class="invoice-title">
+              <h2>INVOICE</h2>
+              <p><strong>${generatedInvoice.invoiceNumber}</strong></p>
+              <p>Date: ${formatInvoiceDate(generatedInvoice.issueDate)}</p>
+              <p>Due: ${formatInvoiceDate(generatedInvoice.dueDate)}</p>
+            </div>
+          </div>
+          <div class="bill-to">
+            <h3>Bill To</h3>
+            <p><strong>${generatedInvoice.guestName}</strong></p>
+            <p>${generatedInvoice.guestEmail}</p>
+            ${generatedInvoice.guestAddress ? `<p>${generatedInvoice.guestAddress}</p>` : ''}
+          </div>
+          <div class="booking-ref">
+            <p><strong>Booking:</strong> ${generatedInvoice.confirmationNumber} | ${generatedInvoice.resourceName}</p>
+            <p>${formatInvoiceDate(generatedInvoice.checkInDate)} - ${formatInvoiceDate(generatedInvoice.checkOutDate)}</p>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th class="text-right">Qty</th>
+                <th class="text-right">Price</th>
+                <th class="text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${generatedInvoice.lineItems.map(item => `
+                <tr>
+                  <td>${item.description}</td>
+                  <td class="text-right">${item.quantity}</td>
+                  <td class="text-right">${formatInvoiceCurrency(item.unitPrice)}</td>
+                  <td class="text-right">${formatInvoiceCurrency(item.total)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div class="totals">
+            <div class="row">
+              <span>Subtotal</span>
+              <span>${formatInvoiceCurrency(generatedInvoice.subtotal)}</span>
+            </div>
+            <div class="row">
+              <span>${invoiceSettings.taxLabel} (${generatedInvoice.taxRate}%)</span>
+              <span>${formatInvoiceCurrency(generatedInvoice.taxAmount)}</span>
+            </div>
+            <div class="row total">
+              <span>Total</span>
+              <span>${formatInvoiceCurrency(generatedInvoice.total)}</span>
+            </div>
+            ${generatedInvoice.amountPaid > 0 ? `
+              <div class="row" style="color: #16a34a;">
+                <span>Amount Paid</span>
+                <span>-${formatInvoiceCurrency(generatedInvoice.amountPaid)}</span>
+              </div>
+              <div class="row" style="font-weight: bold;">
+                <span>Balance Due</span>
+                <span>${formatInvoiceCurrency(generatedInvoice.balance)}</span>
+              </div>
+            ` : ''}
+          </div>
+          ${invoiceSettings.footerText ? `<div class="footer">${invoiceSettings.footerText}</div>` : ''}
+          ${invoiceSettings.termsAndConditions ? `<div class="terms"><strong>Terms & Conditions:</strong> ${invoiceSettings.termsAndConditions}</div>` : ''}
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        printWindow.print();
+      }, 250);
+    }
+    toast.success('Invoice PDF generated');
   };
 
   // Filter and search bookings
@@ -1557,9 +1816,10 @@ export default function BookingsPage() {
                 return (
                   <tr
                     key={booking.id}
-                    className={`hover:bg-gray-50 ${
+                    className={`hover:bg-gray-50 cursor-context-menu ${
                       selectedBookings.includes(booking.id) ? 'bg-blue-50' : ''
                     }`}
+                    onContextMenu={(e) => handleContextMenu(e, booking)}
                   >
                     <td className="px-4 py-3">
                       <input
@@ -1825,6 +2085,67 @@ export default function BookingsPage() {
               <span className="sr-only">Last page</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Context Menu */}
+      {contextMenu && (
+        <div
+          className="fixed z-[100] bg-white rounded-lg shadow-lg border border-gray-200 py-1 min-w-[180px]"
+          style={{
+            left: `${contextMenu.x}px`,
+            top: `${contextMenu.y}px`,
+          }}
+          role="menu"
+          aria-label="Booking context menu"
+        >
+          <button
+            onClick={() => {
+              handleOpenCopyBooking(contextMenu.booking);
+              setContextMenu(null);
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            role="menuitem"
+          >
+            <Copy className="h-4 w-4" />
+            Copy Booking
+          </button>
+          <button
+            onClick={() => {
+              setSelectedBooking(contextMenu.booking);
+              setContextMenu(null);
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            role="menuitem"
+          >
+            <Eye className="h-4 w-4" />
+            View Details
+          </button>
+          <button
+            onClick={() => {
+              // Simulate sending email to guest
+              toast.success(`Email sent to ${contextMenu.booking.guestEmail}`);
+              setContextMenu(null);
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            role="menuitem"
+          >
+            <Mail className="h-4 w-4" />
+            Email Guest
+          </button>
+          <div className="my-1 border-t border-gray-100" />
+          <button
+            onClick={() => {
+              setCancellingBooking(contextMenu.booking);
+              setShowCancelModal(true);
+              setContextMenu(null);
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+            role="menuitem"
+          >
+            <Trash2 className="h-4 w-4" />
+            Cancel Booking
+          </button>
         </div>
       )}
 
@@ -2176,6 +2497,13 @@ export default function BookingsPage() {
                     Send Confirmation
                   </button>
                 </div>
+                <button
+                  onClick={() => handleGenerateInvoice(selectedBooking)}
+                  className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
+                >
+                  <FileText className="h-4 w-4" />
+                  Generate Invoice
+                </button>
                 {selectedBooking.status !== 'cancelled' && selectedBooking.status !== 'completed' && (
                   <button
                     onClick={() => openCancelModal(selectedBooking)}
@@ -3056,6 +3384,225 @@ export default function BookingsPage() {
                   )}
                 </button>
               </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Invoice Modal */}
+      {showInvoiceModal && invoiceBooking && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-[60] bg-black/50"
+            onClick={() => {
+              if (!isGeneratingInvoice && !isSendingInvoice) {
+                setShowInvoiceModal(false);
+                setInvoiceBooking(null);
+                setGeneratedInvoice(null);
+              }
+            }}
+          />
+
+          {/* Modal */}
+          <div className="fixed inset-0 z-[61] flex items-center justify-center p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="invoice-modal-title"
+              className="w-full bg-white rounded-xl shadow-xl overflow-hidden"
+              style={{ maxWidth: '700px', maxHeight: '90vh' }}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 bg-gray-50">
+                <div>
+                  <h2 id="invoice-modal-title" className="text-lg font-semibold text-gray-900">
+                    {generatedInvoice ? `Invoice ${generatedInvoice.invoiceNumber}` : 'Generate Invoice'}
+                  </h2>
+                  <p className="text-sm text-gray-500">
+                    {invoiceBooking.confirmationNumber} - {invoiceBooking.guestFirstName} {invoiceBooking.guestLastName}
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    if (!isGeneratingInvoice && !isSendingInvoice) {
+                      setShowInvoiceModal(false);
+                      setInvoiceBooking(null);
+                      setGeneratedInvoice(null);
+                    }
+                  }}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-600"
+                  disabled={isGeneratingInvoice || isSendingInvoice}
+                  aria-label="Close invoice modal"
+                >
+                  <XIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="overflow-y-auto" style={{ maxHeight: 'calc(90vh - 200px)' }}>
+                {isGeneratingInvoice ? (
+                  <div className="flex flex-col items-center justify-center py-16">
+                    <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#06251c] border-t-transparent mb-4" />
+                    <p className="text-gray-600">Generating invoice...</p>
+                  </div>
+                ) : generatedInvoice ? (
+                  <div className="p-6">
+                    {/* Invoice Status Badge */}
+                    <div className="flex items-center justify-between mb-4">
+                      <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium ${
+                        generatedInvoice.status === 'paid' ? 'bg-green-100 text-green-800' :
+                        generatedInvoice.status === 'sent' ? 'bg-blue-100 text-blue-800' :
+                        generatedInvoice.status === 'overdue' ? 'bg-red-100 text-red-800' :
+                        generatedInvoice.status === 'cancelled' ? 'bg-gray-100 text-gray-800' :
+                        'bg-amber-100 text-amber-800'
+                      }`}>
+                        {generatedInvoice.status === 'paid' && <CheckCircle className="h-4 w-4" />}
+                        {generatedInvoice.status === 'overdue' && <AlertCircle className="h-4 w-4" />}
+                        {generatedInvoice.status.charAt(0).toUpperCase() + generatedInvoice.status.slice(1)}
+                      </span>
+                      {generatedInvoice.sentAt && (
+                        <span className="text-xs text-gray-500">
+                          Sent on {formatInvoiceDate(generatedInvoice.sentAt)}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Invoice Preview */}
+                    <div className="border border-gray-200 rounded-lg p-6 bg-gray-50">
+                      {/* Header */}
+                      <div className="flex justify-between mb-6">
+                        <div>
+                          <h3 className="text-lg font-bold text-[#06251c]">INVOICE</h3>
+                          <p className="text-sm text-gray-600">{generatedInvoice.invoiceNumber}</p>
+                        </div>
+                        <div className="text-right text-sm">
+                          <p><span className="text-gray-500">Date:</span> {formatInvoiceDate(generatedInvoice.issueDate)}</p>
+                          <p><span className="text-gray-500">Due:</span> {formatInvoiceDate(generatedInvoice.dueDate)}</p>
+                        </div>
+                      </div>
+
+                      {/* Bill To */}
+                      <div className="mb-4 p-3 bg-white rounded border border-gray-200">
+                        <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Bill To</p>
+                        <p className="font-medium text-gray-900">{generatedInvoice.guestName}</p>
+                        <p className="text-sm text-gray-600">{generatedInvoice.guestEmail}</p>
+                        {generatedInvoice.guestAddress && (
+                          <p className="text-sm text-gray-600">{generatedInvoice.guestAddress}</p>
+                        )}
+                      </div>
+
+                      {/* Booking Reference */}
+                      <div className="mb-4 p-3 bg-white rounded border border-gray-200">
+                        <p className="text-sm">
+                          <span className="text-gray-500">Booking:</span> {generatedInvoice.confirmationNumber} | {generatedInvoice.resourceName}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          {formatInvoiceDate(generatedInvoice.checkInDate)} - {formatInvoiceDate(generatedInvoice.checkOutDate)}
+                        </p>
+                      </div>
+
+                      {/* Line Items */}
+                      <table className="w-full mb-4 text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-300">
+                            <th className="text-left py-2 font-semibold text-gray-600">Description</th>
+                            <th className="text-right py-2 font-semibold text-gray-600">Qty</th>
+                            <th className="text-right py-2 font-semibold text-gray-600">Price</th>
+                            <th className="text-right py-2 font-semibold text-gray-600">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {generatedInvoice.lineItems.map((item, idx) => (
+                            <tr key={idx} className="border-b border-gray-200">
+                              <td className="py-2 text-gray-900">{item.description}</td>
+                              <td className="py-2 text-right text-gray-600">{item.quantity}</td>
+                              <td className="py-2 text-right text-gray-600">{formatInvoiceCurrency(item.unitPrice)}</td>
+                              <td className="py-2 text-right text-gray-900">{formatInvoiceCurrency(item.total)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+
+                      {/* Totals */}
+                      <div className="border-t border-gray-300 pt-3">
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="text-gray-500">Subtotal</span>
+                          <span className="text-gray-900">{formatInvoiceCurrency(generatedInvoice.subtotal)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="text-gray-500">Tax ({generatedInvoice.taxRate}%)</span>
+                          <span className="text-gray-900">{formatInvoiceCurrency(generatedInvoice.taxAmount)}</span>
+                        </div>
+                        <div className="flex justify-between font-bold text-lg mt-2 pt-2 border-t border-gray-300">
+                          <span>Total</span>
+                          <span className="text-[#06251c]">{formatInvoiceCurrency(generatedInvoice.total)}</span>
+                        </div>
+                        {generatedInvoice.amountPaid > 0 && (
+                          <>
+                            <div className="flex justify-between text-sm mt-2 text-green-600">
+                              <span>Amount Paid</span>
+                              <span>-{formatInvoiceCurrency(generatedInvoice.amountPaid)}</span>
+                            </div>
+                            <div className="flex justify-between font-bold mt-1">
+                              <span>Balance Due</span>
+                              <span className={generatedInvoice.balance > 0 ? 'text-amber-600' : 'text-green-600'}>
+                                {formatInvoiceCurrency(generatedInvoice.balance)}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Modal Footer */}
+              {generatedInvoice && (
+                <div className="flex items-center justify-between border-t border-gray-200 px-6 py-4 bg-gray-50">
+                  <button
+                    onClick={() => {
+                      setShowInvoiceModal(false);
+                      setInvoiceBooking(null);
+                      setGeneratedInvoice(null);
+                    }}
+                    className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    disabled={isSendingInvoice}
+                  >
+                    Close
+                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      onClick={handleDownloadInvoice}
+                      className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                      disabled={isSendingInvoice}
+                    >
+                      <Download className="h-4 w-4" />
+                      Download PDF
+                    </button>
+                    {generatedInvoice.status === 'draft' && (
+                      <button
+                        onClick={handleSendInvoice}
+                        disabled={isSendingInvoice}
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      >
+                        {isSendingInvoice ? (
+                          <>
+                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                            Sending...
+                          </>
+                        ) : (
+                          <>
+                            <MailIcon className="h-4 w-4" />
+                            Send Invoice
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </>
