@@ -13,7 +13,9 @@ import {
   Home,
   FileText,
   ArrowRight,
+  Target,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
 
 // Report types
@@ -31,6 +33,15 @@ const reportTypes = [
     description: 'Financial breakdown by period and payment method',
     icon: DollarSign,
     color: '#22c55e',
+  },
+  {
+    id: 'booking-sources',
+    name: 'Booking Sources',
+    description: 'Analyze where your bookings come from for marketing insights',
+    icon: Target,
+    color: '#8b5cf6',
+    isLink: true,
+    href: '/admin/reports/booking-sources',
   },
 ];
 
@@ -170,9 +181,35 @@ export default function ReportsPage() {
         </div>
 
         {/* Report Types */}
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {reportTypes.map((report) => {
             const Icon = report.icon;
+            const reportWithLink = report as typeof report & { isLink?: boolean; href?: string };
+
+            // Handle link-type reports
+            if (reportWithLink.isLink && reportWithLink.href) {
+              return (
+                <Link
+                  key={report.id}
+                  href={reportWithLink.href}
+                  className="group relative flex flex-col items-start rounded-xl border border-gray-200 bg-white p-6 text-left shadow-sm transition-all hover:border-[#06251c] hover:shadow-md"
+                >
+                  <div
+                    className="flex h-12 w-12 items-center justify-center rounded-lg"
+                    style={{ backgroundColor: `${report.color}15` }}
+                  >
+                    <Icon className="h-6 w-6" style={{ color: report.color }} />
+                  </div>
+                  <h3 className="mt-4 text-lg font-semibold text-gray-900">{report.name}</h3>
+                  <p className="mt-1 text-sm text-gray-500">{report.description}</p>
+                  <div className="mt-4 flex items-center text-sm font-medium text-[#06251c] opacity-0 transition-opacity group-hover:opacity-100">
+                    View Report
+                    <ArrowRight className="ml-1 h-4 w-4" />
+                  </div>
+                </Link>
+              );
+            }
+
             return (
               <button
                 key={report.id}

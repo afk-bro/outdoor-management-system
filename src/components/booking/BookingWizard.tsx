@@ -13,6 +13,7 @@ import { Step5GuestDetails } from './steps/Step5GuestDetails';
 import { Step6Payment } from './steps/Step6Payment';
 import { Step7Confirmation } from './steps/Step7Confirmation';
 import { createGuestAccount, addGuestBooking, setGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
+import { getSourceFromUTM } from '@/lib/data/booking-sources-store';
 
 // Session storage key for wizard state
 const WIZARD_STATE_KEY = 'booking_wizard_state';
@@ -38,6 +39,10 @@ export interface BookingState {
   guestPhone: string;
   guestAddress: string;
   guestNotes: string;
+  // Booking Source (captured from UTM parameters)
+  bookingSource: string;
+  utmMedium?: string;
+  utmCampaign?: string;
 }
 
 const initialBookingState: BookingState = {
@@ -56,6 +61,9 @@ const initialBookingState: BookingState = {
   guestPhone: '',
   guestAddress: '',
   guestNotes: '',
+  bookingSource: 'direct',
+  utmMedium: undefined,
+  utmCampaign: undefined,
 };
 
 const WIZARD_STEPS = [
@@ -126,6 +134,25 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [storedLabels, setStoredLabels] = useState<typeof config.labels | null>(null);
+
+  // Capture UTM parameters on initial mount for booking source tracking
+  useEffect(() => {
+    const utmSource = searchParams.get('utm_source');
+    const utmMedium = searchParams.get('utm_medium');
+    const utmCampaign = searchParams.get('utm_campaign');
+
+    // Only set if we haven't already captured source (don't overwrite)
+    if (utmSource || !bookingState.bookingSource || bookingState.bookingSource === 'direct') {
+      const source = getSourceFromUTM(utmSource, utmMedium);
+      setBookingState(prev => ({
+        ...prev,
+        bookingSource: source,
+        utmMedium: utmMedium || undefined,
+        utmCampaign: utmCampaign || undefined,
+      }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run on mount
 
   // Sync URL step to state on mount and when URL changes (browser back/forward)
   useEffect(() => {

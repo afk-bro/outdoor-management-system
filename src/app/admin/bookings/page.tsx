@@ -50,6 +50,7 @@ import {
   type Invoice,
   type InvoiceLineItem,
 } from '@/lib/data/invoice-store';
+import { getActiveBookingSources } from '@/lib/data/booking-sources-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -565,6 +566,7 @@ const initialNewBookingState = {
   guestPhone: '',
   paymentStatus: 'pending',
   adminNotes: '',
+  bookingSource: 'phone', // Default to phone for admin-created bookings
 };
 
 export default function BookingsPage() {
@@ -2836,6 +2838,26 @@ export default function BookingsPage() {
                         </div>
                       </label>
                     </div>
+                  </div>
+
+                  {/* Booking Source */}
+                  <div className="border-t border-gray-200 pt-4">
+                    <label htmlFor="new-booking-source" className="block text-sm font-medium text-gray-700 mb-1">
+                      Booking Source
+                    </label>
+                    <select
+                      id="new-booking-source"
+                      value={newBookingForm.bookingSource}
+                      onChange={(e) => handleNewBookingChange('bookingSource', e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    >
+                      {getActiveBookingSources().map((source) => (
+                        <option key={source.id} value={source.code}>
+                          {source.name}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">How did this guest find you?</p>
                   </div>
 
                   {/* Admin Notes */}

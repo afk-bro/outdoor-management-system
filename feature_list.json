@@ -1589,7 +1589,7 @@
       "Step 11: Verify source breakdown chart",
       "Step 12: Verify revenue by source data"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
