@@ -5176,3 +5176,75 @@ Fresh context verification session. Verified the "Guest account creation and boo
 1. Implement PDF generation for actual file download
 2. Add email integration for sending invoices
 3. Continue implementing remaining features
+
+---
+
+## Session Update - Booking Source Tracking Implementation
+
+### Feature Implemented: Booking Source Tracking for Marketing Analysis
+
+**Test #88 (functional): "Booking source tracking for marketing analysis" - PASSED**
+
+### What Was Built:
+
+1. **Created booking-sources-store.ts** (`src/lib/data/booking-sources-store.ts`)
+   - BookingSource interface with id, name, code, description, color, isActive, isSystem
+   - Default system sources: Website, Google, Facebook, Referral, Email, Direct, Phone, Walk-in
+   - CRUD operations: create, read, update, delete
+   - UTM parameter mapping (getSourceFromUTM)
+   - Mock statistics for reports (getBookingSourceStats)
+
+2. **Created Settings > Booking Sources page** (`src/app/admin/settings/booking-sources/page.tsx`)
+   - List of all booking sources with colored icons
+   - Add new custom sources with name, code, description, color
+   - Enable/disable sources
+   - System sources marked with lock icon (cannot delete)
+   - UTM Parameter Guide section with example booking link
+
+3. **Added UTM capture to BookingWizard** (`src/components/booking/BookingWizard.tsx`)
+   - Added bookingSource, utmMedium, utmCampaign to BookingState
+   - Captures utm_source, utm_medium, utm_campaign from URL on mount
+   - Maps common sources (google, facebook, email) automatically
+
+4. **Added Booking Source dropdown to admin New Booking modal** (`src/app/admin/bookings/page.tsx`)
+   - Booking Source select field with all active sources
+   - Default to "Phone" for admin-created bookings
+   - Helper text: "How did this guest find you?"
+
+5. **Created Reports > Booking Sources page** (`src/app/admin/reports/booking-sources/page.tsx`)
+   - Date range selector
+   - Summary cards: Total Bookings, Revenue, Active Sources, Top Source
+   - Visual bar charts for Bookings by Source and Revenue by Source
+   - Detailed performance table with trends
+   - Key Insights section with Top Performer, Highest Value, Growth Opportunity
+
+6. **Updated Reports main page** (`src/app/admin/reports/page.tsx`)
+   - Added "Booking Sources" report card
+   - Purple color with Target icon
+   - Links to the new booking sources report page
+
+7. **Fixed bug in Settings page** (`src/app/admin/settings/page.tsx`)
+   - Added missing FileText import
+
+### Files Created/Modified:
+- `src/lib/data/booking-sources-store.ts` (NEW)
+- `src/app/admin/settings/booking-sources/page.tsx` (NEW)
+- `src/app/admin/reports/booking-sources/page.tsx` (NEW)
+- `src/components/booking/BookingWizard.tsx` (MODIFIED)
+- `src/app/admin/bookings/page.tsx` (MODIFIED)
+- `src/app/admin/reports/page.tsx` (MODIFIED)
+- `src/app/admin/settings/page.tsx` (MODIFIED)
+- `feature_list.json` (MODIFIED)
+
+### Current Status:
+- **88/175 tests passing** (~50%)
+- Booking source tracking feature fully implemented and tested
+- All test verification steps completed
+
+### Next Steps for Future Sessions:
+1. Year-over-year comparison reports
+2. Two-factor authentication (2FA)
+3. Group bookings with multiple resources
+4. Digital check-in with pre-arrival form
+5. Guest reviews and ratings
+6. Resource photo gallery
