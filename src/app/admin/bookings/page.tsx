@@ -33,7 +33,8 @@ import {
   Package,
   MessageSquare,
 } from 'lucide-react';
-import { useLabels } from '@/lib/context/org-settings';
+import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
+import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
 
 // Extended booking type for detail view
 interface Booking {
@@ -452,13 +453,7 @@ const bookingStatusColors: Record<string, { bg: string; text: string }> = {
   cancelled: { bg: 'bg-red-100', text: 'text-red-800' },
 };
 
-function formatDate(date: Date): string {
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+// formatDate now uses timezone from component context - see useOrgSettings in component
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -529,6 +524,31 @@ export default function BookingsPage() {
 
   // Get UI labels from context
   const labels = useLabels();
+
+  // Get organization settings including timezone
+  const { settings: orgSettings } = useOrgSettings();
+  const timezone = orgSettings.timezone;
+  const timezoneInfo = getTimezoneDisplay(timezone);
+
+  // Timezone-aware date formatter
+  const formatDate = (date: Date): string => {
+    return formatDateInTimezone(date, timezone, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+
+  // Timezone-aware datetime formatter
+  const formatDateTime = (date: Date): string => {
+    return formatDateInTimezone(date, timezone, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -1059,9 +1079,15 @@ export default function BookingsPage() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Bookings</h1>
-          <p className="text-sm text-gray-500">
-            Manage all reservations ({filteredBookings.length} of {bookings.length})
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-gray-500">
+              Manage all reservations ({filteredBookings.length} of {bookings.length})
+            </p>
+            <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600" title={`All times displayed in ${timezoneInfo.name}`}>
+              <Clock className="h-3 w-3" />
+              {timezoneInfo.abbr}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

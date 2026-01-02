@@ -30,7 +30,8 @@ import {
   PlayCircle,
   Ban,
 } from 'lucide-react';
-import { useLabels } from '@/lib/context/org-settings';
+import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
+import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
 
 // Mock data for resources
 const mockResources = [
@@ -151,6 +152,11 @@ function CalendarPageContent() {
 
   // Get UI labels from context
   const labels = useLabels();
+
+  // Get organization settings including timezone
+  const { settings: orgSettings } = useOrgSettings();
+  const timezone = orgSettings.timezone;
+  const timezoneInfo = getTimezoneDisplay(timezone);
 
   // Get view mode from URL or default to month
   const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | null;
@@ -1091,7 +1097,13 @@ function CalendarPageContent() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Calendar</h1>
-          <p className="text-sm text-gray-500">View and manage bookings across all resources</p>
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-gray-500">View and manage bookings across all resources</p>
+            <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600" title={`All times displayed in ${timezoneInfo.name}`}>
+              <Clock className="h-3 w-3" />
+              {timezoneInfo.abbr}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

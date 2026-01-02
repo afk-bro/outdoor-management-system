@@ -20,6 +20,8 @@ import {
   MapPinned,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useOrgSettings } from '@/lib/context/org-settings';
+import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
 
 // Demo data for the dashboard
 const demoStats = {
@@ -73,6 +75,11 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [stats] = useState(demoStats);
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Get organization settings including timezone
+  const { settings: orgSettings } = useOrgSettings();
+  const timezone = orgSettings.timezone;
+  const timezoneInfo = getTimezoneDisplay(timezone);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<{
@@ -205,14 +212,20 @@ export default function AdminDashboard() {
           <h1 className="font-serif text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
             Dashboard
           </h1>
-          <p className="mt-1 text-gray-500 dark:text-gray-400">
-            {currentTime.toLocaleDateString('en-US', {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
-              year: 'numeric',
-            })}
-          </p>
+          <div className="mt-1 flex items-center gap-3">
+            <p className="text-gray-500 dark:text-gray-400">
+              {formatDateInTimezone(currentTime, timezone, {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </p>
+            <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300" title={`All times displayed in ${timezoneInfo.name}`}>
+              <Clock className="h-3 w-3" />
+              {timezoneInfo.abbr}
+            </span>
+          </div>
         </div>
 
         {/* Quick Actions */}

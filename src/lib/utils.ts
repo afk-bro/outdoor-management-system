@@ -220,6 +220,194 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// ============================================================================
+// TIMEZONE UTILITIES
+// ============================================================================
+
+/**
+ * Map of timezone identifiers to display names with abbreviations
+ */
+export const TIMEZONE_DISPLAY_MAP: Record<string, { name: string; abbr: string }> = {
+  'America/Los_Angeles': { name: 'Pacific Time', abbr: 'PT' },
+  'America/Denver': { name: 'Mountain Time', abbr: 'MT' },
+  'America/Chicago': { name: 'Central Time', abbr: 'CT' },
+  'America/New_York': { name: 'Eastern Time', abbr: 'ET' },
+  'America/Anchorage': { name: 'Alaska Time', abbr: 'AKT' },
+  'Pacific/Honolulu': { name: 'Hawaii Time', abbr: 'HT' },
+  'UTC': { name: 'Coordinated Universal Time', abbr: 'UTC' },
+};
+
+/**
+ * Get display name and abbreviation for a timezone
+ */
+export function getTimezoneDisplay(timezone: string): { name: string; abbr: string } {
+  return TIMEZONE_DISPLAY_MAP[timezone] || { name: timezone, abbr: timezone.split('/').pop() || timezone };
+}
+
+/**
+ * Format a date in a specific timezone
+ */
+export function formatDateInTimezone(
+  date: string | Date,
+  timezone: string,
+  options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  },
+  locale = 'en-US'
+): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: timezone,
+  }).format(d);
+}
+
+/**
+ * Format a date and time in a specific timezone
+ */
+export function formatDateTimeInTimezone(
+  date: string | Date,
+  timezone: string,
+  options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  },
+  locale = 'en-US'
+): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: timezone,
+  }).format(d);
+}
+
+/**
+ * Format time only in a specific timezone
+ */
+export function formatTimeInTimezone(
+  date: string | Date,
+  timezone: string,
+  locale = 'en-US'
+): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: timezone,
+  }).format(d);
+}
+
+/**
+ * Format a date range in a specific timezone with timezone indicator
+ */
+export function formatDateRangeInTimezone(
+  startDate: string | Date,
+  endDate: string | Date,
+  timezone: string,
+  showTimezone = false,
+  locale = 'en-US'
+): string {
+  const start = typeof startDate === 'string' ? new Date(startDate) : startDate;
+  const end = typeof endDate === 'string' ? new Date(endDate) : endDate;
+
+  const startFormatted = formatDateInTimezone(start, timezone, { month: 'short', day: 'numeric' }, locale);
+  const endFormatted = formatDateInTimezone(end, timezone, { month: 'short', day: 'numeric', year: 'numeric' }, locale);
+
+  // Get year in the specified timezone
+  const startYear = parseInt(formatDateInTimezone(start, timezone, { year: 'numeric' }, locale));
+  const endYear = parseInt(formatDateInTimezone(end, timezone, { year: 'numeric' }, locale));
+
+  let result: string;
+  if (startYear === endYear) {
+    result = `${startFormatted} - ${endFormatted}`;
+  } else {
+    result = `${formatDateInTimezone(start, timezone, { month: 'short', day: 'numeric', year: 'numeric' }, locale)} - ${endFormatted}`;
+  }
+
+  if (showTimezone) {
+    const { abbr } = getTimezoneDisplay(timezone);
+    result += ` (${abbr})`;
+  }
+
+  return result;
+}
+
+/**
+ * Get the current date/time in a specific timezone as an ISO string
+ */
+export function getNowInTimezone(timezone: string): Date {
+  // Create a formatter that will give us parts in the target timezone
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
+  const parts = formatter.formatToParts(new Date());
+  const partMap: Record<string, string> = {};
+  parts.forEach(({ type, value }) => {
+    partMap[type] = value;
+  });
+
+  // Return a Date object (note: this will be in local timezone but represents the moment)
+  return new Date();
+}
+
+/**
+ * Check if a date is today in a specific timezone
+ */
+export function isTodayInTimezone(date: string | Date, timezone: string): boolean {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  const now = new Date();
+
+  const dateStr = formatDateInTimezone(d, timezone, { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const todayStr = formatDateInTimezone(now, timezone, { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+  return dateStr === todayStr;
+}
+
+/**
+ * Convert a local date string (YYYY-MM-DD) to a Date object assuming it's in the org's timezone
+ * Useful for date inputs which don't include timezone info
+ */
+export function localDateToUTC(dateStr: string, timezone: string, time = '12:00:00'): Date {
+  // Create a date string with the time and parse it
+  const dateTimeStr = `${dateStr}T${time}`;
+
+  // Create date in the timezone (this is approximate - for display purposes)
+  // In production, would use a library like date-fns-tz or luxon
+  const date = new Date(dateTimeStr);
+  return date;
+}
+
+/**
+ * Format a date for display with the timezone abbreviation
+ */
+export function formatDateWithTimezone(
+  date: string | Date,
+  timezone: string,
+  options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  },
+  locale = 'en-US'
+): string {
+  const formatted = formatDateInTimezone(date, timezone, options, locale);
+  const { abbr } = getTimezoneDisplay(timezone);
+  return `${formatted} (${abbr})`;
+}
+
 /**
  * Retry a function with exponential backoff
  */

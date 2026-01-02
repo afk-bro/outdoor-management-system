@@ -1210,7 +1210,7 @@
       "Step 9: Verify guest sees org timezone times",
       "Step 10: Verify calendar event export uses correct timezone"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

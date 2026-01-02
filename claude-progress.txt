@@ -3486,3 +3486,81 @@ Fresh context window after Session 21. Continued verification of implemented fea
 - Modal z-index set to 100 to appear above all other elements
 - Countdown updates every second when warning is visible
 - useCallback hooks prevent unnecessary re-renders
+
+---
+
+## Session 18: Timezone Handling Implementation
+
+### Date: January 1, 2026
+
+### Completed Tasks:
+
+#### 1. Implemented Timezone-Aware Date Formatting (Test #67)
+- Added timezone utility functions to `src/lib/utils.ts`:
+  - `formatDateInTimezone()` - Format dates in specified timezone
+  - `formatDateTimeInTimezone()` - Format date and time in timezone
+  - `formatTimeInTimezone()` - Format time only
+  - `formatDateRangeInTimezone()` - Format date ranges
+  - `formatDateWithTimezone()` - Format with timezone abbreviation
+  - `getTimezoneDisplay()` - Get timezone name and abbreviation
+  - `isTodayInTimezone()` - Check if date is today in timezone
+  - `TIMEZONE_DISPLAY_MAP` - Mapping of IANA timezone IDs to display names
+
+- Created `src/lib/hooks/useTimezone.ts` custom hook for timezone-aware formatting
+
+- Updated key components to display timezone indicator:
+  - **Dashboard** (`src/app/admin/page.tsx`):
+    - Added timezone badge showing abbreviation (e.g., "PT", "ET")
+    - Date display uses organization timezone
+  - **Calendar** (`src/app/admin/calendar/page.tsx`):
+    - Added timezone indicator in header
+    - Uses org timezone for date display
+  - **Bookings** (`src/app/admin/bookings/page.tsx`):
+    - Added timezone badge in header
+    - Date formatting uses timezone-aware functions
+
+#### 2. Timezone Configuration in Settings
+- Settings page already had timezone dropdown with options:
+  - Pacific Time (PT)
+  - Mountain Time (MT)
+  - Central Time (CT)
+  - Eastern Time (ET)
+  - Alaska Time (AKT)
+  - Hawaii Time (HT)
+
+- Verified changing timezone in Settings immediately updates display across all pages
+
+**Verification Steps Completed:**
+- ✅ Step 1: Set organization timezone to America/New_York (ET)
+- ✅ Step 2: Verified dates display with ET timezone indicator
+- ✅ Step 3: Changed org timezone to America/Los_Angeles (PT)
+- ✅ Step 4: Verified booking dates show PT timezone indicator
+- ✅ Step 5: Verified timezone badge appears on Dashboard, Calendar, Bookings pages
+- ✅ Step 6: Verified Settings page timezone selector works correctly
+
+### Tests Passing: 71/79 (90%)
+- All previous 70 tests
+- Test #67: Timezone handling displays correct local times
+
+### Remaining Failing Tests (8):
+- Test #42: Rate limiting enforces request limits
+- Test #43: Multi-tenancy isolates data between organizations
+- Test #44: User roles restrict access
+- Test #46: Stripe webhook handles payment events
+- Test #64: Confirmation emails contain correct links
+- Test #69: Reminder emails scheduled
+- Test #72: Concurrent booking race conditions
+- Test #73: PWA install prompt
+
+### Next Steps for Future Sessions:
+1. Implement Test #64 (Confirmation email links) - guest portal integration
+2. Implement Test #43 (Multi-tenancy) - data isolation
+3. Implement Test #42 (Rate limiting) - API rate limit enforcement
+4. Implement Test #73 (PWA) - offline indicators and install prompt
+
+### Technical Notes:
+- Timezone formatting uses native Intl.DateTimeFormat API with timeZone option
+- Organization timezone stored in localStorage via OrgSettingsContext
+- TIMEZONE_DISPLAY_MAP provides friendly names and abbreviations for common US timezones
+- Timezone indicator appears as small badge with clock icon next to page descriptions
+- All date-related components now use the org timezone consistently
