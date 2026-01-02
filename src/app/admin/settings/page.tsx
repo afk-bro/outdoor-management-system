@@ -42,6 +42,7 @@ const tabs = [
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
+  { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
 ];
 

@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar } from 'lucide-react';
+import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, X as XIcon } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
 import { mockResources } from './Step3ResourceSelect';
 import { mockExtras } from './Step4Extras';
+import { validatePromoCode, applyPromoCode, PromoCode } from '@/lib/data/promo-codes-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -55,6 +56,15 @@ export function Step6Payment({
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [depositSettings, setDepositSettings] = useState(getDepositSettings);
 
+  // Promo code state
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: PromoCode;
+    discountAmount: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState('');
+  const [isApplyingPromo, setIsApplyingPromo] = useState(false);
+
   // Load deposit settings on mount
   useEffect(() => {
     setDepositSettings(getDepositSettings());
@@ -92,9 +102,11 @@ export function Step6Payment({
 
   // Calculate totals
   const subtotal = stayCost + extrasCost;
+  const discount = appliedPromo?.discountAmount || 0;
+  const discountedSubtotal = subtotal - discount;
   const taxRate = 0.08; // 8% tax
-  const taxes = subtotal * taxRate;
-  const total = subtotal + taxes;
+  const taxes = discountedSubtotal * taxRate;
+  const total = discountedSubtotal + taxes;
 
   // Calculate deposit amount
   const { requireDeposit, depositType, depositPercent, depositFixedAmount, balanceDueDays } = depositSettings;
@@ -193,6 +205,47 @@ export function Step6Payment({
     return Object.keys(newErrors).length === 0;
   };
 
+  // Handle promo code apply
+  const handleApplyPromoCode = async () => {
+    if (!promoCodeInput.trim()) {
+      setPromoError('Please enter a promo code');
+      return;
+    }
+
+    setIsApplyingPromo(true);
+    setPromoError('');
+
+    // Simulate a brief delay for UX
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const result = validatePromoCode(
+      promoCodeInput.trim(),
+      config.id,
+      subtotal,
+      bookingState.resourceTypeId
+    );
+
+    setIsApplyingPromo(false);
+
+    if (!result.valid) {
+      setPromoError(result.error || 'Invalid promo code');
+      return;
+    }
+
+    // Apply the promo code
+    setAppliedPromo({
+      code: result.promoCode!,
+      discountAmount: result.discountAmount!,
+    });
+    setPromoCodeInput('');
+  };
+
+  // Handle removing promo code
+  const handleRemovePromoCode = () => {
+    setAppliedPromo(null);
+    setPromoError('');
+  };
+
   // Handle payment submission
   const handlePayment = async () => {
     setPaymentError('');
@@ -233,6 +286,11 @@ export function Step6Payment({
         console.log('Demo mode: Accepting non-test card');
       }
 
+      // If a promo code was applied, increment its usage count
+      if (appliedPromo) {
+        applyPromoCode(appliedPromo.code.id);
+      }
+
       // Payment successful - trigger callback
       onPaymentComplete();
     } catch (error) {
@@ -260,6 +318,86 @@ export function Step6Payment({
                 any future expiry date and any CVC.
               </p>
             </div>
+          </div>
+
+          {/* Promo Code Section */}
+          <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Tag className="h-4 w-4 text-gray-500" />
+              <span className="text-sm font-medium text-gray-700">Have a promo code?</span>
+            </div>
+
+            {appliedPromo ? (
+              <div className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 p-3">
+                <div className="flex items-center gap-2">
+                  <Check className="h-5 w-5 text-green-600" />
+                  <div>
+                    <span className="font-medium text-green-800">{appliedPromo.code.code}</span>
+                    <span className="ml-2 text-sm text-green-600">
+                      -${appliedPromo.discountAmount.toFixed(2)} applied
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemovePromoCode}
+                  className="rounded-full p-1 text-green-600 hover:bg-green-100 transition-colors"
+                  aria-label="Remove promo code"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type="text"
+                    value={promoCodeInput}
+                    onChange={(e) => {
+                      setPromoCodeInput(e.target.value.toUpperCase());
+                      setPromoError('');
+                    }}
+                    placeholder="Enter code"
+                    className={`block w-full rounded-lg border py-2.5 px-3 text-sm uppercase shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                      promoError
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                        : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                    }`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleApplyPromoCode();
+                      }
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyPromoCode}
+                  disabled={isApplyingPromo || !promoCodeInput.trim()}
+                  className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{ backgroundColor: config.primaryColor }}
+                >
+                  {isApplyingPromo ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    'Apply'
+                  )}
+                </button>
+              </div>
+            )}
+
+            {promoError && (
+              <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+                <AlertCircle className="h-4 w-4" />
+                {promoError}
+              </p>
+            )}
+
+            {/* Demo hint */}
+            <p className="mt-2 text-xs text-gray-500">
+              Try: <span className="font-mono">WELCOME10</span> for 10% off
+            </p>
           </div>
 
           {/* Payment Error */}
@@ -521,6 +659,22 @@ export function Step6Payment({
                 <span className="text-gray-600">Subtotal</span>
                 <span className="text-gray-900">${subtotal.toFixed(2)}</span>
               </div>
+
+              {/* Discount */}
+              {appliedPromo && (
+                <div className="flex justify-between items-center">
+                  <span className="text-green-600 flex items-center gap-1">
+                    <Tag className="h-3 w-3" />
+                    {appliedPromo.code.code}
+                    {appliedPromo.code.discountType === 'percentage' && (
+                      <span className="text-xs">({appliedPromo.code.discountValue}% off)</span>
+                    )}
+                  </span>
+                  <span className="text-green-600 font-medium">
+                    -${appliedPromo.discountAmount.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
               {/* Taxes */}
               <div className="flex justify-between">
