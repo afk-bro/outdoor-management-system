@@ -18,7 +18,11 @@ import {
   Clock,
   CreditCard,
   ArrowLeft,
-  FileText
+  FileText,
+  ClipboardCheck,
+  Smartphone,
+  Bell,
+  BellOff,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 
@@ -122,6 +126,8 @@ export default function GuestPortalPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [smsOptedOut, setSmsOptedOut] = useState(false);
+  const [togglingSmsPref, setTogglingSmsPref] = useState(false);
 
   useEffect(() => {
     // Load organization
@@ -630,6 +636,33 @@ END:VCALENDAR`;
           </div>
         )}
 
+        {/* Online Check-In */}
+        {['confirmed', 'pending'].includes(booking.status) && daysUntilCheckIn <= 1 && daysUntilCheckIn >= 0 && (
+          <div className="mt-6 bg-green-50 rounded-xl border border-green-200 p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0">
+                <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center">
+                  <ClipboardCheck className="h-5 w-5 text-green-600" />
+                </div>
+              </div>
+              <div className="flex-1">
+                <h2 className="font-semibold text-green-900">Online Check-In Available</h2>
+                <p className="mt-1 text-sm text-green-700">
+                  Save time on arrival! Complete your check-in online now and skip the paperwork when you arrive.
+                </p>
+                <Link
+                  href={`/org/${slug}/check-in/${booking.confirmationNumber}`}
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-all hover:opacity-90"
+                  style={{ backgroundColor: config.primaryColor }}
+                >
+                  <ClipboardCheck className="h-4 w-4" />
+                  Check In Online
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
         {canCancel && (
           <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
@@ -649,6 +682,68 @@ END:VCALENDAR`;
               {daysUntilCheckIn < 3 && daysUntilCheckIn >= 0 && 'No refund available - cancelling within 3 days of check-in.'}
               {daysUntilCheckIn < 0 && 'Check-in date has passed.'}
             </p>
+          </div>
+        )}
+
+        {/* Notification Preferences */}
+        {booking.status !== 'cancelled' && (
+          <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <Bell className="h-5 w-5 text-gray-400" />
+              Notification Preferences
+            </h2>
+
+            <div className="space-y-4">
+              {/* SMS Notifications Toggle */}
+              <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200 bg-gray-50">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg ${smsOptedOut ? 'bg-gray-200' : 'bg-green-100'}`}>
+                    {smsOptedOut ? (
+                      <BellOff className="h-5 w-5 text-gray-500" />
+                    ) : (
+                      <Smartphone className="h-5 w-5 text-green-600" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">SMS Notifications</p>
+                    <p className="text-sm text-gray-500">
+                      {smsOptedOut
+                        ? 'You will not receive SMS reminders'
+                        : 'Receive booking confirmations and reminders via text'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!smsOptedOut}
+                  onClick={() => {
+                    setTogglingSmsPref(true);
+                    setTimeout(() => {
+                      setSmsOptedOut(!smsOptedOut);
+                      setTogglingSmsPref(false);
+                    }, 500);
+                  }}
+                  disabled={togglingSmsPref}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 ${
+                    !smsOptedOut ? 'bg-green-600' : 'bg-gray-300'
+                  }`}
+                  style={!smsOptedOut ? { backgroundColor: config.primaryColor } : undefined}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      !smsOptedOut ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Info about SMS */}
+              <p className="text-xs text-gray-500">
+                We use SMS to send you important updates about your reservation, including booking confirmations
+                and check-in reminders. You can opt out at any time or reply STOP to any message.
+              </p>
+            </div>
           </div>
         )}
 

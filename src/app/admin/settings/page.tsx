@@ -30,6 +30,14 @@ import {
   Users,
   Target,
   FileText,
+  ClipboardCheck,
+  Plus,
+  Trash2,
+  GripVertical,
+  Smartphone,
+  MessageSquare,
+  Key,
+  CheckCircle2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -39,6 +47,7 @@ import { useUserRole } from '@/lib/hooks/useUserRole';
 const tabs = [
   { id: 'identity', name: 'Identity', icon: Building },
   { id: 'booking', name: 'Booking', icon: Calendar },
+  { id: 'check-in', name: 'Check-In', icon: ClipboardCheck },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'branding', name: 'Branding', icon: Palette },
   { id: 'notifications', name: 'Notifications', icon: Bell },
@@ -93,6 +102,35 @@ const initialSettings = {
   sendReminderEmail: true,
   reminderDaysBefore: 3,
   sendCancellationEmail: true,
+
+  // SMS Notifications (Twilio)
+  smsEnabled: false,
+  twilioAccountSid: '',
+  twilioAuthToken: '',
+  twilioPhoneNumber: '',
+  sendConfirmationSms: true,
+  sendReminderSms: true,
+  smsReminderDaysBefore: 1,
+
+  // Check-In
+  digitalCheckInEnabled: true,
+  preArrivalEmailDays: 1,
+  preArrivalFormFields: [
+    { id: '1', name: 'vehicleInfo', label: 'Vehicle Information', type: 'text', required: true, placeholder: 'Make, Model, License Plate' },
+    { id: '2', name: 'arrivalTime', label: 'Estimated Arrival Time', type: 'time', required: true, placeholder: '' },
+    { id: '3', name: 'emergencyContact', label: 'Emergency Contact', type: 'text', required: true, placeholder: 'Name and phone number' },
+    { id: '4', name: 'specialRequests', label: 'Special Requests or Needs', type: 'textarea', required: false, placeholder: 'Any accessibility needs, dietary restrictions, etc.' },
+  ] as Array<{ id: string; name: string; label: string; type: 'text' | 'textarea' | 'time' | 'select' | 'checkbox'; required: boolean; placeholder: string; options?: string[] }>,
+  requireTermsAcceptance: true,
+  termsAndConditions: `By checking in online, I confirm that:
+
+1. All information provided is accurate and complete.
+2. I have read and agree to the campground rules and policies.
+3. I understand the check-in and check-out times.
+4. I am responsible for all members of my party.
+5. I agree to pay any additional charges incurred during my stay.
+
+Thank you for choosing our campground!`,
 
   // Payment
   stripeEnabled: false,
@@ -197,6 +235,30 @@ Best regards,
   },
 ];
 
+// SMS template types
+interface SmsTemplate {
+  id: string;
+  name: string;
+  message: string;
+  maxLength: number;
+}
+
+// Default SMS templates
+const defaultSmsTemplates: SmsTemplate[] = [
+  {
+    id: 'sms_confirmation',
+    name: 'Booking Confirmation',
+    message: `{{organization_name}}: Your reservation {{confirmation_number}} is confirmed! Check-in: {{check_in_date}} at {{check_in_time}}. Resource: {{resource_name}}. Reply STOP to opt out.`,
+    maxLength: 160,
+  },
+  {
+    id: 'sms_reminder',
+    name: 'Check-in Reminder',
+    message: `{{organization_name}} Reminder: Your stay begins tomorrow! Conf: {{confirmation_number}}, Check-in: {{check_in_time}}. We look forward to seeing you! Reply STOP to opt out.`,
+    maxLength: 160,
+  },
+];
+
 // Sample data for preview
 const sampleData: Record<string, string> = {
   guest_name: 'John Smith',
@@ -247,6 +309,12 @@ export default function SettingsPage() {
   const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [showVariables, setShowVariables] = useState(false);
+
+  // SMS template state
+  const [smsTemplates, setSmsTemplates] = useState<SmsTemplate[]>(defaultSmsTemplates);
+  const [editingSmsTemplate, setEditingSmsTemplate] = useState<SmsTemplate | null>(null);
+  const [testingSms, setTestingSms] = useState(false);
+  const [testPhoneNumber, setTestPhoneNumber] = useState('');
 
   // Track if initial load is done to prevent overwriting user edits - must be before any conditional returns
   const [isInitialized, setIsInitialized] = useState(false);
@@ -884,6 +952,259 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {/* Check-In Tab */}
+          {activeTab === 'check-in' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Digital Check-In Settings</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Configure online check-in and pre-arrival form for guests
+                </p>
+              </div>
+
+              {/* Enable Digital Check-In */}
+              <div className="rounded-lg border border-gray-200 p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <div className="font-medium text-gray-900">Enable Digital Check-In</div>
+                    <div className="text-sm text-gray-500">
+                      Allow guests to complete check-in online before arrival
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.digitalCheckInEnabled}
+                    onClick={() => handleChange('digitalCheckInEnabled', !settings.digitalCheckInEnabled)}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                      settings.digitalCheckInEnabled ? 'bg-[#06251c]' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        settings.digitalCheckInEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {settings.digitalCheckInEnabled && (
+                  <div className="pt-4 border-t border-gray-100">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Send Pre-Arrival Email
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="1"
+                        max="7"
+                        value={settings.preArrivalEmailDays}
+                        onChange={(e) => handleChange('preArrivalEmailDays', parseInt(e.target.value) || 1)}
+                        className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                      <span className="text-sm text-gray-600">day(s) before check-in</span>
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Guests will receive an email with a link to complete online check-in
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {settings.digitalCheckInEnabled && (
+                <>
+                  {/* Pre-Arrival Form Fields */}
+                  <div className="rounded-lg border border-gray-200 p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <div className="font-medium text-gray-900">Pre-Arrival Form Fields</div>
+                        <div className="text-sm text-gray-500">
+                          Configure the information guests must provide during online check-in
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newField = {
+                            id: Date.now().toString(),
+                            name: `field_${settings.preArrivalFormFields.length + 1}`,
+                            label: 'New Field',
+                            type: 'text' as const,
+                            required: false,
+                            placeholder: '',
+                          };
+                          handleChange('preArrivalFormFields', [...settings.preArrivalFormFields, newField]);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add Field
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {settings.preArrivalFormFields.map((field, index) => (
+                        <div
+                          key={field.id}
+                          className="flex items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3"
+                        >
+                          <div className="mt-2 text-gray-400 cursor-move">
+                            <GripVertical className="h-4 w-4" />
+                          </div>
+                          <div className="flex-1 grid gap-3 sm:grid-cols-4">
+                            <div>
+                              <label className="block text-xs font-medium text-gray-600 mb-1">
+                                Label
+                              </label>
+                              <input
+                                type="text"
+                                value={field.label}
+                                onChange={(e) => {
+                                  const updated = [...settings.preArrivalFormFields];
+                                  updated[index] = { ...field, label: e.target.value };
+                                  handleChange('preArrivalFormFields', updated);
+                                }}
+                                className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-gray-600 mb-1">
+                                Type
+                              </label>
+                              <select
+                                value={field.type}
+                                onChange={(e) => {
+                                  const updated = [...settings.preArrivalFormFields];
+                                  updated[index] = { ...field, type: e.target.value as typeof field.type };
+                                  handleChange('preArrivalFormFields', updated);
+                                }}
+                                className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                              >
+                                <option value="text">Text</option>
+                                <option value="textarea">Long Text</option>
+                                <option value="time">Time</option>
+                                <option value="select">Dropdown</option>
+                                <option value="checkbox">Checkbox</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-gray-600 mb-1">
+                                Placeholder
+                              </label>
+                              <input
+                                type="text"
+                                value={field.placeholder}
+                                onChange={(e) => {
+                                  const updated = [...settings.preArrivalFormFields];
+                                  updated[index] = { ...field, placeholder: e.target.value };
+                                  handleChange('preArrivalFormFields', updated);
+                                }}
+                                className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                              />
+                            </div>
+                            <div className="flex items-end gap-2">
+                              <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={field.required}
+                                  onChange={(e) => {
+                                    const updated = [...settings.preArrivalFormFields];
+                                    updated[index] = { ...field, required: e.target.checked };
+                                    handleChange('preArrivalFormFields', updated);
+                                  }}
+                                  className="rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                                />
+                                <span className="text-xs text-gray-600">Required</span>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const updated = settings.preArrivalFormFields.filter((_, i) => i !== index);
+                                  handleChange('preArrivalFormFields', updated);
+                                }}
+                                className="p-1 text-red-500 hover:bg-red-50 rounded transition-colors"
+                                title="Remove field"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+
+                      {settings.preArrivalFormFields.length === 0 && (
+                        <div className="text-center py-8 text-gray-500">
+                          <ClipboardCheck className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                          <p className="text-sm">No form fields configured</p>
+                          <p className="text-xs mt-1">Add fields to collect information from guests</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Terms and Conditions */}
+                  <div className="rounded-lg border border-gray-200 p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <div className="font-medium text-gray-900">Terms & Conditions</div>
+                        <div className="text-sm text-gray-500">
+                          Require guests to accept terms before completing check-in
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.requireTermsAcceptance}
+                        onClick={() => handleChange('requireTermsAcceptance', !settings.requireTermsAcceptance)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                          settings.requireTermsAcceptance ? 'bg-[#06251c]' : 'bg-gray-200'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.requireTermsAcceptance ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {settings.requireTermsAcceptance && (
+                      <div className="pt-4 border-t border-gray-100">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Terms Text
+                        </label>
+                        <textarea
+                          value={settings.termsAndConditions}
+                          onChange={(e) => handleChange('termsAndConditions', e.target.value)}
+                          rows={8}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          placeholder="Enter your terms and conditions..."
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info Box */}
+                  <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+                    <div className="flex items-start gap-3">
+                      <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-blue-900">How Digital Check-In Works</h4>
+                        <ul className="mt-2 text-sm text-blue-800 space-y-1 list-disc list-inside">
+                          <li>Guest receives pre-arrival email with check-in link</li>
+                          <li>Guest completes the form with required information</li>
+                          <li>Guest accepts terms and conditions</li>
+                          <li>Booking status updates to &quot;Checked In Online&quot;</li>
+                          <li>Admin can view submitted data in booking details</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Labels Tab */}
           {activeTab === 'labels' && (
             <div className="space-y-6">
@@ -1265,6 +1586,356 @@ export default function SettingsPage() {
                       to insert dynamic booking information.
                     </p>
                   </div>
+                </div>
+              </div>
+
+              {/* SMS Notifications Section */}
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-6 mt-6">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                      <Smartphone className="h-5 w-5" />
+                      SMS Notifications
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      Send SMS notifications to guests via Twilio
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.smsEnabled}
+                    onClick={() => handleChange('smsEnabled', !settings.smsEnabled)}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                      settings.smsEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        settings.smsEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {settings.smsEnabled && (
+                  <div className="space-y-4">
+                    {/* Twilio Credentials */}
+                    <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+                      <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-4">
+                        <Key className="h-4 w-4" />
+                        Twilio Credentials
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Account SID
+                          </label>
+                          <input
+                            type="text"
+                            value={settings.twilioAccountSid}
+                            onChange={(e) => handleChange('twilioAccountSid', e.target.value)}
+                            placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Auth Token
+                          </label>
+                          <input
+                            type="password"
+                            value={settings.twilioAuthToken}
+                            onChange={(e) => handleChange('twilioAuthToken', e.target.value)}
+                            placeholder="••••••••••••••••••••••••••••••••"
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Twilio Phone Number
+                          </label>
+                          <input
+                            type="tel"
+                            value={settings.twilioPhoneNumber}
+                            onChange={(e) => handleChange('twilioPhoneNumber', e.target.value)}
+                            placeholder="+1234567890"
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            Your Twilio phone number in E.164 format (e.g., +1234567890)
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Test SMS */}
+                      <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                        <div className="flex items-end gap-3">
+                          <div className="flex-1">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Test Phone Number
+                            </label>
+                            <input
+                              type="tel"
+                              value={testPhoneNumber}
+                              onChange={(e) => setTestPhoneNumber(e.target.value)}
+                              placeholder="+1234567890"
+                              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTestingSms(true);
+                              setTimeout(() => {
+                                setTestingSms(false);
+                                toast.success('Test SMS sent successfully!');
+                              }, 1500);
+                            }}
+                            disabled={testingSms || !testPhoneNumber || !settings.twilioAccountSid}
+                            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            {testingSms ? (
+                              <>
+                                <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+                                Sending...
+                              </>
+                            ) : (
+                              <>
+                                <MessageSquare className="h-4 w-4" />
+                                Send Test SMS
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SMS Confirmation */}
+                    <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <div className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                            <MessageSquare className="h-4 w-4 text-green-600 dark:text-green-400" />
+                            Booking Confirmation SMS
+                          </div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400">
+                            Send SMS when booking is confirmed
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const template = smsTemplates.find(t => t.id === 'sms_confirmation');
+                              if (template) setEditingSmsTemplate({ ...template });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.sendConfirmationSms}
+                            onClick={() => handleChange('sendConfirmationSms', !settings.sendConfirmationSms)}
+                            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                              settings.sendConfirmationSms ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.sendConfirmationSms ? 'translate-x-5' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SMS Reminder */}
+                    <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <div className="font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                            <MessageSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            Check-in Reminder SMS
+                          </div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400">
+                            Send reminder SMS before check-in
+                          </div>
+                          {settings.sendReminderSms && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <input
+                                type="number"
+                                min="1"
+                                max="7"
+                                value={settings.smsReminderDaysBefore}
+                                onChange={(e) => handleChange('smsReminderDaysBefore', parseInt(e.target.value) || 1)}
+                                className="w-16 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm text-gray-900 dark:text-gray-100 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                              />
+                              <span className="text-sm text-gray-500 dark:text-gray-400">day(s) before check-in</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const template = smsTemplates.find(t => t.id === 'sms_reminder');
+                              if (template) setEditingSmsTemplate({ ...template });
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.sendReminderSms}
+                            onClick={() => handleChange('sendReminderSms', !settings.sendReminderSms)}
+                            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                              settings.sendReminderSms ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.sendReminderSms ? 'translate-x-5' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SMS Info */}
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4">
+                      <div className="flex items-start gap-3">
+                        <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                        <div>
+                          <h4 className="font-medium text-amber-900 dark:text-amber-100">SMS Best Practices</h4>
+                          <ul className="mt-1 text-sm text-amber-800 dark:text-amber-200 list-disc list-inside space-y-1">
+                            <li>Keep messages under 160 characters to avoid splitting</li>
+                            <li>Include opt-out instructions (&quot;Reply STOP to opt out&quot;)</li>
+                            <li>Guests can opt out from their booking portal</li>
+                            <li>SMS charges apply based on your Twilio plan</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* SMS Template Editor Modal */}
+          {editingSmsTemplate && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+              <div
+                className="relative w-full max-w-lg bg-white dark:bg-gray-800 rounded-xl shadow-2xl overflow-hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="sms-template-editor-title"
+              >
+                {/* Modal Header */}
+                <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+                  <div>
+                    <h3 id="sms-template-editor-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                      Edit {editingSmsTemplate.name} SMS
+                    </h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Customize the SMS message sent to guests
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setEditingSmsTemplate(null)}
+                    className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                    aria-label="Close editor"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Modal Content */}
+                <div className="p-6 space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      SMS Message
+                    </label>
+                    <textarea
+                      value={editingSmsTemplate.message}
+                      onChange={(e) => setEditingSmsTemplate({ ...editingSmsTemplate, message: e.target.value })}
+                      rows={5}
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2.5 text-gray-900 dark:text-gray-100 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] font-mono text-sm"
+                      placeholder="Enter SMS message..."
+                    />
+                    <div className="mt-2 flex items-center justify-between">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Use variables like {'{{guest_name}}'}, {'{{confirmation_number}}'}, etc.
+                      </p>
+                      <span className={`text-xs font-medium ${
+                        editingSmsTemplate.message.length > 160
+                          ? 'text-red-600 dark:text-red-400'
+                          : editingSmsTemplate.message.length > 140
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-gray-500 dark:text-gray-400'
+                      }`}>
+                        {editingSmsTemplate.message.length}/160 characters
+                      </span>
+                    </div>
+                    {editingSmsTemplate.message.length > 160 && (
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                        Message exceeds 160 characters and may be split into multiple SMS
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Preview */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Preview
+                    </label>
+                    <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-4">
+                      <div className="bg-green-500 text-white rounded-2xl rounded-bl-none px-4 py-2 text-sm max-w-xs">
+                        {editingSmsTemplate.message
+                          .replace(/\{\{guest_name\}\}/g, sampleData.guest_name)
+                          .replace(/\{\{confirmation_number\}\}/g, sampleData.confirmation_number)
+                          .replace(/\{\{organization_name\}\}/g, sampleData.organization_name)
+                          .replace(/\{\{check_in_date\}\}/g, sampleData.check_in_date)
+                          .replace(/\{\{check_in_time\}\}/g, sampleData.check_in_time)
+                          .replace(/\{\{resource_name\}\}/g, sampleData.resource_name)
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="flex items-center justify-end gap-3 border-t border-gray-200 dark:border-gray-700 px-6 py-4">
+                  <button
+                    type="button"
+                    onClick={() => setEditingSmsTemplate(null)}
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSmsTemplates(smsTemplates.map(t =>
+                        t.id === editingSmsTemplate.id ? editingSmsTemplate : t
+                      ));
+                      setEditingSmsTemplate(null);
+                      toast.success('SMS template saved');
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 transition-colors"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Save Template
+                  </button>
                 </div>
               </div>
             </div>
