@@ -174,16 +174,21 @@ export function updateBookingSource(id: string, updates: Partial<BookingSource>)
 
   if (index === -1) return null;
 
+  const existingSource = sources[index];
+  if (!existingSource) return null;
+
   // Don't allow changing isSystem or id
   const { isSystem: _isSystem, id: _id, ...allowedUpdates } = updates;
 
-  sources[index] = {
-    ...sources[index],
+  const updatedSource: BookingSource = {
+    ...existingSource,
     ...allowedUpdates,
   };
 
+  sources[index] = updatedSource;
+
   saveSourcesToStorage(sources);
-  return sources[index];
+  return updatedSource;
 }
 
 export function deleteBookingSource(id: string): boolean {
@@ -200,7 +205,7 @@ export function deleteBookingSource(id: string): boolean {
 }
 
 // UTM parameter mapping
-export function getSourceFromUTM(utmSource?: string | null, utmMedium?: string | null): string {
+export function getSourceFromUTM(utmSource?: string | null, _utmMedium?: string | null): string {
   if (!utmSource) return 'direct';
 
   const source = utmSource.toLowerCase();
@@ -225,7 +230,7 @@ export function getSourceFromUTM(utmSource?: string | null, utmMedium?: string |
 }
 
 // Mock booking source statistics
-export function getBookingSourceStats(startDate: string, endDate: string): BookingSourceStats[] {
+export function getBookingSourceStats(_startDate: string, _endDate: string): BookingSourceStats[] {
   const sources = getActiveBookingSources();
 
   // Mock data - in production this would come from the database

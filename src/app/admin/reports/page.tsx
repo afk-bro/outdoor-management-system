@@ -14,6 +14,9 @@ import {
   FileText,
   ArrowRight,
   Target,
+  GitCompare,
+  ArrowUpRight,
+  ArrowDownRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
@@ -45,7 +48,7 @@ const reportTypes = [
   },
 ];
 
-// Mock occupancy data
+// Mock occupancy data for current year
 const mockOccupancyData = {
   overall: 72,
   change: 5.2,
@@ -65,7 +68,26 @@ const mockOccupancyData = {
   ],
 };
 
-// Mock revenue data
+// Mock occupancy data for previous year (for YoY comparison)
+const mockPreviousYearOccupancyData = {
+  overall: 65,
+  byResourceType: [
+    { id: 'tent', name: 'Tent Campsites', occupancy: 70, available: 4, total: 14, color: '#22c55e' },
+    { id: 'rv', name: 'RV Sites', occupancy: 58, available: 4, total: 10, color: '#3b82f6' },
+    { id: 'cabin', name: 'Rustic Cabins', occupancy: 72, available: 1, total: 5, color: '#f59e0b' },
+  ],
+  dailyData: [
+    { date: '2024-01-01', occupancy: 60, bookings: 18, revenue: 2100 },
+    { date: '2024-01-02', occupancy: 64, bookings: 19, revenue: 2280 },
+    { date: '2024-01-03', occupancy: 75, bookings: 23, revenue: 2750 },
+    { date: '2024-01-04', occupancy: 82, bookings: 25, revenue: 3050 },
+    { date: '2024-01-05', occupancy: 78, bookings: 24, revenue: 2900 },
+    { date: '2024-01-06', occupancy: 68, bookings: 21, revenue: 2500 },
+    { date: '2024-01-07', occupancy: 55, bookings: 17, revenue: 1850 },
+  ],
+};
+
+// Mock revenue data for current year
 const mockRevenueData = {
   total: 34500,
   change: 12.3,
@@ -88,6 +110,28 @@ const mockRevenueData = {
   pending: 2150,
 };
 
+// Mock revenue data for previous year (for YoY comparison)
+const mockPreviousYearRevenueData = {
+  total: 29800,
+  breakdown: {
+    stays: 24500,
+    extras: 3600,
+    fees: 1700,
+  },
+  byResourceType: [
+    { id: 'tent', name: 'Tent Campsites', revenue: 10200, bookings: 38 },
+    { id: 'rv', name: 'RV Sites', revenue: 12400, bookings: 28 },
+    { id: 'cabin', name: 'Rustic Cabins', revenue: 7200, bookings: 14 },
+  ],
+  byPaymentMethod: [
+    { method: 'Credit Card', amount: 24350, percent: 82 },
+    { method: 'Debit Card', amount: 3870, percent: 13 },
+    { method: 'Cash', amount: 1580, percent: 5 },
+  ],
+  refunds: 720,
+  pending: 1850,
+};
+
 // Format currency
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -96,6 +140,27 @@ function formatCurrency(amount: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+// Calculate year-over-year change percentage
+function calculateYoYChange(current: number, previous: number): number {
+  if (previous === 0) return current > 0 ? 100 : 0;
+  return Number((((current - previous) / previous) * 100).toFixed(1));
+}
+
+// Change indicator component
+function ChangeIndicator({ change, suffix = '' }: { change: number; suffix?: string }) {
+  const isPositive = change >= 0;
+  return (
+    <span className={`flex items-center text-sm ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
+      {isPositive ? (
+        <ArrowUpRight className="h-4 w-4 mr-0.5" />
+      ) : (
+        <ArrowDownRight className="h-4 w-4 mr-0.5" />
+      )}
+      {isPositive ? '+' : ''}{change}{suffix}
+    </span>
+  );
 }
 
 // Format date
@@ -128,12 +193,17 @@ export default function ReportsPage() {
     start: '2025-01-01',
     end: '2025-01-07',
   });
+  const [compareToLastYear, setCompareToLastYear] = useState(false);
 
   // Handle export
   const handleExport = (format: 'csv' | 'pdf') => {
     // Mock export - in real app would generate file
-    const filename = `${selectedReport}-report-${dateRange.start}-to-${dateRange.end}.${format}`;
-    alert(`Exporting ${filename}...\n\nIn production, this would download the ${format.toUpperCase()} file.`);
+    const comparisonSuffix = compareToLastYear ? '-with-yoy-comparison' : '';
+    const filename = `${selectedReport}-report-${dateRange.start}-to-${dateRange.end}${comparisonSuffix}.${format}`;
+    const message = compareToLastYear
+      ? `Exporting ${filename}...\n\nThis export includes year-over-year comparison data for both ${dateRange.start.slice(0, 4)} and ${parseInt(dateRange.start.slice(0, 4)) - 1}.`
+      : `Exporting ${filename}...\n\nIn production, this would download the ${format.toUpperCase()} file.`;
+    alert(message);
   };
 
   // Back to report selection
@@ -325,32 +395,61 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Date Range Selector */}
-        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Start Date
-            </label>
-            <input
-              type="date"
-              value={dateRange.start}
-              onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-              className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
-            />
+        {/* Date Range Selector & Compare Toggle */}
+        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.start}
+                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+                className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                End Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.end}
+                min={dateRange.start}
+                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+                className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              End Date
+
+          {/* Compare to Previous Year Toggle */}
+          <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-2">
+            <GitCompare className="h-4 w-4 text-gray-500" />
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={compareToLastYear}
+                onChange={(e) => setCompareToLastYear(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+              />
+              <span className="text-sm font-medium text-gray-700">Compare to Previous Year</span>
             </label>
-            <input
-              type="date"
-              value={dateRange.end}
-              min={dateRange.start}
-              onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-              className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
-            />
           </div>
         </div>
+
+        {/* Year-over-Year Comparison Notice */}
+        {compareToLastYear && (
+          <div className="mt-4 rounded-lg bg-blue-50 border border-blue-200 p-3">
+            <div className="flex items-center gap-2 text-sm text-blue-800">
+              <GitCompare className="h-4 w-4" />
+              <span>
+                Comparing <strong>{dateRange.start.slice(0, 4)}</strong> to <strong>{parseInt(dateRange.start.slice(0, 4)) - 1}</strong>
+                {' '}for the same date range
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Overall Occupancy */}
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -358,48 +457,98 @@ export default function ReportsPage() {
             <h3 className="text-sm font-medium text-gray-500">Overall Occupancy</h3>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="text-4xl font-bold text-gray-900">{mockOccupancyData.overall}%</span>
-              <span className="flex items-center text-sm text-green-600">
-                <TrendingUp className="h-4 w-4 mr-0.5" />
-                +{mockOccupancyData.change}%
-              </span>
+              {compareToLastYear ? (
+                <ChangeIndicator
+                  change={calculateYoYChange(mockOccupancyData.overall, mockPreviousYearOccupancyData.overall)}
+                  suffix="% YoY"
+                />
+              ) : (
+                <span className="flex items-center text-sm text-green-600">
+                  <TrendingUp className="h-4 w-4 mr-0.5" />
+                  +{mockOccupancyData.change}%
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-sm text-gray-500">vs. previous period</p>
+            {compareToLastYear ? (
+              <p className="mt-1 text-sm text-gray-500">
+                Previous year: {mockPreviousYearOccupancyData.overall}%
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-gray-500">vs. previous period</p>
+            )}
           </div>
 
           {/* By Resource Type */}
           <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-white p-6">
             <h3 className="text-sm font-medium text-gray-500 mb-4">Occupancy by Resource Type</h3>
             <div className="space-y-4">
-              {mockOccupancyData.byResourceType.map((type) => (
-                <div key={type.id}>
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-2">
-                      <ResourceIcon type={type.id} />
-                      <span className="text-sm font-medium text-gray-700">{type.name}</span>
+              {mockOccupancyData.byResourceType.map((type, index) => {
+                const prevType = mockPreviousYearOccupancyData.byResourceType[index];
+                const yoyChange = prevType ? calculateYoYChange(type.occupancy, prevType.occupancy) : 0;
+
+                return (
+                  <div key={type.id}>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <ResourceIcon type={type.id} />
+                        <span className="text-sm font-medium text-gray-700">{type.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-500">
+                          {type.occupancy}% ({type.total - type.available}/{type.total} booked)
+                        </span>
+                        {compareToLastYear && prevType && (
+                          <ChangeIndicator change={yoyChange} suffix="%" />
+                        )}
+                      </div>
                     </div>
-                    <div className="text-sm text-gray-500">
-                      {type.occupancy}% ({type.total - type.available}/{type.total} booked)
+                    <div className="relative h-4 bg-gray-100 rounded-full overflow-hidden">
+                      {compareToLastYear && prevType && (
+                        <div
+                          className="absolute h-full rounded-full opacity-30"
+                          style={{
+                            width: `${prevType.occupancy}%`,
+                            backgroundColor: type.color,
+                          }}
+                          title={`Previous year: ${prevType.occupancy}%`}
+                        />
+                      )}
+                      <div
+                        className="absolute h-full rounded-full transition-all"
+                        style={{
+                          width: `${type.occupancy}%`,
+                          backgroundColor: type.color,
+                        }}
+                      />
                     </div>
+                    {compareToLastYear && prevType && (
+                      <div className="mt-1 text-xs text-gray-400">
+                        Previous year: {prevType.occupancy}%
+                      </div>
+                    )}
                   </div>
-                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${type.occupancy}%`,
-                        backgroundColor: type.color,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
 
         {/* Daily Breakdown */}
         <div className="mt-6 rounded-xl border border-gray-200 bg-white overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200">
+          <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
             <h3 className="font-medium text-gray-900">Daily Breakdown</h3>
+            {compareToLastYear && (
+              <div className="flex items-center gap-4 text-xs">
+                <div className="flex items-center gap-1">
+                  <div className="w-3 h-3 bg-blue-500 rounded" />
+                  <span className="text-gray-600">Current Year</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <div className="w-3 h-3 bg-blue-500/30 rounded" />
+                  <span className="text-gray-600">Previous Year</span>
+                </div>
+              </div>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
@@ -409,41 +558,87 @@ export default function ReportsPage() {
                     Date
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    Occupancy
+                    Occupancy {compareToLastYear && '(YoY)'}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    {labels.bookingLabel}s
+                    {labels.bookingLabel}s {compareToLastYear && '(YoY)'}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                    Revenue
+                    Revenue {compareToLastYear && '(YoY)'}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 bg-white">
-                {mockOccupancyData.dailyData.map((day) => (
-                  <tr key={day.date}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {formatDate(day.date)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <div className="w-20 h-2 bg-gray-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-blue-500 rounded-full"
-                            style={{ width: `${day.occupancy}%` }}
-                          />
+                {mockOccupancyData.dailyData.map((day, index) => {
+                  const prevDay = mockPreviousYearOccupancyData.dailyData[index];
+                  const occupancyChange = prevDay ? calculateYoYChange(day.occupancy, prevDay.occupancy) : 0;
+                  const bookingsChange = prevDay ? calculateYoYChange(day.bookings, prevDay.bookings) : 0;
+                  const revenueChange = prevDay ? calculateYoYChange(day.revenue, prevDay.revenue) : 0;
+
+                  return (
+                    <tr key={day.date}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {formatDate(day.date)}
+                        {compareToLastYear && prevDay && (
+                          <div className="text-xs text-gray-400 mt-0.5">
+                            vs. {formatDate(prevDay.date)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-20 h-4 bg-gray-100 rounded-full overflow-hidden">
+                            {compareToLastYear && prevDay && (
+                              <div
+                                className="absolute h-full bg-blue-500/30 rounded-full"
+                                style={{ width: `${prevDay.occupancy}%` }}
+                              />
+                            )}
+                            <div
+                              className="absolute h-full bg-blue-500 rounded-full"
+                              style={{ width: `${day.occupancy}%` }}
+                            />
+                          </div>
+                          <span className="text-sm text-gray-700">{day.occupancy}%</span>
+                          {compareToLastYear && prevDay && (
+                            <ChangeIndicator change={occupancyChange} suffix="%" />
+                          )}
                         </div>
-                        <span className="text-sm text-gray-700">{day.occupancy}%</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                      {day.bookings}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                      {formatCurrency(day.revenue)}
-                    </td>
-                  </tr>
-                ))}
+                        {compareToLastYear && prevDay && (
+                          <div className="text-xs text-gray-400 mt-0.5">
+                            PY: {prevDay.occupancy}%
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-gray-700">{day.bookings}</span>
+                          {compareToLastYear && prevDay && (
+                            <ChangeIndicator change={bookingsChange} suffix="%" />
+                          )}
+                        </div>
+                        {compareToLastYear && prevDay && (
+                          <div className="text-xs text-gray-400 mt-0.5">
+                            PY: {prevDay.bookings}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-gray-700">{formatCurrency(day.revenue)}</span>
+                          {compareToLastYear && prevDay && (
+                            <ChangeIndicator change={revenueChange} suffix="%" />
+                          )}
+                        </div>
+                        {compareToLastYear && prevDay && (
+                          <div className="text-xs text-gray-400 mt-0.5">
+                            PY: {formatCurrency(prevDay.revenue)}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -490,32 +685,61 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Date Range Selector */}
-        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Start Date
-            </label>
-            <input
-              type="date"
-              value={dateRange.start}
-              onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-              className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
-            />
+        {/* Date Range Selector & Compare Toggle */}
+        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.start}
+                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+                className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                End Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.end}
+                min={dateRange.start}
+                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+                className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              End Date
+
+          {/* Compare to Previous Year Toggle */}
+          <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-2">
+            <GitCompare className="h-4 w-4 text-gray-500" />
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={compareToLastYear}
+                onChange={(e) => setCompareToLastYear(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+              />
+              <span className="text-sm font-medium text-gray-700">Compare to Previous Year</span>
             </label>
-            <input
-              type="date"
-              value={dateRange.end}
-              min={dateRange.start}
-              onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-              className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
-            />
           </div>
         </div>
+
+        {/* Year-over-Year Comparison Notice */}
+        {compareToLastYear && (
+          <div className="mt-4 rounded-lg bg-blue-50 border border-blue-200 p-3">
+            <div className="flex items-center gap-2 text-sm text-blue-800">
+              <GitCompare className="h-4 w-4" />
+              <span>
+                Comparing <strong>{dateRange.start.slice(0, 4)}</strong> to <strong>{parseInt(dateRange.start.slice(0, 4)) - 1}</strong>
+                {' '}for the same date range
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Summary Cards */}
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -525,35 +749,80 @@ export default function ReportsPage() {
               <span className="text-2xl font-bold text-gray-900">
                 {formatCurrency(mockRevenueData.total)}
               </span>
-              <span className="flex items-center text-sm text-green-600">
-                <TrendingUp className="h-4 w-4 mr-0.5" />
-                +{mockRevenueData.change}%
-              </span>
+              {compareToLastYear ? (
+                <ChangeIndicator
+                  change={calculateYoYChange(mockRevenueData.total, mockPreviousYearRevenueData.total)}
+                  suffix="% YoY"
+                />
+              ) : (
+                <span className="flex items-center text-sm text-green-600">
+                  <TrendingUp className="h-4 w-4 mr-0.5" />
+                  +{mockRevenueData.change}%
+                </span>
+              )}
             </div>
+            {compareToLastYear && (
+              <div className="mt-1 text-xs text-gray-500">
+                Previous year: {formatCurrency(mockPreviousYearRevenueData.total)}
+              </div>
+            )}
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4">
             <div className="text-sm text-gray-500">From Stays</div>
-            <div className="mt-1">
+            <div className="mt-1 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-gray-900">
                 {formatCurrency(mockRevenueData.breakdown.stays)}
               </span>
+              {compareToLastYear && (
+                <ChangeIndicator
+                  change={calculateYoYChange(mockRevenueData.breakdown.stays, mockPreviousYearRevenueData.breakdown.stays)}
+                  suffix="%"
+                />
+              )}
             </div>
+            {compareToLastYear && (
+              <div className="mt-1 text-xs text-gray-500">
+                PY: {formatCurrency(mockPreviousYearRevenueData.breakdown.stays)}
+              </div>
+            )}
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4">
             <div className="text-sm text-gray-500">From Extras</div>
-            <div className="mt-1">
+            <div className="mt-1 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-gray-900">
                 {formatCurrency(mockRevenueData.breakdown.extras)}
               </span>
+              {compareToLastYear && (
+                <ChangeIndicator
+                  change={calculateYoYChange(mockRevenueData.breakdown.extras, mockPreviousYearRevenueData.breakdown.extras)}
+                  suffix="%"
+                />
+              )}
             </div>
+            {compareToLastYear && (
+              <div className="mt-1 text-xs text-gray-500">
+                PY: {formatCurrency(mockPreviousYearRevenueData.breakdown.extras)}
+              </div>
+            )}
           </div>
           <div className="rounded-xl border border-gray-200 bg-white p-4">
             <div className="text-sm text-gray-500">Pending Collection</div>
-            <div className="mt-1">
+            <div className="mt-1 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-amber-600">
                 {formatCurrency(mockRevenueData.pending)}
               </span>
+              {compareToLastYear && (
+                <ChangeIndicator
+                  change={calculateYoYChange(mockRevenueData.pending, mockPreviousYearRevenueData.pending)}
+                  suffix="%"
+                />
+              )}
             </div>
+            {compareToLastYear && (
+              <div className="mt-1 text-xs text-gray-500">
+                PY: {formatCurrency(mockPreviousYearRevenueData.pending)}
+              </div>
+            )}
           </div>
         </div>
 
@@ -563,27 +832,53 @@ export default function ReportsPage() {
           <div className="rounded-xl border border-gray-200 bg-white p-6">
             <h3 className="font-medium text-gray-900 mb-4">Revenue by Resource Type</h3>
             <div className="space-y-4">
-              {mockRevenueData.byResourceType.map((type) => (
-                <div key={type.id} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
-                      <ResourceIcon type={type.id} />
+              {mockRevenueData.byResourceType.map((type, index) => {
+                const prevType = mockPreviousYearRevenueData.byResourceType[index];
+                const revenueChange = prevType ? calculateYoYChange(type.revenue, prevType.revenue) : 0;
+                const bookingsChange = prevType ? calculateYoYChange(type.bookings, prevType.bookings) : 0;
+
+                return (
+                  <div key={type.id} className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
+                        <ResourceIcon type={type.id} />
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">{type.name}</div>
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                          <span>{type.bookings} bookings</span>
+                          {compareToLastYear && prevType && (
+                            <ChangeIndicator change={bookingsChange} suffix="%" />
+                          )}
+                        </div>
+                        {compareToLastYear && prevType && (
+                          <div className="text-xs text-gray-400">
+                            PY: {prevType.bookings} bookings
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">{type.name}</div>
-                      <div className="text-xs text-gray-500">{type.bookings} bookings</div>
+                    <div className="text-right">
+                      <div className="flex items-center gap-2 justify-end">
+                        <span className="font-semibold text-gray-900">
+                          {formatCurrency(type.revenue)}
+                        </span>
+                        {compareToLastYear && prevType && (
+                          <ChangeIndicator change={revenueChange} suffix="%" />
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {Math.round((type.revenue / mockRevenueData.total) * 100)}% of total
+                      </div>
+                      {compareToLastYear && prevType && (
+                        <div className="text-xs text-gray-400">
+                          PY: {formatCurrency(prevType.revenue)}
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-semibold text-gray-900">
-                      {formatCurrency(type.revenue)}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {Math.round((type.revenue / mockRevenueData.total) * 100)}% of total
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

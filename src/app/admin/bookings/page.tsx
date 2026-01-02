@@ -710,15 +710,15 @@ export default function BookingsPage() {
 
   // Close context menu on click outside
   useEffect(() => {
+    if (!contextMenu) return;
+
     const handleClickOutside = () => setContextMenu(null);
-    if (contextMenu) {
-      document.addEventListener('click', handleClickOutside);
-      document.addEventListener('contextmenu', handleClickOutside);
-      return () => {
-        document.removeEventListener('click', handleClickOutside);
-        document.removeEventListener('contextmenu', handleClickOutside);
-      };
-    }
+    document.addEventListener('click', handleClickOutside);
+    document.addEventListener('contextmenu', handleClickOutside);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      document.removeEventListener('contextmenu', handleClickOutside);
+    };
   }, [contextMenu]);
 
   // Record payment modal state
@@ -966,7 +966,7 @@ export default function BookingsPage() {
 
     // Check if invoice already exists for this booking
     const existingInvoices = getInvoicesByBookingId(booking.id);
-    if (existingInvoices.length > 0) {
+    if (existingInvoices.length > 0 && existingInvoices[0]) {
       // Show existing invoice
       setGeneratedInvoice(existingInvoices[0]);
       setIsGeneratingInvoice(false);

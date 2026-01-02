@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import {
-  getActiveBookingSources,
   getBookingSourceStats,
   type BookingSourceStats,
 } from '@/lib/data/booking-sources-store';
@@ -65,9 +64,9 @@ function SourceIcon({ code }: { code: string }) {
 }
 
 export default function BookingSourcesReportPage() {
-  const [dateRange, setDateRange] = useState({
-    start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    end: new Date().toISOString().split('T')[0],
+  const [dateRange, setDateRange] = useState<{ start: string; end: string }>({
+    start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] ?? '',
+    end: new Date().toISOString().split('T')[0] ?? '',
   });
   const [stats, setStats] = useState<BookingSourceStats[]>([]);
   const [isLoading, setIsLoading] = useState(true);

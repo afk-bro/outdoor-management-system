@@ -12,7 +12,6 @@ import {
   Building,
   Mail,
   Phone,
-  MapPin,
   Hash,
   Calendar,
   Info,

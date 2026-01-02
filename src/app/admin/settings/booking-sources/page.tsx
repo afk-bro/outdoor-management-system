@@ -8,7 +8,6 @@ import {
   Edit2,
   Trash2,
   Check,
-  X,
   Globe,
   Search,
   Mail,
@@ -71,11 +70,17 @@ export default function BookingSourcesSettingsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form state
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    code: string;
+    description: string;
+    color: string;
+    isActive: boolean;
+  }>({
     name: '',
     code: '',
     description: '',
-    color: sourceColors[0],
+    color: sourceColors[0] ?? '#3b82f6',
     isActive: true,
   });
 
@@ -94,7 +99,7 @@ export default function BookingSourcesSettingsPage() {
       name: '',
       code: '',
       description: '',
-      color: sourceColors[Math.floor(Math.random() * sourceColors.length)],
+      color: sourceColors[Math.floor(Math.random() * sourceColors.length)] ?? '#3b82f6',
       isActive: true,
     });
     setShowAddForm(false);
@@ -145,7 +150,10 @@ export default function BookingSourcesSettingsPage() {
     } else {
       // Create new
       createBookingSource({
-        ...formData,
+        name: formData.name,
+        description: formData.description,
+        color: formData.color,
+        isActive: formData.isActive,
         code,
       });
       setSources(getAllBookingSources());

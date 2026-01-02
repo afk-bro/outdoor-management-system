@@ -1607,7 +1607,7 @@
       "Step 10: Export comparison report",
       "Step 11: Verify export includes both periods"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

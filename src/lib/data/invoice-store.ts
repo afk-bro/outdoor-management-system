@@ -344,13 +344,16 @@ export function updateInvoice(id: string, updates: Partial<Invoice>): Invoice | 
 
   if (index === -1) return null;
 
+  const existingInvoice = invoices[index];
+  if (!existingInvoice) return null;
+
   // Recalculate totals if line items changed
   if (updates.lineItems) {
     const subtotal = updates.lineItems.reduce((sum, item) => sum + item.total, 0);
-    const taxRate = updates.taxRate ?? invoices[index].taxRate;
+    const taxRate = updates.taxRate ?? existingInvoice.taxRate;
     const taxAmount = Math.round(subtotal * (taxRate / 100) * 100) / 100;
     const total = subtotal + taxAmount;
-    const amountPaid = updates.amountPaid ?? invoices[index].amountPaid;
+    const amountPaid = updates.amountPaid ?? existingInvoice.amountPaid;
     const balance = total - amountPaid;
 
     updates.subtotal = subtotal;
@@ -359,14 +362,16 @@ export function updateInvoice(id: string, updates: Partial<Invoice>): Invoice | 
     updates.balance = balance;
   }
 
-  invoices[index] = {
-    ...invoices[index],
+  const updatedInvoice: Invoice = {
+    ...existingInvoice,
     ...updates,
     updatedAt: new Date(),
   };
 
+  invoices[index] = updatedInvoice;
+
   saveInvoices(invoices);
-  return invoices[index];
+  return updatedInvoice;
 }
 
 // Send an invoice (update status and sentAt)
@@ -419,8 +424,11 @@ export function deleteInvoice(id: string): boolean {
 
   if (index === -1) return false;
 
+  const invoice = invoices[index];
+  if (!invoice) return false;
+
   // Only allow deleting draft invoices
-  if (invoices[index].status !== 'draft') {
+  if (invoice.status !== 'draft') {
     return false;
   }
 

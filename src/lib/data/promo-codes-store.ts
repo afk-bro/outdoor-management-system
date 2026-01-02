@@ -230,9 +230,12 @@ export function applyPromoCode(promoCodeId: string): boolean {
 
   if (index === -1) return false;
 
+  const existingCode = codes[index];
+  if (!existingCode) return false;
+
   codes[index] = {
-    ...codes[index],
-    usageCount: codes[index].usageCount + 1,
+    ...existingCode,
+    usageCount: existingCode.usageCount + 1,
     updatedAt: new Date(),
   };
 
@@ -267,14 +270,19 @@ export function updatePromoCode(id: string, updates: Partial<PromoCode>): PromoC
 
   if (index === -1) return null;
 
-  codes[index] = {
-    ...codes[index],
+  const existingCode = codes[index];
+  if (!existingCode) return null;
+
+  const updatedCode: PromoCode = {
+    ...existingCode,
     ...updates,
     updatedAt: new Date(),
   };
 
+  codes[index] = updatedCode;
+
   savePromoCodes(codes);
-  return codes[index];
+  return updatedCode;
 }
 
 // Delete a promo code
@@ -297,12 +305,17 @@ export function togglePromoCodeActive(id: string): PromoCode | null {
 
   if (index === -1) return null;
 
-  codes[index] = {
-    ...codes[index],
-    isActive: !codes[index].isActive,
+  const existingCode = codes[index];
+  if (!existingCode) return null;
+
+  const updatedCode: PromoCode = {
+    ...existingCode,
+    isActive: !existingCode.isActive,
     updatedAt: new Date(),
   };
 
+  codes[index] = updatedCode;
+
   savePromoCodes(codes);
-  return codes[index];
+  return updatedCode;
 }
