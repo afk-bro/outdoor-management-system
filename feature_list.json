@@ -1315,7 +1315,7 @@
       "Step 9: Re-enable network",
       "Step 10: Verify app reconnects and updates"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",

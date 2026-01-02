@@ -2,6 +2,11 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, Cormorant_Garamond } from 'next/font/google';
 import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/lib/context/theme-provider';
+import {
+  PWAInstallPrompt,
+  OfflineIndicator,
+  ServiceWorkerRegistration,
+} from '@/components/pwa';
 import './globals.css';
 
 const inter = Inter({
@@ -38,6 +43,15 @@ export const metadata: Metadata = {
     index: false, // Default to no indexing for multi-tenant app
     follow: false,
   },
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'OMS',
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export const viewport: Viewport = {
@@ -71,6 +85,10 @@ export default function RootLayout({
               className: 'font-sans',
             }}
           />
+          {/* PWA Components */}
+          <ServiceWorkerRegistration />
+          <OfflineIndicator />
+          <PWAInstallPrompt />
         </ThemeProvider>
       </body>
     </html>
