@@ -1864,7 +1864,7 @@
       "Step 9: Compare to previous period",
       "Step 10: Export cancellation report"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

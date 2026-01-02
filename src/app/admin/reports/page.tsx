@@ -17,6 +17,10 @@ import {
   GitCompare,
   ArrowUpRight,
   ArrowDownRight,
+  XCircle,
+  Clock,
+  Globe,
+  AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
@@ -43,6 +47,13 @@ const reportTypes = [
     description: 'Project future revenue based on bookings and availability',
     icon: TrendingUp,
     color: '#f59e0b',
+  },
+  {
+    id: 'cancellations',
+    name: 'Cancellation Analysis',
+    description: 'Analyze cancellation patterns to optimize your policies',
+    icon: XCircle,
+    color: '#ef4444',
   },
   {
     id: 'booking-sources',
@@ -216,6 +227,52 @@ const mockForecastData = {
     avgVariance: 5.3,
     trend: 'improving',
   },
+};
+
+// Mock cancellation data
+const mockCancellationData = {
+  summary: {
+    totalBookings: 245,
+    cancelledBookings: 28,
+    cancellationRate: 11.4,
+    previousPeriodRate: 13.2,
+    revenueLost: 8450,
+    avgCancellationLeadTime: 5.2, // days before check-in
+  },
+  byLeadTime: [
+    { range: '0-1 days', count: 4, percent: 14, revenueLost: 1850 },
+    { range: '2-7 days', count: 8, percent: 29, revenueLost: 2680 },
+    { range: '8-14 days', count: 7, percent: 25, revenueLost: 2120 },
+    { range: '15-30 days', count: 6, percent: 21, revenueLost: 1200 },
+    { range: '30+ days', count: 3, percent: 11, revenueLost: 600 },
+  ],
+  bySource: [
+    { source: 'Website', count: 12, percent: 43, revenueLost: 3650 },
+    { source: 'Phone', count: 6, percent: 21, revenueLost: 1950 },
+    { source: 'Walk-in', count: 4, percent: 14, revenueLost: 1250 },
+    { source: 'OTA', count: 4, percent: 14, revenueLost: 1100 },
+    { source: 'Repeat Guest', count: 2, percent: 7, revenueLost: 500 },
+  ],
+  byReason: [
+    { reason: 'Change of plans', count: 10, percent: 36, color: '#3b82f6' },
+    { reason: 'Weather concerns', count: 6, percent: 21, color: '#22c55e' },
+    { reason: 'Found better option', count: 5, percent: 18, color: '#f59e0b' },
+    { reason: 'Emergency', count: 4, percent: 14, color: '#ef4444' },
+    { reason: 'Other', count: 3, percent: 11, color: '#6b7280' },
+  ],
+  byResourceType: [
+    { id: 'tent', name: 'Tent Campsites', count: 14, rate: 12.5, revenueLost: 2800 },
+    { id: 'rv', name: 'RV Sites', count: 8, rate: 10.2, revenueLost: 3200 },
+    { id: 'cabin', name: 'Rustic Cabins', count: 6, rate: 9.8, revenueLost: 2450 },
+  ],
+  monthlyTrend: [
+    { month: 'Jul 2025', rate: 15.2, count: 12, revenueLost: 3200 },
+    { month: 'Aug 2025', rate: 14.1, count: 11, revenueLost: 2900 },
+    { month: 'Sep 2025', rate: 12.8, count: 9, revenueLost: 2400 },
+    { month: 'Oct 2025', rate: 11.9, count: 8, revenueLost: 2100 },
+    { month: 'Nov 2025', rate: 10.5, count: 6, revenueLost: 1800 },
+    { month: 'Dec 2025', rate: 11.4, count: 7, revenueLost: 2050 },
+  ],
 };
 
 // Format currency
@@ -1340,6 +1397,353 @@ export default function ReportsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Cancellation Analysis Report View
+  if (selectedReport === 'cancellations') {
+    const data = mockCancellationData;
+    const rateChange = data.summary.previousPeriodRate - data.summary.cancellationRate;
+
+    return (
+      <div className="p-6">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <button
+              onClick={handleBack}
+              className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+            >
+              ← Back to Reports
+            </button>
+            <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+              Cancellation Analysis
+            </h1>
+            <p className="mt-1 text-gray-600">
+              {formatDate(dateRange.start)} - {formatDate(dateRange.end)}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleExport('csv')}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </button>
+            <button
+              onClick={() => handleExport('pdf')}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+            >
+              <Download className="h-4 w-4" />
+              Export PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Date Range Selector */}
+        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Start Date
+            </label>
+            <input
+              type="date"
+              value={dateRange.start}
+              onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+              className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              End Date
+            </label>
+            <input
+              type="date"
+              value={dateRange.end}
+              min={dateRange.start}
+              onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+              className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            />
+          </div>
+        </div>
+
+        {/* Summary Cards */}
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Cancellation Rate</div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-red-600">
+                {data.summary.cancellationRate}%
+              </span>
+              <span className={`flex items-center text-sm ${rateChange > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {rateChange > 0 ? (
+                  <ArrowDownRight className="h-4 w-4 mr-0.5" />
+                ) : (
+                  <ArrowUpRight className="h-4 w-4 mr-0.5" />
+                )}
+                {Math.abs(rateChange).toFixed(1)}%
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              Previous: {data.summary.previousPeriodRate}%
+            </p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Cancelled Bookings</div>
+            <div className="mt-1">
+              <span className="text-2xl font-bold text-gray-900">
+                {data.summary.cancelledBookings}
+              </span>
+              <span className="text-sm text-gray-500 ml-2">
+                / {data.summary.totalBookings} total
+              </span>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Revenue Lost</div>
+            <div className="mt-1">
+              <span className="text-2xl font-bold text-red-600">
+                {formatCurrency(data.summary.revenueLost)}
+              </span>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-sm text-gray-500">Avg. Lead Time</div>
+            <div className="mt-1 flex items-center gap-2">
+              <Clock className="h-5 w-5 text-gray-400" />
+              <span className="text-2xl font-bold text-gray-900">
+                {data.summary.avgCancellationLeadTime}
+              </span>
+              <span className="text-sm text-gray-500">days</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Cancellation by Lead Time & By Source */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          {/* By Lead Time */}
+          <div className="rounded-xl border border-gray-200 bg-white p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Clock className="h-5 w-5 text-gray-400" />
+              Cancellation by Lead Time
+            </h3>
+            <div className="space-y-3">
+              {data.byLeadTime.map((item) => (
+                <div key={item.range}>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-medium text-gray-700">{item.range}</span>
+                    <span className="text-sm text-gray-500">
+                      {item.count} ({item.percent}%) - {formatCurrency(item.revenueLost)}
+                    </span>
+                  </div>
+                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-red-500 rounded-full transition-all"
+                      style={{ width: `${item.percent}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200">
+              <div className="flex items-start gap-2 text-sm text-amber-800">
+                <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <span>
+                  <strong>{(data.byLeadTime[0]?.percent ?? 0) + (data.byLeadTime[1]?.percent ?? 0)}%</strong> of cancellations occur within 7 days of check-in.
+                  Consider adjusting your cancellation policy.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* By Source */}
+          <div className="rounded-xl border border-gray-200 bg-white p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Globe className="h-5 w-5 text-gray-400" />
+              Cancellation by Booking Source
+            </h3>
+            <div className="space-y-3">
+              {data.bySource.map((item) => (
+                <div key={item.source} className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-24 text-sm font-medium text-gray-700">
+                      {item.source}
+                    </div>
+                    <div className="flex-1">
+                      <div className="h-6 bg-gray-100 rounded-full overflow-hidden w-32">
+                        <div
+                          className="h-full bg-blue-500 rounded-full transition-all flex items-center justify-end pr-2"
+                          style={{ width: `${item.percent}%` }}
+                        >
+                          {item.percent >= 20 && (
+                            <span className="text-xs font-medium text-white">{item.percent}%</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-medium text-gray-900">{item.count}</div>
+                    <div className="text-xs text-gray-500">{formatCurrency(item.revenueLost)}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Cancellation Reasons */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Cancellation Reason Breakdown</h3>
+          <div className="flex flex-col lg:flex-row gap-6">
+            {/* Pie-style display */}
+            <div className="flex-1">
+              <div className="h-8 rounded-full overflow-hidden flex">
+                {data.byReason.map((item) => (
+                  <div
+                    key={item.reason}
+                    className="flex items-center justify-center text-xs font-medium text-white"
+                    style={{ width: `${item.percent}%`, backgroundColor: item.color }}
+                    title={`${item.reason}: ${item.percent}%`}
+                  >
+                    {item.percent >= 15 && `${item.percent}%`}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-4">
+                {data.byReason.map((item) => (
+                  <div key={item.reason} className="flex items-center gap-2">
+                    <div
+                      className="h-3 w-3 rounded"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="text-sm text-gray-600">
+                      {item.reason} ({item.count})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* By Resource Type */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Cancellation by Resource Type</h3>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Resource Type
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Cancellations
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Rate
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Revenue Lost
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 bg-white">
+                {data.byResourceType.map((type) => (
+                  <tr key={type.id}>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <ResourceIcon type={type.id} />
+                        <span className="text-sm font-medium text-gray-900">{type.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
+                      {type.count}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        type.rate > 12 ? 'bg-red-100 text-red-800' :
+                        type.rate > 10 ? 'bg-amber-100 text-amber-800' :
+                        'bg-green-100 text-green-800'
+                      }`}>
+                        {type.rate}%
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-red-600 font-medium">
+                      {formatCurrency(type.revenueLost)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Monthly Trend */}
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Monthly Trend (Previous Period Comparison)</h3>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Month
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Rate
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Count
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Revenue Lost
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Trend
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 bg-white">
+                {data.monthlyTrend.map((month, index) => {
+                  const prevMonth = data.monthlyTrend[index - 1];
+                  const rateChange = prevMonth ? month.rate - prevMonth.rate : 0;
+                  return (
+                    <tr key={month.month}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {month.month}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
+                        {month.rate}%
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
+                        {month.count}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-red-600">
+                        {formatCurrency(month.revenueLost)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="relative w-20 h-4 bg-gray-100 rounded-full overflow-hidden">
+                          <div
+                            className={`absolute h-full rounded-full ${rateChange < 0 ? 'bg-green-500' : rateChange > 0 ? 'bg-red-500' : 'bg-gray-400'}`}
+                            style={{ width: `${Math.min(100, (month.rate / 20) * 100)}%` }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-sm">
+            <TrendingUp className="h-4 w-4 text-green-600" />
+            <span className="text-gray-600">
+              Cancellation rate has <span className="font-medium text-green-600">decreased 25%</span> over the last 6 months
+            </span>
           </div>
         </div>
       </div>
