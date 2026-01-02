@@ -30,6 +30,9 @@ export interface BookingState {
   // Step 3: Resource Selection
   resourceId: string | null;
   anyAvailable: boolean;
+  // Group booking - multiple resources
+  isGroupBooking: boolean;
+  selectedResourceIds: string[];
   // Step 4: Extras
   extras: Array<{ id: string; quantity: number }>;
   // Step 5: Guest Details
@@ -54,6 +57,8 @@ const initialBookingState: BookingState = {
   resourceTypeAttributes: {},
   resourceId: null,
   anyAvailable: false,
+  isGroupBooking: false,
+  selectedResourceIds: [],
   extras: [],
   guestFirstName: '',
   guestLastName: '',
@@ -305,8 +310,16 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
 
     if (step === 2) {
       // Validate Step 3: Resource Selection
-      if (!bookingState.resourceId && !bookingState.anyAvailable) {
-        newErrors.resourceId = `Please select a ${effectiveConfig.labels.resourceSingular.toLowerCase()} or choose "Any Available"`;
+      if (bookingState.isGroupBooking) {
+        // Group booking mode - require at least one resource selected
+        if (!bookingState.selectedResourceIds || bookingState.selectedResourceIds.length === 0) {
+          newErrors.resourceId = `Please select at least one ${effectiveConfig.labels.resourceSingular.toLowerCase()} for your group`;
+        }
+      } else {
+        // Single selection mode
+        if (!bookingState.resourceId && !bookingState.anyAvailable) {
+          newErrors.resourceId = `Please select a ${effectiveConfig.labels.resourceSingular.toLowerCase()} or choose "Any Available"`;
+        }
       }
     }
 

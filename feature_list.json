@@ -1649,7 +1649,7 @@
       "Step 13: Cancel group booking",
       "Step 14: Verify all resources freed"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

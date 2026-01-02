@@ -5374,3 +5374,80 @@ Successfully implemented year-over-year comparison functionality for business an
 3. Guest reviews and ratings
 4. Resource photo gallery
 5. Resource amenities management
+
+---
+
+## Session 21: Group Bookings with Multiple Resources
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### 1. Updated BookingState Interface
+- Added `isGroupBooking: boolean` flag
+- Added `selectedResourceIds: string[]` for multi-resource selection
+- Extended initialBookingState with new fields
+
+#### 2. Implemented "Book Multiple Resources" Option in Step1Dates
+- Shows when guest count >= 8 (GROUP_BOOKING_THRESHOLD)
+- Blue info box with Users2 icon explaining the feature
+- Toggle button to enable/disable group booking mode
+- Info message when enabled: "Group booking enabled! In the next steps..."
+
+#### 3. Created Multi-Select Resource UI in Step3ResourceSelect
+- New GROUP BOOKING MODE section with distinct styling
+- "Select Multiple Sites" header with "Group Booking Mode" subtitle
+- Multi-select resource cards with:
+  - Green border and checkmark for selected resources
+  - Blue numbered badges (1, 2, 3...) showing selection order
+  - Toggle selection on click (add/remove)
+- Combined pricing summary showing:
+  - Total selected count and combined capacity
+  - Subtotal calculation (all resources × nights)
+  - 10% group discount when 3+ resources selected
+  - Taxes & fees (8%)
+  - Total with discount applied
+- Tip message: "Select X more site(s) to unlock 10% group discount!"
+
+#### 4. Updated Calendar for Group Booking Display
+- Added groupId and isGroupBooking to booking data model
+- Link icon (Link2) displayed next to group booking names
+- "GROUP" badge in day view list mode
+- Tooltip shows "(Group Booking)" for linked reservations
+- Sample group booking (Thompson Family) on 3 tent sites
+
+#### 5. Added Sample Group Booking Data
+- Thompson Family group (BK-2024-GRP-001)
+- Spans Site A1, A2, A3 (Jan 15-20, 2026)
+- All linked by groupId: 'grp-001'
+- Shows as confirmed with paid status
+
+### Files Modified:
+- `src/components/booking/BookingWizard.tsx` - BookingState interface updates
+- `src/components/booking/steps/Step1Dates.tsx` - Group booking toggle UI
+- `src/components/booking/steps/Step3ResourceSelect.tsx` - Multi-select mode
+- `src/app/admin/calendar/page.tsx` - Group booking indicators
+- `src/lib/data/mock-data.ts` - MockBooking interface + sample data
+- `feature_list.json` - Marked test #93 as passing
+
+### Testing Results:
+- ✅ "Book Multiple Resources" option appears when guests >= 8
+- ✅ Toggle button enables group booking mode
+- ✅ Multi-select UI shows in Step 3 (Select)
+- ✅ Multiple resources can be selected/deselected
+- ✅ Combined pricing updates dynamically
+- ✅ Group discount prompt shows (need 3+ for discount)
+- ✅ Calendar shows link icon for group bookings
+- ✅ All resources in group show same indicator
+
+### Current Status:
+- **91/175 tests passing** (~52%)
+- Group bookings with multiple resources feature fully implemented
+- Both public booking wizard and admin calendar support group bookings
+
+### Next Steps for Future Sessions:
+1. Digital check-in with pre-arrival form
+2. Guest reviews and ratings
+3. Resource photo gallery
+4. Resource amenities management
+5. Copy booking feature

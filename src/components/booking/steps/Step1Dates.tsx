@@ -1,8 +1,11 @@
 'use client';
 
-import { Users, AlertCircle } from 'lucide-react';
+import { Users, AlertCircle, Users2, Check } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
+
+// Threshold for showing "Book Multiple Resources" option
+const GROUP_BOOKING_THRESHOLD = 8;
 
 interface Step1DatesProps {
   config: OrganizationConfig;
@@ -193,6 +196,73 @@ export function Step1Dates({
           </p>
         </div>
       </div>
+
+      {/* Group Booking Option - Shows when guest count is high */}
+      {(bookingState.adults + bookingState.children) >= GROUP_BOOKING_THRESHOLD && (
+        <div className="mt-8">
+          <div className="rounded-xl border-2 border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                  <Users2 className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                </div>
+              </div>
+              <div className="flex-1">
+                <h3 className="font-semibold text-gray-900 dark:text-white text-lg">
+                  Large Group? Book Multiple {config.labels.resourcePlural}
+                </h3>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                  With {bookingState.adults + bookingState.children} {config.labels.guestPlural.toLowerCase()},
+                  you might need multiple {config.labels.resourcePlural.toLowerCase()}.
+                  Enable group booking to select and reserve multiple {config.labels.resourcePlural.toLowerCase()} in a single reservation.
+                </p>
+
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => updateBookingState({
+                      isGroupBooking: !bookingState.isGroupBooking,
+                      // Clear single selection when enabling group booking
+                      resourceId: bookingState.isGroupBooking ? bookingState.resourceId : null,
+                      anyAvailable: bookingState.isGroupBooking ? bookingState.anyAvailable : false,
+                      selectedResourceIds: bookingState.isGroupBooking ? [] : bookingState.selectedResourceIds,
+                    })}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                      bookingState.isGroupBooking
+                        ? 'text-white'
+                        : 'border border-blue-300 dark:border-blue-600 text-blue-700 dark:text-blue-300 bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/30'
+                    }`}
+                    style={bookingState.isGroupBooking ? { backgroundColor: config.primaryColor } : undefined}
+                    aria-pressed={bookingState.isGroupBooking}
+                  >
+                    {bookingState.isGroupBooking ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        Multiple {config.labels.resourcePlural} Enabled
+                      </>
+                    ) : (
+                      <>
+                        <Users2 className="h-4 w-4" />
+                        Enable Multiple {config.labels.resourcePlural}
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {bookingState.isGroupBooking && (
+                  <div className="mt-4 p-3 rounded-lg bg-blue-100/50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700">
+                    <p className="text-xs text-blue-700 dark:text-blue-300">
+                      <strong>Group booking enabled!</strong> In the next steps, you&apos;ll be able to select
+                      multiple {config.labels.resourcePlural.toLowerCase()} and see combined pricing with
+                      potential group discounts.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

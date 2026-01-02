@@ -29,6 +29,9 @@ export interface MockBooking {
   paymentStatus?: 'pending' | 'deposit_paid' | 'paid' | 'refunded' | 'pay_on_arrival';
   amountPaid?: number;
   stripePaymentIntentId?: string;
+  // Group booking support - groupId links multiple resource bookings
+  groupId?: string;
+  isGroupBooking?: boolean;
 }
 
 export interface MockPaymentTransaction {
@@ -188,6 +191,55 @@ export const mockBookings: MockBooking[] = [
     totalAmount: 500,
     paymentStatus: 'deposit_paid',
     amountPaid: 250,
+  },
+  // Group booking example - Family Reunion (3 resources under one confirmation)
+  {
+    id: 'b8',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '1',
+    guestName: 'Thompson Family',
+    guestEmail: 'thompson.family@example.com',
+    startDate: new Date(2026, 0, 15),
+    endDate: new Date(2026, 0, 20),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-GRP-001',
+    totalAmount: 567,
+    paymentStatus: 'paid',
+    amountPaid: 567,
+    groupId: 'grp-001',
+    isGroupBooking: true,
+  },
+  {
+    id: 'b9',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '2',
+    guestName: 'Thompson Family',
+    guestEmail: 'thompson.family@example.com',
+    startDate: new Date(2026, 0, 15),
+    endDate: new Date(2026, 0, 20),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-GRP-001',
+    totalAmount: 567,
+    paymentStatus: 'paid',
+    amountPaid: 567,
+    groupId: 'grp-001',
+    isGroupBooking: true,
+  },
+  {
+    id: 'b10',
+    organizationId: ORG_PINE_VALLEY,
+    resourceId: '3',
+    guestName: 'Thompson Family',
+    guestEmail: 'thompson.family@example.com',
+    startDate: new Date(2026, 0, 15),
+    endDate: new Date(2026, 0, 20),
+    status: 'confirmed',
+    confirmationNumber: 'BK-2024-GRP-001',
+    totalAmount: 567,
+    paymentStatus: 'paid',
+    amountPaid: 567,
+    groupId: 'grp-001',
+    isGroupBooking: true,
   },
 
   // Sunset Marina Bookings

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Check, MapPin, Users, AlertCircle, Sparkles, Clock, Bell, CheckCircle2, Mail, Phone, User } from 'lucide-react';
+import { Check, MapPin, Users, AlertCircle, Sparkles, Clock, Bell, CheckCircle2, Mail, Phone, User, Users2, Tag, Link2 } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
@@ -10,6 +10,9 @@ import {
   getWaitlistCount,
   WaitlistEntry,
 } from '@/lib/data/waitlist-store';
+
+// Group discount percentage for booking 3+ resources
+const GROUP_DISCOUNT_PERCENT = 10;
 
 // Mock resources for each resource type - in production, this would come from the API
 // filtered by availability for the selected dates
@@ -184,12 +187,56 @@ export function Step3ResourceSelect({
     return { subtotal, tax, total, perNight: basePrice };
   };
 
-  // Handle resource selection
+  // Handle resource selection (single mode)
   const handleSelectResource = (resourceId: string | null, anyAvailable: boolean) => {
     updateBookingState({
       resourceId,
       anyAvailable,
     });
+  };
+
+  // Handle resource toggle for group booking mode
+  const handleToggleResource = (resourceId: string) => {
+    const currentIds = bookingState.selectedResourceIds || [];
+    const isSelected = currentIds.includes(resourceId);
+
+    if (isSelected) {
+      // Remove from selection
+      updateBookingState({
+        selectedResourceIds: currentIds.filter(id => id !== resourceId),
+      });
+    } else {
+      // Add to selection
+      updateBookingState({
+        selectedResourceIds: [...currentIds, resourceId],
+      });
+    }
+  };
+
+  // Calculate combined pricing for group booking
+  const calculateGroupPricing = () => {
+    const selectedIds = bookingState.selectedResourceIds || [];
+    const selectedResources = availableResources.filter(r => selectedIds.includes(r.id));
+
+    let subtotal = 0;
+    selectedResources.forEach(resource => {
+      subtotal += resource.basePrice * nights;
+    });
+
+    const tax = subtotal * 0.08;
+    const hasGroupDiscount = selectedResources.length >= 3;
+    const discountAmount = hasGroupDiscount ? subtotal * (GROUP_DISCOUNT_PERCENT / 100) : 0;
+    const total = subtotal - discountAmount + tax;
+
+    return {
+      subtotal,
+      tax,
+      discountAmount,
+      hasGroupDiscount,
+      total,
+      resourceCount: selectedResources.length,
+      totalCapacity: selectedResources.reduce((sum, r) => sum + r.capacity, 0),
+    };
   };
 
   // Get attribute display string
@@ -557,7 +604,203 @@ export function Step3ResourceSelect({
     );
   }
 
-  // Normal flow - resources available
+  // GROUP BOOKING MODE
+  if (bookingState.isGroupBooking) {
+    const groupPricing = calculateGroupPricing();
+
+    return (
+      <div>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+            <Users2 className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          </div>
+          <div>
+            <h2 className="font-serif text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
+              Select Multiple {config.labels.resourcePlural}
+            </h2>
+            <p className="text-sm text-blue-600 dark:text-blue-400 font-medium">
+              Group Booking Mode
+            </p>
+          </div>
+        </div>
+        <p className="mt-3 text-gray-600 dark:text-gray-300">
+          Select the {config.labels.resourcePlural.toLowerCase()} you need for your group. Book 3 or more for a {GROUP_DISCOUNT_PERCENT}% discount!
+        </p>
+
+        {/* Booking Summary */}
+        <div className="mt-6 rounded-lg bg-gray-50 dark:bg-gray-800 p-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
+            <span className="font-medium">{selectedType?.name}</span>
+            <span>&bull;</span>
+            <span>{nights} night{nights !== 1 ? 's' : ''}</span>
+            <span>&bull;</span>
+            <span>{bookingState.adults + bookingState.children} {config.labels.guestPlural.toLowerCase()}</span>
+            <span>&bull;</span>
+            <span>
+              {new Date(bookingState.checkInDate).toLocaleDateString()} - {new Date(bookingState.checkOutDate).toLocaleDateString()}
+            </span>
+          </div>
+        </div>
+
+        {/* Error Message */}
+        {errors.resourceId && (
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-700 p-4 text-sm text-red-600 dark:text-red-400">
+            <AlertCircle className="h-5 w-5 flex-shrink-0" />
+            {errors.resourceId}
+          </div>
+        )}
+
+        {/* Selection Summary */}
+        {groupPricing.resourceCount > 0 && (
+          <div className="mt-6 rounded-xl border-2 border-green-200 dark:border-green-700 bg-green-50 dark:bg-green-900/20 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Link2 className="h-5 w-5 text-green-600 dark:text-green-400" />
+                <div>
+                  <p className="font-semibold text-gray-900 dark:text-white">
+                    {groupPricing.resourceCount} {groupPricing.resourceCount === 1 ? config.labels.resourceSingular : config.labels.resourcePlural} Selected
+                  </p>
+                  <p className="text-sm text-gray-600 dark:text-gray-300">
+                    Combined capacity: {groupPricing.totalCapacity} {config.labels.guestPlural.toLowerCase()}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                  ${groupPricing.total.toFixed(2)}
+                </p>
+                {groupPricing.hasGroupDiscount && (
+                  <p className="text-sm text-green-600 dark:text-green-400 font-medium flex items-center gap-1 justify-end">
+                    <Tag className="h-3 w-3" />
+                    {GROUP_DISCOUNT_PERCENT}% group discount
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Detailed breakdown */}
+            <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-700 space-y-2 text-sm">
+              <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                <span>Subtotal ({groupPricing.resourceCount} × {nights} nights)</span>
+                <span>${groupPricing.subtotal.toFixed(2)}</span>
+              </div>
+              {groupPricing.hasGroupDiscount && (
+                <div className="flex justify-between text-green-600 dark:text-green-400">
+                  <span>Group discount (-{GROUP_DISCOUNT_PERCENT}%)</span>
+                  <span>-${groupPricing.discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                <span>Taxes & fees (8%)</span>
+                <span>${groupPricing.tax.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-semibold text-gray-900 dark:text-white pt-2 border-t border-green-200 dark:border-green-700">
+                <span>Total</span>
+                <span>${groupPricing.total.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Group Discount Prompt */}
+        {groupPricing.resourceCount > 0 && groupPricing.resourceCount < 3 && (
+          <div className="mt-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 p-3">
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              <strong>Tip:</strong> Select {3 - groupPricing.resourceCount} more {config.labels.resourceSingular.toLowerCase()}(s) to unlock {GROUP_DISCOUNT_PERCENT}% group discount!
+            </p>
+          </div>
+        )}
+
+        {/* Resource Grid - Multi-select */}
+        <div className="mt-6">
+          <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-4">
+            Available {config.labels.resourcePlural}
+          </h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {availableResources.map((resource) => {
+              const isSelected = (bookingState.selectedResourceIds || []).includes(resource.id);
+              const pricing = calculatePrice(resource.basePrice);
+
+              return (
+                <button
+                  key={resource.id}
+                  type="button"
+                  onClick={() => handleToggleResource(resource.id)}
+                  className={`relative flex flex-col rounded-xl border-2 p-5 text-left transition-all hover:shadow-md ${
+                    isSelected
+                      ? 'border-green-500 dark:border-green-400 bg-green-50 dark:bg-green-900/20'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600'
+                  }`}
+                  aria-pressed={isSelected}
+                >
+                  {/* Selected Indicator */}
+                  {isSelected && (
+                    <div className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-green-500 text-white">
+                      <Check className="h-4 w-4" />
+                    </div>
+                  )}
+
+                  {/* Selection number badge */}
+                  {isSelected && (
+                    <div className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-white text-xs font-bold">
+                      {(bookingState.selectedResourceIds || []).indexOf(resource.id) + 1}
+                    </div>
+                  )}
+
+                  {/* Resource Header */}
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h4 className="font-semibold text-gray-900 dark:text-white">{resource.name}</h4>
+                      <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                        {getAttributeDisplay(resource)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Capacity */}
+                  <div className="mt-3 flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+                    <Users className="h-4 w-4" />
+                    <span>Up to {resource.capacity} {config.labels.guestPlural.toLowerCase()}</span>
+                  </div>
+
+                  {/* Pricing */}
+                  <div className="mt-4 border-t border-gray-100 dark:border-gray-700 pt-4">
+                    <div className="flex items-baseline justify-between">
+                      <div>
+                        <span className="text-lg font-semibold text-gray-900 dark:text-white">
+                          ${pricing.perNight}
+                        </span>
+                        <span className="text-sm text-gray-500 dark:text-gray-400">/night</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-sm font-medium text-gray-900 dark:text-white">
+                          ${pricing.total.toFixed(2)}
+                        </span>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">total</span>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* No Resources Available */}
+        {availableResources.length === 0 && (
+          <div className="mt-8 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-8 text-center">
+            <MapPin className="mx-auto h-12 w-12 text-gray-400" />
+            <h3 className="mt-4 font-semibold text-gray-900 dark:text-white">No {config.labels.resourcePlural.toLowerCase()} available</h3>
+            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+              Sorry, there are no {config.labels.resourcePlural.toLowerCase()} available for your selected dates.
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Normal flow - resources available (single selection mode)
   return (
     <div>
       <h2 className="font-serif text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">

@@ -85,6 +85,8 @@ function CalendarPageContent() {
       endDate: b.endDate,
       status: b.status,
       confirmationNumber: b.confirmationNumber,
+      groupId: b.groupId,
+      isGroupBooking: b.isGroupBooking,
     })),
     [currentOrg.id]
   );
@@ -1349,9 +1351,12 @@ function CalendarPageContent() {
                               } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${isResizing ? 'ring-2 ring-blue-500 cursor-ew-resize' : ''} hover:shadow-md transition-shadow`}
                               style={previewStyle}
                               onClick={() => !isResizing && handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber} (Right-click for options)`}
+                              title={`${booking.guestName} - ${booking.confirmationNumber}${booking.isGroupBooking ? ' (Group Booking)' : ''} (Right-click for options)`}
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
+                              {booking.isGroupBooking && (
+                                <Link2 className="h-3 w-3 mr-1 flex-shrink-0 text-blue-600" title="Group Booking" />
+                              )}
                               <span className="truncate flex-1">{booking.guestName}</span>
                               {/* Resize handle on the right edge */}
                               <div
@@ -1576,9 +1581,12 @@ function CalendarPageContent() {
                               } ${isDragging ? 'opacity-50 cursor-grabbing' : ''} ${isResizing ? 'ring-2 ring-blue-500 cursor-ew-resize' : ''} hover:shadow-md transition-shadow`}
                               style={previewStyle}
                               onClick={() => !isResizing && handleBookingClick(booking.id)}
-                              title={`${booking.guestName} - ${booking.confirmationNumber} (Right-click for options)`}
+                              title={`${booking.guestName} - ${booking.confirmationNumber}${booking.isGroupBooking ? ' (Group Booking)' : ''} (Right-click for options)`}
                             >
                               <Move className="h-3 w-3 mr-1 flex-shrink-0 opacity-50" />
+                              {booking.isGroupBooking && (
+                                <Link2 className="h-3 w-3 mr-1 flex-shrink-0 text-blue-600" title="Group Booking" />
+                              )}
                               <span className="truncate flex-1">{booking.guestName}</span>
                               {/* Resize handle on the right edge */}
                               <div
@@ -1765,13 +1773,22 @@ function CalendarPageContent() {
                           }`}
                           onClick={() => handleBookingClick(booking.id)}
                         >
-                          <div className={`font-medium ${colors.text}`}>
+                          <div className={`font-medium ${colors.text} flex items-center gap-2`}>
+                            {booking.isGroupBooking && (
+                              <Link2 className="h-4 w-4 text-blue-600" title="Group Booking" />
+                            )}
                             {booking.guestName}
                           </div>
                           <div className="mt-1 flex items-center gap-2 text-xs text-gray-600">
                             <span>{startStr} - {endStr}</span>
                             <span className="text-gray-400">•</span>
                             <span className="uppercase">{booking.status}</span>
+                            {booking.isGroupBooking && (
+                              <>
+                                <span className="text-gray-400">•</span>
+                                <span className="text-blue-600 font-medium">GROUP</span>
+                              </>
+                            )}
                           </div>
                           <div className="mt-1 text-xs text-gray-500">
                             {booking.confirmationNumber}
@@ -2119,10 +2136,13 @@ function CalendarPageContent() {
                           onContextMenu={(e) => handleContextMenu(e, booking.id)}
                           draggable
                           onDragStart={(e) => handleDragStart(e, booking.id)}
-                          title={`${booking.guestName} - ${booking.confirmationNumber}`}
+                          title={`${booking.guestName} - ${booking.confirmationNumber}${booking.isGroupBooking ? ' (Group Booking)' : ''}`}
                         >
                           <div className="flex items-center gap-1 overflow-hidden">
                             <GripVertical className="h-3 w-3 flex-shrink-0 text-gray-400" />
+                            {booking.isGroupBooking && (
+                              <Link2 className="h-3 w-3 flex-shrink-0 text-blue-600" title="Group Booking" />
+                            )}
                             <span className={`truncate text-xs font-medium ${colors?.text || ''}`}>
                               {booking.guestName}
                             </span>
