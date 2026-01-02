@@ -16,7 +16,7 @@
       "Step 11: Click to deactivate a user",
       "Step 12: Verify deactivated user cannot login"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

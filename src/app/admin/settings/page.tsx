@@ -27,6 +27,7 @@ import {
   Info,
   ShieldAlert,
   ArrowLeft,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -41,6 +42,7 @@ const tabs = [
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
+  { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
 ];
 
 // Mock organization settings

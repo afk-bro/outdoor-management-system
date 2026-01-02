@@ -4764,3 +4764,65 @@ Created `/admin/profile/page.tsx` with:
 - Bar positioning uses percentage-based layout for responsiveness
 - Zoom level buttons are separate from main view mode switcher
 - Existing drag-and-drop infrastructure supports timeline booking movement
+
+---
+
+## Session 33: User Invitation and Role Management
+
+### Date: January 1, 2026
+
+### Completed Feature: Admin User Invitation and Role Management System
+
+#### Implementation Details:
+- **New File Created**: `/src/app/admin/settings/users/page.tsx`
+- **File Modified**: `/src/app/admin/settings/page.tsx` - Added Users tab to settings navigation
+
+#### Features Implemented:
+1. **Users Settings Page** (`/admin/settings/users`)
+   - Stats cards showing: Active Users, Pending Invitations, Inactive Users
+   - Pending Invitations section with Resend/Cancel/Copy Link actions
+   - Team Members list with role badges (Owner/Admin/Member) and status badges (Active/Inactive)
+   - User action menu with: Make Admin/Member, Deactivate/Activate, Remove User
+   - Role Permissions documentation section
+
+2. **Invite User Modal**
+   - Email address input with validation
+   - Role selection (Admin/Member) with visual cards
+   - Send Invitation button with loading state
+   - Duplicate email detection
+
+3. **User Management Actions**
+   - Change user role (Admin <-> Member)
+   - Deactivate/Activate users with confirmation modal
+   - Remove users with confirmation modal
+   - Resend invitation
+   - Cancel pending invitation
+   - Copy invitation link
+
+4. **Access Control**
+   - Only Owner role can access Users settings page
+   - Admin and Member roles see access denied message
+   - Uses existing `useUserRole` hook with `canManageUsers` permission
+
+5. **Data Persistence**
+   - Users and invitations stored in localStorage
+   - Persists across page refreshes
+
+### Tests Updated:
+- added_feature_list.json: Marked "Admin user invitation and role management system" as passing
+
+### Current Status:
+- **79/79 original tests passing** (100%)
+- **3/46 added tests passing** (~7%)
+- **82/125 total tests passing** (~66%)
+
+### Screenshots Captured:
+1. settings-with-users-tab - Settings page showing new Users tab
+2. users-page-initial - Users management page with stats and user list
+3. invitation-sent - Successfully sent new invitation showing in pending list
+
+### Technical Notes:
+- Modal z-index set to z-[100] to ensure proper layering
+- Uses localStorage for demo data persistence
+- Leverages existing role-based access control infrastructure
+- Role badges use color coding: Purple (Owner), Blue (Admin), Gray (Member)

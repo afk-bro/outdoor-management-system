@@ -32,6 +32,9 @@ import {
   History,
   Package,
   MessageSquare,
+  Copy,
+  Trash2,
+  MailIcon,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
@@ -596,6 +599,25 @@ export default function BookingsPage() {
   // New booking modal state
   const [showNewBookingModal, setShowNewBookingModal] = useState(false);
 
+  // Action menu state (for dropdown menu on each booking row)
+  const [actionMenuBooking, setActionMenuBooking] = useState<string | null>(null);
+
+  // Copy booking modal state
+  const [copyBookingModal, setCopyBookingModal] = useState<Booking | null>(null);
+  const [copyBookingForm, setCopyBookingForm] = useState({
+    startDate: '',
+    endDate: '',
+    guestFirstName: '',
+    guestLastName: '',
+    guestEmail: '',
+    guestPhone: '',
+    resourceId: '',
+    adults: 1,
+    children: 0,
+    extras: [] as { name: string; quantity: number; price: number }[],
+    guestNotes: '',
+  });
+
   // Open modal when action=new is in URL
   useEffect(() => {
     if (searchParams.get('action') === 'new') {
@@ -744,6 +766,98 @@ export default function BookingsPage() {
     // Show success toast
     toast.success(`Booking ${confirmationNumber} created successfully`, {
       description: `${newBooking.guestFirstName} ${newBooking.guestLastName} - ${selectedResource?.name}`,
+    });
+
+    // Show the newly created booking in detail view
+    setSelectedBooking(newBooking);
+  };
+
+  // Open copy booking modal with pre-filled data from original booking
+  const handleOpenCopyBooking = (booking: Booking) => {
+    setCopyBookingModal(booking);
+    setCopyBookingForm({
+      startDate: '', // Dates are cleared - require new selection
+      endDate: '',
+      guestFirstName: booking.guestFirstName,
+      guestLastName: booking.guestLastName,
+      guestEmail: booking.guestEmail,
+      guestPhone: booking.guestPhone,
+      resourceId: booking.resourceId,
+      adults: booking.adults,
+      children: booking.children,
+      extras: booking.extras ? [...booking.extras] : [],
+      guestNotes: booking.guestNotes || '',
+    });
+    setActionMenuBooking(null); // Close action menu
+  };
+
+  // Create copied booking
+  const handleCreateCopiedBooking = async () => {
+    if (!copyBookingModal) return;
+    if (!copyBookingForm.startDate || !copyBookingForm.endDate) {
+      toast.error('Please select new dates for the booking');
+      return;
+    }
+
+    // Get selected resource
+    const selectedResource = resources.find(r => r.id === copyBookingForm.resourceId);
+    const selectedType = resourceTypes.find(t =>
+      t.resources?.some(r => r.id === copyBookingForm.resourceId)
+    );
+
+    // Calculate nights and price
+    const startDate = new Date(copyBookingForm.startDate);
+    const endDate = new Date(copyBookingForm.endDate);
+    const nights = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+    const basePrice = selectedType?.basePrice || 75;
+    const extrasTotal = copyBookingForm.extras.reduce((sum, e) => sum + e.price * e.quantity, 0);
+    const totalAmount = basePrice * nights + extrasTotal;
+
+    // Generate new confirmation number
+    const year = new Date().getFullYear();
+    const num = String(bookings.length + 11).padStart(3, '0');
+    const confirmationNumber = `BK-${year}-${num}`;
+
+    // Create the copied booking
+    const newBooking: Booking = {
+      id: `b${Date.now()}`,
+      confirmationNumber,
+      guestFirstName: copyBookingForm.guestFirstName,
+      guestLastName: copyBookingForm.guestLastName,
+      guestEmail: copyBookingForm.guestEmail,
+      guestPhone: copyBookingForm.guestPhone,
+      resourceId: copyBookingForm.resourceId,
+      resourceName: selectedResource?.name || copyBookingModal.resourceName,
+      resourceTypeName: selectedResource?.typeName || copyBookingModal.resourceTypeName,
+      startDate,
+      endDate,
+      status: 'pending',
+      paymentStatus: 'unpaid',
+      totalAmount,
+      amountPaid: 0,
+      guestCount: copyBookingForm.adults + copyBookingForm.children,
+      adults: copyBookingForm.adults,
+      children: copyBookingForm.children,
+      createdAt: new Date(),
+      extras: copyBookingForm.extras.length > 0 ? copyBookingForm.extras : undefined,
+      guestNotes: copyBookingForm.guestNotes || undefined,
+      adminNotes: `Copied from booking ${copyBookingModal.confirmationNumber}`,
+      auditHistory: [
+        {
+          action: 'created',
+          timestamp: new Date(),
+          user: 'Admin User',
+          details: `Booking copied from ${copyBookingModal.confirmationNumber}`
+        }
+      ]
+    };
+
+    setBookings(prev => [newBooking, ...prev]);
+    setCopyBookingModal(null);
+
+    // Show success toast
+    toast.success(`Booking ${confirmationNumber} created successfully`, {
+      description: `Copied from ${copyBookingModal.confirmationNumber}`,
     });
 
     // Show the newly created booking in detail view
@@ -1388,14 +1502,79 @@ export default function BookingsPage() {
                           <Edit className="h-4 w-4" aria-hidden="true" />
                           <span className="sr-only">Edit</span>
                         </button>
-                        <button
-                          className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                          aria-label={`More actions for booking ${booking.confirmationNumber}`}
-                          aria-haspopup="true"
-                        >
-                          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                          <span className="sr-only">More actions</span>
-                        </button>
+                        <div className="relative">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActionMenuBooking(actionMenuBooking === booking.id ? null : booking.id);
+                            }}
+                            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                            aria-label={`More actions for booking ${booking.confirmationNumber}`}
+                            aria-haspopup="true"
+                            aria-expanded={actionMenuBooking === booking.id}
+                          >
+                            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                            <span className="sr-only">More actions</span>
+                          </button>
+
+                          {/* Action Menu Dropdown */}
+                          {actionMenuBooking === booking.id && (
+                            <div
+                              className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+                              role="menu"
+                              aria-orientation="vertical"
+                              onMouseLeave={() => setActionMenuBooking(null)}
+                            >
+                              <button
+                                onClick={() => handleOpenCopyBooking(booking)}
+                                className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                                role="menuitem"
+                              >
+                                <Copy className="h-4 w-4" aria-hidden="true" />
+                                Copy Booking
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedBooking(booking);
+                                  setActionMenuBooking(null);
+                                }}
+                                className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                                role="menuitem"
+                              >
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                                View Details
+                              </button>
+                              <button
+                                onClick={() => {
+                                  // Email guest functionality
+                                  window.location.href = `mailto:${booking.guestEmail}?subject=Regarding your booking ${booking.confirmationNumber}`;
+                                  setActionMenuBooking(null);
+                                }}
+                                className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                                role="menuitem"
+                              >
+                                <MailIcon className="h-4 w-4" aria-hidden="true" />
+                                Email Guest
+                              </button>
+                              {booking.status !== 'cancelled' && (
+                                <>
+                                  <div className="my-1 border-t border-gray-100" />
+                                  <button
+                                    onClick={() => {
+                                      openCancelModal(booking);
+                                      setActionMenuBooking(null);
+                                    }}
+                                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                                    role="menuitem"
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                    Cancel Booking
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -2277,6 +2456,260 @@ export default function BookingsPage() {
                   ) : (
                     'Confirm'
                   )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Copy Booking Modal */}
+      {copyBookingModal && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-40 bg-black/30"
+            aria-hidden="true"
+            onClick={() => setCopyBookingModal(null)}
+          />
+
+          {/* Modal */}
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="copy-booking-modal-title"
+              aria-describedby="copy-booking-modal-description"
+              className="w-full bg-white rounded-xl shadow-xl overflow-hidden"
+              style={{ maxWidth: '600px', maxHeight: '90vh' }}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+                <div>
+                  <h2 id="copy-booking-modal-title" className="text-lg font-semibold text-gray-900">
+                    Copy Booking
+                  </h2>
+                  <p id="copy-booking-modal-description" className="text-sm text-gray-500">
+                    Create a new booking based on {copyBookingModal.confirmationNumber}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setCopyBookingModal(null)}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  aria-label="Close copy booking modal"
+                >
+                  <XIcon className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="overflow-y-auto px-6 py-4" style={{ maxHeight: 'calc(90vh - 140px)' }}>
+                <div className="space-y-6">
+                  {/* Original Booking Info */}
+                  <div className="rounded-lg bg-blue-50 p-4">
+                    <div className="flex items-center gap-2 text-blue-700">
+                      <Copy className="h-4 w-4" />
+                      <span className="text-sm font-medium">Copying from: {copyBookingModal.confirmationNumber}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-blue-600">
+                      Original: {copyBookingModal.resourceName} • {formatDate(copyBookingModal.startDate)} - {formatDate(copyBookingModal.endDate)}
+                    </p>
+                  </div>
+
+                  {/* Date Selection (Required) */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="copy-booking-start-date" className="block text-sm font-medium text-gray-700 mb-1">
+                        New {labels.checkInLabel} Date <span className="text-red-500" aria-hidden="true">*</span>
+                        <span className="sr-only">(required)</span>
+                      </label>
+                      <input
+                        id="copy-booking-start-date"
+                        type="date"
+                        value={copyBookingForm.startDate}
+                        onChange={(e) => setCopyBookingForm(prev => ({ ...prev, startDate: e.target.value }))}
+                        min={new Date().toISOString().split('T')[0]}
+                        aria-required="true"
+                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="copy-booking-end-date" className="block text-sm font-medium text-gray-700 mb-1">
+                        New {labels.checkOutLabel} Date <span className="text-red-500" aria-hidden="true">*</span>
+                        <span className="sr-only">(required)</span>
+                      </label>
+                      <input
+                        id="copy-booking-end-date"
+                        type="date"
+                        value={copyBookingForm.endDate}
+                        onChange={(e) => setCopyBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
+                        min={copyBookingForm.startDate || new Date().toISOString().split('T')[0]}
+                        aria-required="true"
+                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Resource Selection (Pre-filled) */}
+                  <div>
+                    <label htmlFor="copy-booking-resource" className="block text-sm font-medium text-gray-700 mb-1">
+                      Resource
+                    </label>
+                    <select
+                      id="copy-booking-resource"
+                      value={copyBookingForm.resourceId}
+                      onChange={(e) => setCopyBookingForm(prev => ({ ...prev, resourceId: e.target.value }))}
+                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    >
+                      {resources.map((resource) => (
+                        <option key={resource.id} value={resource.id}>
+                          {resource.name} ({resource.typeName})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Guest Details (Pre-filled) */}
+                  <div className="border-t border-gray-200 pt-4">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3">Guest Information (Pre-filled)</h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="copy-booking-first-name" className="block text-sm font-medium text-gray-700 mb-1">
+                          First Name
+                        </label>
+                        <input
+                          id="copy-booking-first-name"
+                          type="text"
+                          value={copyBookingForm.guestFirstName}
+                          onChange={(e) => setCopyBookingForm(prev => ({ ...prev, guestFirstName: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="copy-booking-last-name" className="block text-sm font-medium text-gray-700 mb-1">
+                          Last Name
+                        </label>
+                        <input
+                          id="copy-booking-last-name"
+                          type="text"
+                          value={copyBookingForm.guestLastName}
+                          onChange={(e) => setCopyBookingForm(prev => ({ ...prev, guestLastName: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 mt-4">
+                      <div>
+                        <label htmlFor="copy-booking-email" className="block text-sm font-medium text-gray-700 mb-1">
+                          Email
+                        </label>
+                        <input
+                          id="copy-booking-email"
+                          type="email"
+                          value={copyBookingForm.guestEmail}
+                          onChange={(e) => setCopyBookingForm(prev => ({ ...prev, guestEmail: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="copy-booking-phone" className="block text-sm font-medium text-gray-700 mb-1">
+                          Phone
+                        </label>
+                        <input
+                          id="copy-booking-phone"
+                          type="tel"
+                          value={copyBookingForm.guestPhone}
+                          onChange={(e) => setCopyBookingForm(prev => ({ ...prev, guestPhone: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Guest Count */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="copy-booking-adults" className="block text-sm font-medium text-gray-700 mb-1">
+                        Adults
+                      </label>
+                      <input
+                        id="copy-booking-adults"
+                        type="number"
+                        min="1"
+                        max="20"
+                        value={copyBookingForm.adults}
+                        onChange={(e) => setCopyBookingForm(prev => ({ ...prev, adults: parseInt(e.target.value) || 1 }))}
+                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="copy-booking-children" className="block text-sm font-medium text-gray-700 mb-1">
+                        Children
+                      </label>
+                      <input
+                        id="copy-booking-children"
+                        type="number"
+                        min="0"
+                        max="20"
+                        value={copyBookingForm.children}
+                        onChange={(e) => setCopyBookingForm(prev => ({ ...prev, children: parseInt(e.target.value) || 0 }))}
+                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Extras (Pre-filled) */}
+                  {copyBookingForm.extras.length > 0 && (
+                    <div className="border-t border-gray-200 pt-4">
+                      <h3 className="text-sm font-medium text-gray-900 mb-3">Extras (Copied)</h3>
+                      <div className="space-y-2">
+                        {copyBookingForm.extras.map((extra, idx) => (
+                          <div key={idx} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
+                            <span className="text-sm text-gray-700">
+                              {extra.name} × {extra.quantity}
+                            </span>
+                            <span className="text-sm font-medium text-gray-900">
+                              {formatCurrency(extra.price * extra.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Guest Notes */}
+                  {copyBookingForm.guestNotes && (
+                    <div>
+                      <label htmlFor="copy-booking-notes" className="block text-sm font-medium text-gray-700 mb-1">
+                        Guest Notes (Copied)
+                      </label>
+                      <textarea
+                        id="copy-booking-notes"
+                        value={copyBookingForm.guestNotes}
+                        onChange={(e) => setCopyBookingForm(prev => ({ ...prev, guestNotes: e.target.value }))}
+                        rows={2}
+                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                <button
+                  onClick={() => setCopyBookingModal(null)}
+                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreateCopiedBooking}
+                  disabled={!copyBookingForm.startDate || !copyBookingForm.endDate}
+                  className="rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Copy className="mr-2 inline-block h-4 w-4" />
+                  Create Copy
                 </button>
               </div>
             </div>
