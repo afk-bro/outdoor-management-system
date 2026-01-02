@@ -72,12 +72,26 @@ Fixed multiple TypeScript errors that were causing build failures:
 - src/lib/data/mock-data.ts
 - feature_list.json - Marked test #104 as passing
 
+#### Test #107: Cash and offline payment recording - VERIFIED
+
+##### Test Verification Steps Completed:
+1. Created a booking with unpaid status (BK-2026-022 from Copy Booking)
+2. Navigate to booking detail - Detail panel opened
+3. Click 'Record Payment' - Modal opened with full UI
+4. Select payment method 'Cash' - Cash was pre-selected (default)
+5. Enter amount received - $175.00 pre-filled (full balance)
+6. Add payment reference/notes - "Cash payment received at front desk - $175 exact"
+7. Save payment record - Clicked Record Payment button
+8. Payment appears in transaction list - "$175.00 Cash • Jan 2, 2026 - Completed"
+9. Booking balance updates - Payment Status now "Paid in Full", Amount Paid $175.00
+
 ### Current Status:
-- **99/175 tests passing** (~57%)
+- **100/175 tests passing** (~57%)
 - TypeScript build now passes
 - Test #104: Booking copy functionality - COMPLETE
+- Test #107: Cash payment recording - COMPLETE
 
 ### Next Steps for Future Sessions:
 1. Test #105: Revenue forecasting based on bookings and availability
-2. Test #106: Peak season pricing multipliers
-3. Test #107: Weekend/holiday pricing rules
+2. Test #106: Cancellation analysis report
+3. Test #108: GDPR compliance tools
