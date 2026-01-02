@@ -29,6 +29,9 @@ import {
   CheckSquare,
   PlayCircle,
   Ban,
+  GanttChart,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { getTimezoneDisplay } from '@/lib/utils';
@@ -109,8 +112,11 @@ function CalendarPageContent() {
   const timezoneInfo = getTimezoneDisplay(timezone);
 
   // Get view mode from URL or default to month
-  const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | null;
-  const [viewMode, setViewModeState] = useState<'month' | 'week' | 'day'>(urlViewMode || 'month');
+  const urlViewMode = searchParams.get('view') as 'month' | 'week' | 'day' | 'timeline' | null;
+  const [viewMode, setViewModeState] = useState<'month' | 'week' | 'day' | 'timeline'>(urlViewMode || 'month');
+
+  // Timeline zoom level state
+  const [timelineZoom, setTimelineZoom] = useState<'day' | 'week' | 'month'>('week');
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedResourceType, setSelectedResourceType] = useState('all');
@@ -203,7 +209,7 @@ function CalendarPageContent() {
   const calendarGridRef = useRef<HTMLDivElement>(null);
 
   // Update URL when view mode changes
-  const setViewMode = (mode: 'month' | 'week' | 'day') => {
+  const setViewMode = (mode: 'month' | 'week' | 'day' | 'timeline') => {
     setViewModeState(mode);
     const params = new URLSearchParams(searchParams.toString());
     params.set('view', mode);
@@ -1134,6 +1140,17 @@ function CalendarPageContent() {
             <span className="hidden sm:inline">Day</span>
             <List className="h-4 w-4 sm:hidden" />
           </button>
+          <button
+            onClick={() => setViewMode('timeline')}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              viewMode === 'timeline'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            <span className="hidden sm:inline">Timeline</span>
+            <GanttChart className="h-4 w-4 sm:hidden" />
+          </button>
         </div>
 
         {/* Right: Filters and Search */}
@@ -1797,6 +1814,327 @@ function CalendarPageContent() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Calendar Grid - Timeline/Gantt View */}
+      {viewMode === 'timeline' && (
+        <div
+          ref={calendarGridRef}
+          tabIndex={0}
+          role="grid"
+          aria-label="Timeline view for resource utilization"
+          className={`overflow-hidden rounded-lg border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${isCalendarFocused ? 'ring-2 ring-[#06251c] ring-offset-2' : ''}`}
+        >
+          {/* Timeline Controls */}
+          <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                Zoom Level:
+              </span>
+              <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-0.5">
+                <button
+                  onClick={() => setTimelineZoom('day')}
+                  className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                    timelineZoom === 'day'
+                      ? 'bg-[#06251c] text-white'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  Day
+                </button>
+                <button
+                  onClick={() => setTimelineZoom('week')}
+                  className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                    timelineZoom === 'week'
+                      ? 'bg-[#06251c] text-white'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  Week
+                </button>
+                <button
+                  onClick={() => setTimelineZoom('month')}
+                  className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                    timelineZoom === 'month'
+                      ? 'bg-[#06251c] text-white'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  Month
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-500">
+              <GanttChart className="h-4 w-4" />
+              <span>Timeline View</span>
+            </div>
+          </div>
+
+          {/* Timeline Header - Date columns */}
+          <div
+            className="grid border-b border-gray-200 bg-gray-50 overflow-x-auto"
+            style={{
+              gridTemplateColumns: `150px repeat(${timelineZoom === 'day' ? 24 : timelineZoom === 'week' ? 7 : daysInMonth.length}, minmax(${timelineZoom === 'day' ? '40px' : timelineZoom === 'week' ? '100px' : '40px'}, 1fr))`,
+            }}
+          >
+            {/* Resource column header */}
+            <div className="sticky left-0 z-10 border-r border-gray-200 bg-gray-50 px-3 py-3">
+              <span className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                Resources
+              </span>
+            </div>
+
+            {/* Time/Date columns */}
+            {timelineZoom === 'day' && (
+              // Hours for day zoom
+              Array.from({ length: 24 }, (_, i) => (
+                <div key={i} className="border-r border-gray-100 px-1 py-3 text-center">
+                  <span className="text-xs font-medium text-gray-500">
+                    {i === 0 ? '12am' : i < 12 ? `${i}am` : i === 12 ? '12pm' : `${i - 12}pm`}
+                  </span>
+                </div>
+              ))
+            )}
+            {timelineZoom === 'week' && (
+              // Days for week zoom
+              daysInWeek.map((day, i) => (
+                <div
+                  key={i}
+                  className={`border-r border-gray-100 px-2 py-2 text-center ${
+                    isToday(day) ? 'bg-[#06251c]/10' : ''
+                  }`}
+                >
+                  <div className="text-xs font-medium text-gray-500">
+                    {day.toLocaleDateString('default', { weekday: 'short' })}
+                  </div>
+                  <div className={`text-sm font-semibold ${isToday(day) ? 'text-[#06251c]' : 'text-gray-700'}`}>
+                    {day.getDate()}
+                  </div>
+                </div>
+              ))
+            )}
+            {timelineZoom === 'month' && (
+              // Days for month zoom
+              daysInMonth.map((day, i) => (
+                <div
+                  key={i}
+                  className={`border-r border-gray-100 px-0.5 py-2 text-center ${
+                    isToday(day) ? 'bg-[#06251c]/10' : ''
+                  }`}
+                >
+                  <div className="text-[10px] text-gray-400">
+                    {day.toLocaleDateString('default', { weekday: 'narrow' })}
+                  </div>
+                  <div className={`text-xs font-medium ${isToday(day) ? 'text-[#06251c] font-bold' : 'text-gray-600'}`}>
+                    {day.getDate()}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Resource Rows with Booking Bars */}
+          <div className="overflow-x-auto">
+            {filteredResources.map((resource, resourceIndex) => {
+              const resourceBookings = filteredBookings.filter(b => b.resourceId === resource.id);
+              const resourceBlocks = orgBlocks.filter(bl => bl.resourceId === resource.id);
+
+              // Calculate the date range based on zoom level
+              const getTimelineStart = () => {
+                if (timelineZoom === 'day') {
+                  const start = new Date(currentDate);
+                  start.setHours(0, 0, 0, 0);
+                  return start;
+                } else if (timelineZoom === 'week') {
+                  return daysInWeek[0];
+                } else {
+                  return daysInMonth[0];
+                }
+              };
+
+              const getTimelineEnd = () => {
+                if (timelineZoom === 'day') {
+                  const end = new Date(currentDate);
+                  end.setHours(23, 59, 59, 999);
+                  return end;
+                } else if (timelineZoom === 'week') {
+                  return daysInWeek[6];
+                } else {
+                  return daysInMonth[daysInMonth.length - 1];
+                }
+              };
+
+              const timelineStart = getTimelineStart();
+              const timelineEnd = getTimelineEnd();
+              const totalColumns = timelineZoom === 'day' ? 24 : timelineZoom === 'week' ? 7 : daysInMonth.length;
+
+              // Calculate utilization percentage
+              let totalBookedTime = 0;
+              resourceBookings.forEach(booking => {
+                const bookingStart = Math.max(booking.startDate.getTime(), timelineStart.getTime());
+                const bookingEnd = Math.min(booking.endDate.getTime(), timelineEnd.getTime());
+                if (bookingEnd > bookingStart) {
+                  totalBookedTime += bookingEnd - bookingStart;
+                }
+              });
+              const totalTime = timelineEnd.getTime() - timelineStart.getTime();
+              const utilization = Math.round((totalBookedTime / totalTime) * 100);
+
+              return (
+                <div
+                  key={resource.id}
+                  className="grid border-b border-gray-100"
+                  style={{
+                    gridTemplateColumns: `150px repeat(${totalColumns}, minmax(${timelineZoom === 'day' ? '40px' : timelineZoom === 'week' ? '100px' : '40px'}, 1fr))`,
+                  }}
+                  role="row"
+                >
+                  {/* Resource name cell */}
+                  <div className="sticky left-0 z-10 flex items-center justify-between gap-2 border-r border-gray-200 bg-white px-3 py-3" role="rowheader">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: resource.color }}
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">{resource.name}</div>
+                        <div className="text-xs text-gray-500">{resource.typeName}</div>
+                      </div>
+                    </div>
+                    {/* Utilization indicator */}
+                    <div className="flex flex-col items-end">
+                      <span className={`text-xs font-medium ${
+                        utilization >= 80 ? 'text-green-600' :
+                        utilization >= 50 ? 'text-amber-600' :
+                        'text-gray-400'
+                      }`}>
+                        {utilization}%
+                      </span>
+                      <div className="mt-0.5 h-1 w-8 overflow-hidden rounded-full bg-gray-200">
+                        <div
+                          className={`h-full transition-all ${
+                            utilization >= 80 ? 'bg-green-500' :
+                            utilization >= 50 ? 'bg-amber-500' :
+                            'bg-gray-400'
+                          }`}
+                          style={{ width: `${utilization}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Timeline cells with booking bars */}
+                  <div
+                    className="relative col-span-full"
+                    style={{
+                      gridColumn: `2 / -1`,
+                      minHeight: '60px',
+                    }}
+                  >
+                    {/* Background grid lines */}
+                    <div
+                      className="absolute inset-0 grid"
+                      style={{
+                        gridTemplateColumns: `repeat(${totalColumns}, 1fr)`,
+                      }}
+                    >
+                      {Array.from({ length: totalColumns }, (_, i) => (
+                        <div
+                          key={i}
+                          className={`border-r border-gray-100 ${
+                            timelineZoom === 'day' && i === new Date().getHours() ? 'bg-[#06251c]/5' :
+                            timelineZoom === 'week' && isToday(daysInWeek[i]) ? 'bg-[#06251c]/5' :
+                            timelineZoom === 'month' && isToday(daysInMonth[i]) ? 'bg-[#06251c]/5' : ''
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Block bars */}
+                    {resourceBlocks.map((block) => {
+                      const blockStart = Math.max(block.startDate.getTime(), timelineStart.getTime());
+                      const blockEnd = Math.min(block.endDate.getTime(), timelineEnd.getTime());
+
+                      if (blockEnd <= blockStart) return null;
+
+                      const startPercent = ((blockStart - timelineStart.getTime()) / (timelineEnd.getTime() - timelineStart.getTime())) * 100;
+                      const widthPercent = ((blockEnd - blockStart) / (timelineEnd.getTime() - timelineStart.getTime())) * 100;
+
+                      return (
+                        <div
+                          key={block.id}
+                          className="absolute top-1 z-10 h-[calc(100%-8px)] rounded border border-dashed border-gray-400 cursor-pointer"
+                          style={{
+                            left: `${startPercent}%`,
+                            width: `${widthPercent}%`,
+                            minWidth: '8px',
+                            backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(0,0,0,0.05) 4px, rgba(0,0,0,0.05) 8px)',
+                            backgroundColor: 'rgba(156, 163, 175, 0.3)',
+                          }}
+                          title={`${block.type}: ${block.reason}`}
+                          onClick={() => {
+                            setBlockError({
+                              show: true,
+                              resourceName: resource.name,
+                              blockType: block.type,
+                              blockReason: block.reason,
+                            });
+                            setTimeout(() => setBlockError(null), 5000);
+                          }}
+                        >
+                          {widthPercent > 10 && (
+                            <span className="truncate px-1 text-xs font-medium text-gray-600 capitalize">
+                              {block.type}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {/* Booking bars */}
+                    {resourceBookings.map((booking) => {
+                      const bookingStart = Math.max(booking.startDate.getTime(), timelineStart.getTime());
+                      const bookingEnd = Math.min(booking.endDate.getTime(), timelineEnd.getTime());
+
+                      if (bookingEnd <= bookingStart) return null;
+
+                      const startPercent = ((bookingStart - timelineStart.getTime()) / (timelineEnd.getTime() - timelineStart.getTime())) * 100;
+                      const widthPercent = ((bookingEnd - bookingStart) / (timelineEnd.getTime() - timelineStart.getTime())) * 100;
+
+                      const colors = statusColors[booking.status] || statusColors['confirmed'];
+
+                      return (
+                        <div
+                          key={booking.id}
+                          className={`absolute top-2 z-20 flex h-[calc(100%-16px)] cursor-pointer items-center rounded-md border px-2 transition-shadow hover:shadow-md ${colors.bg} ${colors.border} ${
+                            selectedBooking === booking.id ? 'ring-2 ring-[#06251c] shadow-lg' : ''
+                          }`}
+                          style={{
+                            left: `${startPercent}%`,
+                            width: `${widthPercent}%`,
+                            minWidth: '24px',
+                          }}
+                          onClick={() => handleBookingClick(booking.id)}
+                          onContextMenu={(e) => handleBookingContextMenu(e, booking.id)}
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, booking.id)}
+                          title={`${booking.guestName} - ${booking.confirmationNumber}`}
+                        >
+                          <div className="flex items-center gap-1 overflow-hidden">
+                            <GripVertical className="h-3 w-3 flex-shrink-0 text-gray-400" />
+                            <span className={`truncate text-xs font-medium ${colors.text}`}>
+                              {booking.guestName}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

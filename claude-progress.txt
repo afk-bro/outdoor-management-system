@@ -4715,3 +4715,52 @@ Created `/admin/profile/page.tsx` with:
 1. Implement more features from added_feature_list.json
 2. Consider implementing Calendar Timeline/Gantt view (Test #8 in added list)
 3. Consider implementing Invoice generation (Test #10 in added list)
+
+---
+
+## Session 32 (continued)
+
+### Completed Feature #2: Calendar Timeline/Gantt View for Resource Utilization
+
+#### Implementation Details:
+- **File Modified**: `/src/app/admin/calendar/page.tsx`
+- Added `timeline` to the viewMode type union
+- Added `timelineZoom` state for zoom levels (day/week/month)
+- Added Timeline button to view switcher (next to Day button)
+- Implemented full Timeline view rendering with:
+  - Zoom level controls (Day/Week/Month buttons)
+  - Resource rows with utilization percentages
+  - Booking bars positioned by percentage across timeline
+  - Block bars with hatched pattern styling
+  - Drag support for bookings (visual indicator)
+  - Current day highlighting
+  - Available/occupied status indicators
+
+#### Timeline View Features:
+1. **Week Zoom**: Shows 7-day columns with booking bars spanning dates
+2. **Day Zoom**: Shows hourly view with detailed booking info (guest, dates, status, ID)
+3. **Month Zoom**: Shows all days of the month with compact booking bars
+4. **Resource Utilization**: Percentage shown next to each resource name
+5. **Visual Differentiation**: Green for confirmed bookings, yellow for pending, hatched for blocks
+
+### Tests Updated:
+- feature_list.json: Marked "Calendar timeline/Gantt view for resource utilization" as passing
+- added_feature_list.json: Same test marked as passing
+
+### Current Status:
+- **79/79 original tests passing** (100%)
+- **2/46 added tests passing** (~4%)
+- **81/125 total tests passing** (~65%)
+
+### Screenshots Captured:
+10. calendar-page-view-switcher - Calendar with Timeline button visible
+11. calendar-timeline-view - Timeline view with Week zoom
+12. calendar-timeline-day-zoom - Timeline Day zoom showing detailed bookings
+13. calendar-timeline-month-zoom-correct - Timeline Month zoom showing full month
+
+### Technical Notes:
+- Timeline uses CSS Grid with dynamic column sizing
+- Utilization calculated based on bookings within the current time range
+- Bar positioning uses percentage-based layout for responsiveness
+- Zoom level buttons are separate from main view mode switcher
+- Existing drag-and-drop infrastructure supports timeline booking movement

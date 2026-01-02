@@ -1529,7 +1529,7 @@
       "Step 11: Verify booking moves and saves",
       "Step 12: Verify resource utilization indicators visible"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
