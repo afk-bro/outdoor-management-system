@@ -27,7 +27,7 @@ export function ThemeToggle() {
     { value: 'system', label: 'System', icon: Monitor },
   ] as const;
 
-  const currentIcon = resolvedTheme === 'dark' ? Moon : Sun;
+  const CurrentIcon = resolvedTheme === 'dark' ? Moon : Sun;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -36,7 +36,7 @@ export function ThemeToggle() {
         className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
         aria-label="Toggle theme"
       >
-        <currentIcon className="h-5 w-5" />
+        <CurrentIcon className="h-5 w-5" />
       </button>
 
       {isOpen && (

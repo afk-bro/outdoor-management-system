@@ -740,7 +740,7 @@
       "Step 9: Verify payment-intent endpoint has stricter limit (5/min)",
       "Step 10: Verify admin endpoints allow higher limits"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

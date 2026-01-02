@@ -379,11 +379,12 @@ function generateAdditionalBookings(): Booking[] {
   const bookings: Booking[] = [];
 
   for (let i = 11; i <= 55; i++) {
-    const firstName = firstNames[(i - 11) % firstNames.length];
-    const lastName = lastNames[(i - 11) % lastNames.length];
-    const resource = resourceTypes[(i - 11) % resourceTypes.length];
-    const status = statuses[i % statuses.length];
-    const paymentStatus = status === 'cancelled' ? 'refunded' : paymentStatuses[i % paymentStatuses.length];
+    const firstName = firstNames[(i - 11) % firstNames.length]!;
+    const lastName = lastNames[(i - 11) % lastNames.length]!;
+    const resourceIndex = (i - 11) % resourceTypes.length;
+    const resource = resourceTypes[resourceIndex]!; // Non-null assertion - array has 6 elements
+    const status = statuses[i % statuses.length]!;
+    const paymentStatus = status === 'cancelled' ? 'refunded' : paymentStatuses[i % paymentStatuses.length]!;
 
     const startDay = (i % 28) + 1;
     const month = i < 30 ? 0 : 1; // January or February 2026
@@ -536,17 +537,6 @@ export default function BookingsPage() {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
-    });
-  };
-
-  // Timezone-aware datetime formatter
-  const formatDateTime = (date: Date): string => {
-    return formatDateInTimezone(date, timezone, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
     });
   };
 

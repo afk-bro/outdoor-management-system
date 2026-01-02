@@ -380,12 +380,13 @@ export function isTodayInTimezone(date: string | Date, timezone: string): boolea
  * Convert a local date string (YYYY-MM-DD) to a Date object assuming it's in the org's timezone
  * Useful for date inputs which don't include timezone info
  */
-export function localDateToUTC(dateStr: string, timezone: string, time = '12:00:00'): Date {
+export function localDateToUTC(dateStr: string, _timezone: string, time = '12:00:00'): Date {
   // Create a date string with the time and parse it
   const dateTimeStr = `${dateStr}T${time}`;
 
   // Create date in the timezone (this is approximate - for display purposes)
   // In production, would use a library like date-fns-tz or luxon
+  // _timezone would be used to properly convert to UTC
   const date = new Date(dateTimeStr);
   return date;
 }

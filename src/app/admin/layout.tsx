@@ -34,12 +34,6 @@ interface DemoUser {
   organizationName: string;
 }
 
-interface DemoSession {
-  user: DemoUser;
-  expiresAt: number;
-  lastActivity: number;
-}
-
 // Session timeout in milliseconds (30 minutes)
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 // Warning before timeout (5 minutes before expiry)

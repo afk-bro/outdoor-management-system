@@ -31,7 +31,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
-import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
+import { getTimezoneDisplay } from '@/lib/utils';
 
 // Mock data for resources
 const mockResources = [

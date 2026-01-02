@@ -3,6 +3,8 @@
  * GET /api/bookings - List all bookings
  * GET /api/bookings?id=<id> - Get a specific booking by ID
  * POST /api/bookings - Create a new booking
+ *
+ * Rate Limited: 10 requests per minute for public access
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -23,8 +25,26 @@ import {
   validateDateRange,
   validateEmail,
 } from '@/lib/api/errors';
+import { checkRateLimit, addRateLimitHeaders, createRateLimitedResponse } from '@/lib/api/rate-limit';
+
+// Helper to get client ID
+function getClientId(request: NextRequest): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0]?.trim() ?? 'unknown-client';
+  const realIp = request.headers.get('x-real-ip');
+  if (realIp) return realIp;
+  return 'unknown-client';
+}
 
 export async function GET(request: NextRequest) {
+  // Check rate limit first
+  const clientId = getClientId(request);
+  const rateLimitResult = checkRateLimit(clientId, 'PUBLIC_BOOKINGS');
+
+  if (!rateLimitResult.allowed) {
+    return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'PUBLIC_BOOKINGS');
+  }
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const bookingId = searchParams.get('id');
@@ -42,7 +62,7 @@ export async function GET(request: NextRequest) {
     const bookings = getAllBookings();
     const auditLogs = getAllAuditLogs();
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       data: {
         bookings,
         audit_logs: auditLogs,
@@ -53,6 +73,7 @@ export async function GET(request: NextRequest) {
         },
       },
     });
+    return addRateLimitHeaders(response, rateLimitResult, 'PUBLIC_BOOKINGS');
   } catch (error) {
     console.error('Error fetching bookings:', error);
     return serverError();
@@ -68,6 +89,14 @@ interface CreateBookingInput {
 }
 
 export async function POST(request: NextRequest) {
+  // Check rate limit first
+  const clientId = getClientId(request);
+  const rateLimitResult = checkRateLimit(clientId, 'PUBLIC_BOOKINGS');
+
+  if (!rateLimitResult.allowed) {
+    return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'PUBLIC_BOOKINGS');
+  }
+
   try {
     const body = await request.json() as CreateBookingInput;
 
@@ -114,7 +143,8 @@ export async function POST(request: NextRequest) {
       end_at,
     });
 
-    return NextResponse.json({ data: newBooking }, { status: 201 });
+    const response = NextResponse.json({ data: newBooking }, { status: 201 });
+    return addRateLimitHeaders(response, rateLimitResult, 'PUBLIC_BOOKINGS');
   } catch (error) {
     console.error('Error creating booking:', error);
     return serverError();

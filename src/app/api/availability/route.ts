@@ -2,13 +2,33 @@
  * Availability API Route
  * POST /api/availability - Check availability for a date range
  * GET /api/availability/calendar - Get availability calendar for a month
+ *
+ * Rate Limited: 30 requests per minute for public access
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAvailability, getAvailabilityCalendar } from '@/lib/engines/availability';
+import { checkRateLimit, addRateLimitHeaders, createRateLimitedResponse } from '@/lib/api/rate-limit';
 import type { AvailabilitySearchInput, AvailabilityCalendarInput } from '@/types/engines';
 
+// Helper to get client ID
+function getClientId(request: NextRequest): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0]?.trim() ?? 'unknown-client';
+  const realIp = request.headers.get('x-real-ip');
+  if (realIp) return realIp;
+  return 'unknown-client';
+}
+
 export async function POST(request: NextRequest) {
+  // Check rate limit first
+  const clientId = getClientId(request);
+  const rateLimitResult = checkRateLimit(clientId, 'PUBLIC_AVAILABILITY');
+
+  if (!rateLimitResult.allowed) {
+    return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'PUBLIC_AVAILABILITY');
+  }
+
   try {
     const body = await request.json();
 
@@ -41,7 +61,8 @@ export async function POST(request: NextRequest) {
     // Check availability
     const result = checkAvailability(body as AvailabilitySearchInput);
 
-    return NextResponse.json({ data: result });
+    const response = NextResponse.json({ data: result });
+    return addRateLimitHeaders(response, rateLimitResult, 'PUBLIC_AVAILABILITY');
   } catch (error) {
     console.error('Availability check error:', error);
     return NextResponse.json(
@@ -52,6 +73,14 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  // Check rate limit first
+  const clientId = getClientId(request);
+  const rateLimitResult = checkRateLimit(clientId, 'PUBLIC_AVAILABILITY');
+
+  if (!rateLimitResult.allowed) {
+    return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'PUBLIC_AVAILABILITY');
+  }
+
   try {
     const searchParams = request.nextUrl.searchParams;
 
@@ -94,7 +123,8 @@ export async function GET(request: NextRequest) {
 
     const result = getAvailabilityCalendar(input);
 
-    return NextResponse.json({ data: result });
+    const response = NextResponse.json({ data: result });
+    return addRateLimitHeaders(response, rateLimitResult, 'PUBLIC_AVAILABILITY');
   } catch (error) {
     console.error('Availability calendar error:', error);
     return NextResponse.json(

@@ -4,6 +4,8 @@
  * GET /api/admin/bookings?id=<id> - Get a specific booking by ID
  * POST /api/admin/bookings - Create a new booking (admin can bypass payment)
  *
+ * Rate Limited: 100 requests per minute for admin endpoints
+ *
  * This route demonstrates proper API error responses:
  * - 400 for validation errors with field-specific messages
  * - 401 for unauthorized requests
@@ -23,37 +25,17 @@ import {
   validationError,
   notFoundError,
   unauthorizedError,
-  rateLimitedError,
   serverError,
   validateRequiredFields,
   validateDateFormat,
   validateDateRange,
   validateEmail,
 } from '@/lib/api/errors';
-
-// Simple in-memory rate limiter for demonstration
-const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT = 100; // requests per minute for admin
-const RATE_WINDOW = 60 * 1000; // 1 minute in ms
-
-function checkRateLimit(clientId: string): { allowed: boolean; retryAfter?: number } {
-  const now = Date.now();
-  const existing = rateLimitStore.get(clientId);
-
-  if (!existing || now > existing.resetTime) {
-    // Start new window
-    rateLimitStore.set(clientId, { count: 1, resetTime: now + RATE_WINDOW });
-    return { allowed: true };
-  }
-
-  if (existing.count >= RATE_LIMIT) {
-    const retryAfter = Math.ceil((existing.resetTime - now) / 1000);
-    return { allowed: false, retryAfter };
-  }
-
-  existing.count++;
-  return { allowed: true };
-}
+import {
+  checkRateLimit as checkRateLimitCentral,
+  addRateLimitHeaders,
+  createRateLimitedResponse,
+} from '@/lib/api/rate-limit';
 
 /**
  * Check if the request is authenticated
@@ -97,11 +79,11 @@ export async function GET(request: NextRequest) {
       return unauthorizedError('Authentication required. Please log in or provide a valid Bearer token.');
     }
 
-    // Check rate limit
-    const clientId = auth.userId || request.ip || 'unknown';
-    const rateLimit = checkRateLimit(`admin-get-${clientId}`);
-    if (!rateLimit.allowed) {
-      return rateLimitedError(rateLimit.retryAfter!, 'Rate limit exceeded for admin API');
+    // Check rate limit using centralized utility
+    const clientId = `admin:${auth.userId || request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'}`;
+    const rateLimitResult = checkRateLimitCentral(clientId, 'ADMIN');
+    if (!rateLimitResult.allowed) {
+      return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'ADMIN');
     }
 
     const searchParams = request.nextUrl.searchParams;
@@ -118,7 +100,7 @@ export async function GET(request: NextRequest) {
 
     // Otherwise return all bookings
     const bookings = getAllBookings();
-    return NextResponse.json({
+    const response = NextResponse.json({
       data: {
         bookings,
         meta: {
@@ -128,6 +110,7 @@ export async function GET(request: NextRequest) {
         }
       }
     });
+    return addRateLimitHeaders(response, rateLimitResult, 'ADMIN');
   } catch (error) {
     console.error('Error fetching bookings:', error);
     return serverError();
@@ -157,11 +140,11 @@ export async function POST(request: NextRequest) {
       return unauthorizedError('Authentication required. Please log in or provide a valid Bearer token.');
     }
 
-    // Check rate limit (stricter for POST)
-    const clientId = auth.userId || request.ip || 'unknown';
-    const rateLimit = checkRateLimit(`admin-post-${clientId}`);
-    if (!rateLimit.allowed) {
-      return rateLimitedError(rateLimit.retryAfter!, 'Rate limit exceeded for admin API');
+    // Check rate limit using centralized utility
+    const clientId = `admin:${auth.userId || request.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown'}`;
+    const rateLimitResult = checkRateLimitCentral(clientId, 'ADMIN');
+    if (!rateLimitResult.allowed) {
+      return createRateLimitedResponse(rateLimitResult.retryAfterSeconds!, 'ADMIN');
     }
 
     let body: CreateBookingInput;
@@ -174,7 +157,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate required fields with specific error messages
-    const requiredFieldsError = validateRequiredFields(body, [
+    const requiredFieldsError = validateRequiredFields(body as Record<string, unknown>, [
       'guest_first_name',
       'guest_last_name',
       'start_at',
@@ -243,7 +226,8 @@ export async function POST(request: NextRequest) {
       created_by: auth.userId,
     };
 
-    return NextResponse.json({ data: responseBooking }, { status: 201 });
+    const response = NextResponse.json({ data: responseBooking }, { status: 201 });
+    return addRateLimitHeaders(response, rateLimitResult, 'ADMIN');
   } catch (error) {
     console.error('Error creating booking:', error);
     return serverError();
