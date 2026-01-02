@@ -1,12 +1,36 @@
 'use client';
 
-import { CheckCircle, Calendar, MapPin, Users, Mail, Phone, Copy, ExternalLink, Download } from 'lucide-react';
+import { CheckCircle, Calendar, MapPin, Users, Mail, Phone, Copy, ExternalLink, Download, AlertCircle } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
 import { mockResources } from './Step3ResourceSelect';
 import { mockExtras } from './Step4Extras';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+
+// Helper to get deposit settings from localStorage
+function getDepositSettings() {
+  if (typeof window === 'undefined') {
+    return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
+  }
+
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        requireDeposit: parsed.requireDeposit ?? true,
+        depositType: parsed.depositType ?? 'percent',
+        depositPercent: parsed.depositPercent ?? 50,
+        depositFixedAmount: parsed.depositFixedAmount ?? 100,
+        balanceDueDays: parsed.balanceDueDays ?? 7,
+      };
+    }
+  } catch {
+    // Ignore errors
+  }
+  return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
+}
 
 interface Step7ConfirmationProps {
   config: OrganizationConfig;
@@ -22,6 +46,12 @@ export function Step7Confirmation({
   slug,
 }: Step7ConfirmationProps) {
   const [copied, setCopied] = useState(false);
+  const [depositSettings, setDepositSettings] = useState(getDepositSettings);
+
+  // Load deposit settings on mount
+  useEffect(() => {
+    setDepositSettings(getDepositSettings());
+  }, []);
 
   // Get selected resource type
   const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
@@ -57,6 +87,28 @@ export function Step7Confirmation({
   const subtotal = stayCost + extrasCost;
   const taxes = subtotal * 0.08;
   const total = subtotal + taxes;
+
+  // Calculate deposit amount
+  const { requireDeposit, depositType, depositPercent, depositFixedAmount, balanceDueDays } = depositSettings;
+  let depositAmount = total;
+  if (requireDeposit) {
+    if (depositType === 'percent') {
+      depositAmount = total * (depositPercent / 100);
+    } else {
+      depositAmount = Math.min(depositFixedAmount, total);
+    }
+  }
+  const balanceDue = total - depositAmount;
+
+  // Calculate balance due date
+  const getBalanceDueDate = () => {
+    if (!bookingState.checkInDate) return null;
+    const checkInDate = new Date(bookingState.checkInDate);
+    const dueDate = new Date(checkInDate);
+    dueDate.setDate(dueDate.getDate() - balanceDueDays);
+    return dueDate;
+  };
+  const balanceDueDate = getBalanceDueDate();
 
   // Format dates
   const checkInDate = new Date(bookingState.checkInDate + 'T00:00:00');
@@ -233,16 +285,57 @@ END:VCALENDAR`;
           {/* Payment Summary */}
           <div className="border-t border-gray-100 pt-4">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600">Total Paid</span>
+              <span className="text-gray-600">Reservation Total</span>
               <span className="font-semibold text-gray-900">${total.toFixed(2)}</span>
             </div>
-            <div className="mt-1 flex items-center gap-1 text-sm text-green-600">
-              <CheckCircle className="h-4 w-4" />
-              <span>Payment confirmed</span>
-            </div>
+            {requireDeposit && balanceDue > 0.01 ? (
+              <>
+                <div className="mt-2 flex justify-between text-sm">
+                  <span className="text-gray-600">Deposit Paid</span>
+                  <span className="font-semibold text-green-600">${depositAmount.toFixed(2)}</span>
+                </div>
+                <div className="mt-1 flex items-center gap-1 text-sm text-green-600">
+                  <CheckCircle className="h-4 w-4" />
+                  <span>Deposit confirmed</span>
+                </div>
+              </>
+            ) : (
+              <div className="mt-1 flex items-center gap-1 text-sm text-green-600">
+                <CheckCircle className="h-4 w-4" />
+                <span>Payment confirmed</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Balance Due Notice */}
+      {requireDeposit && balanceDue > 0.01 && (
+        <div className="mt-6 rounded-xl border-2 border-amber-200 bg-amber-50 p-4 text-left">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 flex-shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <h4 className="font-semibold text-amber-900">Balance Due</h4>
+              <p className="mt-1 text-sm text-amber-800">
+                <span className="font-semibold">${balanceDue.toFixed(2)}</span> is due{' '}
+                {balanceDueDays === 0
+                  ? 'at check-in'
+                  : balanceDueDate
+                  ? `by ${balanceDueDate.toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      month: 'long',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}`
+                  : `${balanceDueDays} days before your arrival`}
+              </p>
+              <p className="mt-2 text-xs text-amber-700">
+                We will send you a reminder email before your balance is due.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Guest Contact Info */}
       <div className="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4 text-left">

@@ -136,6 +136,8 @@ export const mockBookings: MockBooking[] = [
     status: 'pending',
     confirmationNumber: 'BK-2024-003',
     totalAmount: 220,
+    paymentStatus: 'deposit_paid',
+    amountPaid: 110,
   },
   {
     id: 'b4',
@@ -184,6 +186,8 @@ export const mockBookings: MockBooking[] = [
     status: 'pending',
     confirmationNumber: 'BK-2024-007',
     totalAmount: 500,
+    paymentStatus: 'deposit_paid',
+    amountPaid: 250,
   },
 
   // Sunset Marina Bookings

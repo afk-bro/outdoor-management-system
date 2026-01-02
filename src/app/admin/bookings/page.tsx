@@ -41,6 +41,37 @@ import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import { getBookingsByOrganization, getResourcesByOrganization } from '@/lib/data/mock-data';
 
+// Helper to get deposit settings from localStorage
+function getDepositSettings() {
+  if (typeof window === 'undefined') {
+    return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
+  }
+
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        requireDeposit: parsed.requireDeposit ?? true,
+        depositType: parsed.depositType ?? 'percent',
+        depositPercent: parsed.depositPercent ?? 50,
+        depositFixedAmount: parsed.depositFixedAmount ?? 100,
+        balanceDueDays: parsed.balanceDueDays ?? 7,
+      };
+    }
+  } catch {
+    // Ignore errors
+  }
+  return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
+}
+
+// Calculate balance due date based on check-in date and settings
+function getBalanceDueDate(checkInDate: Date, balanceDueDays: number): Date {
+  const dueDate = new Date(checkInDate);
+  dueDate.setDate(dueDate.getDate() - balanceDueDays);
+  return dueDate;
+}
+
 // Extended booking type for detail view
 interface Booking {
   id: string;
@@ -563,9 +594,9 @@ export default function BookingsPage() {
         startDate: new Date(b.startDate),
         endDate: new Date(b.endDate),
         status: b.status,
-        paymentStatus: b.status === 'confirmed' || b.status === 'active' ? 'paid' : 'deposit_paid',
+        paymentStatus: b.paymentStatus || (b.status === 'confirmed' || b.status === 'active' ? 'paid' : 'deposit_paid'),
         totalAmount: b.totalAmount || 0,
-        amountPaid: b.totalAmount || 0,
+        amountPaid: b.amountPaid ?? b.totalAmount ?? 0,
         guestCount: 2,
         adults: 2,
         children: 0,
@@ -647,6 +678,20 @@ export default function BookingsPage() {
   const [cancellingBooking, setCancellingBooking] = useState<Booking | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
+
+  // Record payment modal state
+  const [showRecordPaymentModal, setShowRecordPaymentModal] = useState(false);
+  const [recordPaymentBooking, setRecordPaymentBooking] = useState<Booking | null>(null);
+  const [recordPaymentAmount, setRecordPaymentAmount] = useState('');
+  const [recordPaymentMethod, setRecordPaymentMethod] = useState('cash');
+  const [recordPaymentNotes, setRecordPaymentNotes] = useState('');
+  const [isRecordingPayment, setIsRecordingPayment] = useState(false);
+
+  // Get deposit settings
+  const [depositSettings, setDepositSettings] = useState(getDepositSettings);
+  useEffect(() => {
+    setDepositSettings(getDepositSettings());
+  }, []);
 
   // Get filtered resources based on selected resource type
   const filteredResources = useMemo(() => {
@@ -801,9 +846,9 @@ export default function BookingsPage() {
 
     // Get selected resource
     const selectedResource = resources.find(r => r.id === copyBookingForm.resourceId);
-    const selectedType = resourceTypes.find(t =>
-      t.resources?.some(r => r.id === copyBookingForm.resourceId)
-    );
+    const selectedType = selectedResource
+      ? resourceTypes.find(t => t.id === selectedResource.typeId)
+      : null;
 
     // Calculate nights and price
     const startDate = new Date(copyBookingForm.startDate);
@@ -1222,6 +1267,103 @@ export default function BookingsPage() {
     setSelectedBooking(null);
   };
 
+  // Open record payment modal
+  const openRecordPaymentModal = (booking: Booking) => {
+    const balanceDue = booking.totalAmount - booking.amountPaid;
+    setRecordPaymentBooking(booking);
+    setRecordPaymentAmount(balanceDue.toFixed(2));
+    setRecordPaymentMethod('cash');
+    setRecordPaymentNotes('');
+    setShowRecordPaymentModal(true);
+  };
+
+  // Handle record payment
+  const handleRecordPayment = async () => {
+    if (!recordPaymentBooking) return;
+
+    const amount = parseFloat(recordPaymentAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast.error('Please enter a valid payment amount');
+      return;
+    }
+
+    const balanceDue = recordPaymentBooking.totalAmount - recordPaymentBooking.amountPaid;
+    if (amount > balanceDue + 0.01) {
+      toast.error(`Payment amount cannot exceed balance due of ${formatCurrency(balanceDue)}`);
+      return;
+    }
+
+    setIsRecordingPayment(true);
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    // Update the booking
+    setBookings(prev => prev.map(booking => {
+      if (booking.id === recordPaymentBooking.id) {
+        const newAmountPaid = booking.amountPaid + amount;
+        const isPaidInFull = newAmountPaid >= booking.totalAmount - 0.01;
+
+        const newPayment = {
+          id: `payment-${Date.now()}`,
+          date: new Date(),
+          amount: amount,
+          method: recordPaymentMethod === 'cash' ? 'Cash' : recordPaymentMethod === 'card' ? 'Credit Card' : recordPaymentMethod === 'check' ? 'Check' : 'Bank Transfer',
+          status: 'completed' as const
+        };
+
+        return {
+          ...booking,
+          amountPaid: newAmountPaid,
+          paymentStatus: isPaidInFull ? 'paid' : 'deposit_paid',
+          payments: [...(booking.payments || []), newPayment],
+          auditHistory: [
+            ...(booking.auditHistory || []),
+            {
+              action: 'payment',
+              timestamp: new Date(),
+              user: 'Admin User',
+              details: `${isPaidInFull ? 'Final payment' : 'Partial payment'} of ${formatCurrency(amount)} recorded (${newPayment.method})${recordPaymentNotes ? ` - ${recordPaymentNotes}` : ''}`
+            }
+          ]
+        };
+      }
+      return booking;
+    }));
+
+    // Update selected booking if it's the same one
+    if (selectedBooking && selectedBooking.id === recordPaymentBooking.id) {
+      const newAmountPaid = selectedBooking.amountPaid + amount;
+      const isPaidInFull = newAmountPaid >= selectedBooking.totalAmount - 0.01;
+      setSelectedBooking({
+        ...selectedBooking,
+        amountPaid: newAmountPaid,
+        paymentStatus: isPaidInFull ? 'paid' : 'deposit_paid',
+        payments: [
+          ...(selectedBooking.payments || []),
+          {
+            id: `payment-${Date.now()}`,
+            date: new Date(),
+            amount: amount,
+            method: recordPaymentMethod === 'cash' ? 'Cash' : recordPaymentMethod === 'card' ? 'Credit Card' : recordPaymentMethod === 'check' ? 'Check' : 'Bank Transfer',
+            status: 'completed'
+          }
+        ]
+      });
+    }
+
+    // Close modal and reset state
+    setIsRecordingPayment(false);
+    setShowRecordPaymentModal(false);
+    setRecordPaymentBooking(null);
+    setRecordPaymentAmount('');
+    setRecordPaymentNotes('');
+
+    toast.success('Payment recorded successfully', {
+      description: `${formatCurrency(amount)} recorded for ${recordPaymentBooking.confirmationNumber}`
+    });
+  };
+
   return (
     <div className="h-full">
       {/* Header */}
@@ -1465,9 +1607,11 @@ export default function BookingsPage() {
                       <span
                         className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${paymentColors.bg} ${paymentColors.text}`}
                         role="status"
-                        aria-label={`Payment status: ${booking.paymentStatus === 'deposit_paid' ? 'Deposit paid' : booking.paymentStatus}`}
+                        aria-label={`Payment status: ${booking.paymentStatus === 'deposit_paid' ? 'Deposit paid' : booking.paymentStatus === 'paid' ? 'Paid in full' : booking.paymentStatus}`}
                       >
-                        {booking.paymentStatus === 'deposit_paid'
+                        {booking.paymentStatus === 'paid'
+                          ? 'Paid'
+                          : booking.paymentStatus === 'deposit_paid'
                           ? 'Deposit'
                           : booking.paymentStatus.charAt(0).toUpperCase() +
                             booking.paymentStatus.slice(1)}
@@ -1871,7 +2015,9 @@ export default function BookingsPage() {
                         paymentStatusColors[selectedBooking.paymentStatus]?.bg || 'bg-gray-100'
                       } ${paymentStatusColors[selectedBooking.paymentStatus]?.text || 'text-gray-800'}`}
                     >
-                      {selectedBooking.paymentStatus === 'deposit_paid'
+                      {selectedBooking.paymentStatus === 'paid'
+                        ? 'Paid in Full'
+                        : selectedBooking.paymentStatus === 'deposit_paid'
                         ? 'Deposit Paid'
                         : selectedBooking.paymentStatus.charAt(0).toUpperCase() + selectedBooking.paymentStatus.slice(1)}
                     </span>
@@ -1881,12 +2027,30 @@ export default function BookingsPage() {
                     <span className="font-medium text-green-600">{formatCurrency(selectedBooking.amountPaid)}</span>
                   </div>
                   {selectedBooking.amountPaid < selectedBooking.totalAmount && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-500">Balance Due</span>
-                      <span className="font-medium text-amber-600">
-                        {formatCurrency(selectedBooking.totalAmount - selectedBooking.amountPaid)}
-                      </span>
-                    </div>
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-500">Balance Due</span>
+                        <span className="font-medium text-amber-600">
+                          {formatCurrency(selectedBooking.totalAmount - selectedBooking.amountPaid)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-500">Due By</span>
+                        <span className="font-medium text-gray-900">
+                          {depositSettings.balanceDueDays === 0
+                            ? 'At check-in'
+                            : formatDate(getBalanceDueDate(selectedBooking.startDate, depositSettings.balanceDueDays))}
+                        </span>
+                      </div>
+                      {/* Record Payment Button */}
+                      <button
+                        onClick={() => openRecordPaymentModal(selectedBooking)}
+                        className="mt-2 w-full rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm font-medium text-green-700 hover:bg-green-100 hover:border-green-300 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <DollarSign className="h-4 w-4" />
+                        Record Payment
+                      </button>
+                    </>
                   )}
 
                   {/* Payment Transactions */}
@@ -2888,6 +3052,199 @@ export default function BookingsPage() {
                     <>
                       <XIcon className="h-4 w-4" />
                       Cancel Booking & Process Refund
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Record Payment Modal */}
+      {showRecordPaymentModal && recordPaymentBooking && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-[60] bg-black/50"
+            onClick={() => {
+              if (!isRecordingPayment) {
+                setShowRecordPaymentModal(false);
+                setRecordPaymentBooking(null);
+                setRecordPaymentAmount('');
+                setRecordPaymentNotes('');
+              }
+            }}
+          />
+
+          {/* Modal */}
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-xl overflow-y-auto" style={{ width: '480px', maxWidth: '100%', maxHeight: '90vh' }}>
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 sticky top-0 bg-white">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100">
+                    <DollarSign className="h-5 w-5 text-green-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-900">Record Payment</h2>
+                    <p className="text-sm text-gray-500">{recordPaymentBooking.confirmationNumber}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    if (!isRecordingPayment) {
+                      setShowRecordPaymentModal(false);
+                      setRecordPaymentBooking(null);
+                      setRecordPaymentAmount('');
+                      setRecordPaymentNotes('');
+                    }
+                  }}
+                  disabled={isRecordingPayment}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <XIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="px-6 py-4 space-y-4">
+                {/* Booking Summary */}
+                <div className="rounded-lg bg-gray-50 p-4">
+                  <h3 className="text-sm font-medium text-gray-900 mb-2">Booking Summary</h3>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Guest</span>
+                      <span className="text-gray-900">{recordPaymentBooking.guestFirstName} {recordPaymentBooking.guestLastName}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Total Amount</span>
+                      <span className="text-gray-900">{formatCurrency(recordPaymentBooking.totalAmount)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Amount Paid</span>
+                      <span className="text-green-600 font-medium">{formatCurrency(recordPaymentBooking.amountPaid)}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-gray-200 pt-2">
+                      <span className="text-gray-700 font-medium">Balance Due</span>
+                      <span className="text-amber-600 font-semibold">{formatCurrency(recordPaymentBooking.totalAmount - recordPaymentBooking.amountPaid)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment Amount */}
+                <div>
+                  <label htmlFor="payment-amount" className="block text-sm font-medium text-gray-700 mb-1">
+                    Payment Amount <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                    <input
+                      id="payment-amount"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max={recordPaymentBooking.totalAmount - recordPaymentBooking.amountPaid}
+                      value={recordPaymentAmount}
+                      onChange={(e) => setRecordPaymentAmount(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 pl-8 pr-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Max: {formatCurrency(recordPaymentBooking.totalAmount - recordPaymentBooking.amountPaid)}
+                  </p>
+                </div>
+
+                {/* Payment Method */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Payment Method <span className="text-red-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'cash', label: 'Cash' },
+                      { id: 'card', label: 'Credit Card' },
+                      { id: 'check', label: 'Check' },
+                      { id: 'transfer', label: 'Bank Transfer' },
+                    ].map((method) => (
+                      <label
+                        key={method.id}
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${
+                          recordPaymentMethod === method.id
+                            ? 'border-green-500 bg-green-50 text-green-700'
+                            : 'border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="payment-method"
+                          value={method.id}
+                          checked={recordPaymentMethod === method.id}
+                          onChange={(e) => setRecordPaymentMethod(e.target.value)}
+                          className="sr-only"
+                        />
+                        <span className="text-sm font-medium">{method.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label htmlFor="payment-notes" className="block text-sm font-medium text-gray-700 mb-1">
+                    Notes (Optional)
+                  </label>
+                  <textarea
+                    id="payment-notes"
+                    value={recordPaymentNotes}
+                    onChange={(e) => setRecordPaymentNotes(e.target.value)}
+                    placeholder="Add any notes about this payment..."
+                    rows={2}
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                  />
+                </div>
+
+                {/* Info notice */}
+                {parseFloat(recordPaymentAmount) >= (recordPaymentBooking.totalAmount - recordPaymentBooking.amountPaid - 0.01) && (
+                  <div className="flex items-start gap-2 rounded-lg bg-green-50 border border-green-100 p-3">
+                    <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                    <div className="text-xs text-green-700">
+                      <p className="font-medium">This will mark the booking as Paid in Full</p>
+                      <p>The payment status will be updated to &quot;Paid&quot;</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4">
+                <button
+                  onClick={() => {
+                    setShowRecordPaymentModal(false);
+                    setRecordPaymentBooking(null);
+                    setRecordPaymentAmount('');
+                    setRecordPaymentNotes('');
+                  }}
+                  disabled={isRecordingPayment}
+                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleRecordPayment}
+                  disabled={isRecordingPayment || !recordPaymentAmount || parseFloat(recordPaymentAmount) <= 0}
+                  className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isRecordingPayment ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4" />
+                      Record Payment
                     </>
                   )}
                 </button>

@@ -33,6 +33,9 @@ export interface OrgSettings {
   allowInstantConfirmation: boolean;
   requireDeposit: boolean;
   depositPercent: number;
+  depositType: 'percent' | 'fixed';
+  depositFixedAmount: number;
+  balanceDueDays: number; // Days before check-in when balance is due
 
   // Labels
   labels: UILabels;
@@ -83,6 +86,9 @@ const defaultSettings: OrgSettings = {
   allowInstantConfirmation: true,
   requireDeposit: true,
   depositPercent: 50,
+  depositType: 'percent',
+  depositFixedAmount: 100,
+  balanceDueDays: 7,
   labels: defaultLabels,
   primaryColor: '#06251c',
   accentColor: '#d4a574',

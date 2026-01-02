@@ -8,7 +8,6 @@ import {
   MoreVertical,
   Mail,
   Phone,
-  Calendar,
   Users,
   Clock,
   CheckCircle,
@@ -19,7 +18,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import {
-  getActiveWaitlistByOrg,
   getWaitlistByOrg,
   notifyWaitlistEntry,
   promoteWaitlistEntry,

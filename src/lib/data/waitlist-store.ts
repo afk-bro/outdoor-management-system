@@ -109,14 +109,17 @@ export function updateWaitlistEntry(id: string, updates: Partial<WaitlistEntry>)
   const index = entries.findIndex(e => e.id === id);
   if (index === -1) return null;
 
+  const existingEntry = entries[index];
+  if (!existingEntry) return null;
+
   entries[index] = {
-    ...entries[index],
+    ...existingEntry,
     ...updates,
     updatedAt: new Date().toISOString(),
   };
 
   localStorage.setItem(WAITLIST_STORAGE_KEY, JSON.stringify(entries));
-  return entries[index];
+  return entries[index] ?? null;
 }
 
 // Mark entry as notified (availability opened up)
@@ -195,8 +198,9 @@ export function reorderWaitlistPositions(
   relevantEntries.sort((a, b) => a.position - b.position);
   relevantEntries.forEach((entry, index) => {
     const fullIndex = entries.findIndex(e => e.id === entry.id);
-    if (fullIndex !== -1) {
-      entries[fullIndex].position = index + 1;
+    const existingEntry = entries[fullIndex];
+    if (fullIndex !== -1 && existingEntry) {
+      existingEntry.position = index + 1;
     }
   });
 

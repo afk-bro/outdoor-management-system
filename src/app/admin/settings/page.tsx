@@ -65,6 +65,9 @@ const initialSettings = {
   allowInstantConfirmation: true,
   requireDeposit: true,
   depositPercent: 50,
+  depositType: 'percent' as 'percent' | 'fixed',
+  depositFixedAmount: 100,
+  balanceDueDays: 7,
 
   // Labels
   resourceSingular: 'Site',
@@ -269,6 +272,9 @@ export default function SettingsPage() {
         allowInstantConfirmation: orgSettings.allowInstantConfirmation,
         requireDeposit: orgSettings.requireDeposit,
         depositPercent: orgSettings.depositPercent,
+        depositType: orgSettings.depositType,
+        depositFixedAmount: orgSettings.depositFixedAmount,
+        balanceDueDays: orgSettings.balanceDueDays,
         resourceSingular: orgSettings.labels.resourceSingular,
         resourcePlural: orgSettings.labels.resourcePlural,
         guestSingular: orgSettings.labels.guestSingular,
@@ -402,6 +408,9 @@ export default function SettingsPage() {
       allowInstantConfirmation: settings.allowInstantConfirmation,
       requireDeposit: settings.requireDeposit,
       depositPercent: settings.depositPercent,
+      depositType: settings.depositType,
+      depositFixedAmount: settings.depositFixedAmount,
+      balanceDueDays: settings.balanceDueDays,
       primaryColor: settings.primaryColor,
       accentColor: settings.accentColor,
       logoUrl: settings.logoUrl,
@@ -1469,6 +1478,154 @@ export default function SettingsPage() {
                         placeholder="pk_live_..."
                         className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
                       />
+                    </div>
+                  )}
+                </div>
+
+                {/* Deposit & Partial Payment Section */}
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900">Require Deposit</div>
+                      <div className="text-sm text-gray-500">
+                        Collect partial payment at booking, balance due later
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.requireDeposit}
+                      onClick={() => handleChange('requireDeposit', !settings.requireDeposit)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.requireDeposit ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.requireDeposit ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.requireDeposit && (
+                    <div className="space-y-4 pt-4 border-t border-gray-100">
+                      {/* Deposit Type Selection */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Deposit Type
+                        </label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleChange('depositType', 'percent')}
+                            className={`flex flex-col items-center p-3 rounded-lg border-2 transition-colors ${
+                              settings.depositType === 'percent'
+                                ? 'border-[#06251c] bg-green-50'
+                                : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            <span className="text-lg font-semibold text-gray-900">%</span>
+                            <span className="text-sm text-gray-600">Percentage</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleChange('depositType', 'fixed')}
+                            className={`flex flex-col items-center p-3 rounded-lg border-2 transition-colors ${
+                              settings.depositType === 'fixed'
+                                ? 'border-[#06251c] bg-green-50'
+                                : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            <span className="text-lg font-semibold text-gray-900">$</span>
+                            <span className="text-sm text-gray-600">Fixed Amount</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Deposit Amount */}
+                      {settings.depositType === 'percent' ? (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Deposit Percentage
+                          </label>
+                          <div className="relative" style={{ maxWidth: '10rem' }}>
+                            <input
+                              type="number"
+                              min="1"
+                              max="100"
+                              value={settings.depositPercent}
+                              onChange={(e) => handleChange('depositPercent', parseInt(e.target.value) || 0)}
+                              className="w-full rounded-lg border border-gray-300 pr-8 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
+                          </div>
+                          <p className="mt-1 text-xs text-gray-500">
+                            Guest pays {settings.depositPercent}% of total at booking
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Fixed Deposit Amount
+                          </label>
+                          <div className="relative" style={{ maxWidth: '10rem' }}>
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                            <input
+                              type="number"
+                              min="1"
+                              value={settings.depositFixedAmount}
+                              onChange={(e) => handleChange('depositFixedAmount', parseInt(e.target.value) || 0)}
+                              className="w-full rounded-lg border border-gray-300 pl-8 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            />
+                          </div>
+                          <p className="mt-1 text-xs text-gray-500">
+                            Guest pays ${settings.depositFixedAmount} deposit at booking
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Balance Due Days */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Balance Due Before Check-in
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            max="90"
+                            value={settings.balanceDueDays}
+                            onChange={(e) => handleChange('balanceDueDays', parseInt(e.target.value) || 0)}
+                            className="w-20 rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <span className="text-sm text-gray-600">days before check-in</span>
+                        </div>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {settings.balanceDueDays === 0
+                            ? 'Balance due at check-in'
+                            : `Guest receives balance reminder ${settings.balanceDueDays} days before arrival`}
+                        </p>
+                      </div>
+
+                      {/* Example Calculation */}
+                      <div className="mt-4 rounded-lg bg-blue-50 border border-blue-200 p-3">
+                        <p className="text-sm font-medium text-blue-800">Example:</p>
+                        <p className="text-sm text-blue-700 mt-1">
+                          For a $200 booking:
+                          {settings.depositType === 'percent' ? (
+                            <>
+                              <br />• Deposit: ${(200 * settings.depositPercent / 100).toFixed(2)} ({settings.depositPercent}%)
+                              <br />• Balance: ${(200 - (200 * settings.depositPercent / 100)).toFixed(2)} due {settings.balanceDueDays === 0 ? 'at check-in' : `${settings.balanceDueDays} days before check-in`}
+                            </>
+                          ) : (
+                            <>
+                              <br />• Deposit: ${Math.min(settings.depositFixedAmount, 200).toFixed(2)}
+                              <br />• Balance: ${Math.max(0, 200 - settings.depositFixedAmount).toFixed(2)} due {settings.balanceDueDays === 0 ? 'at check-in' : `${settings.balanceDueDays} days before check-in`}
+                            </>
+                          )}
+                        </p>
+                      </div>
                     </div>
                   )}
                 </div>

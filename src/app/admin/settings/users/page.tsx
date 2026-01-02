@@ -13,13 +13,11 @@ import {
   Trash2,
   Send,
   X,
-  Check,
   Clock,
   UserX,
   UserCheck,
   ArrowLeft,
   Crown,
-  Eye,
   Copy,
   RefreshCw,
 } from 'lucide-react';

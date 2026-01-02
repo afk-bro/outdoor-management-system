@@ -30,8 +30,6 @@ import {
   PlayCircle,
   Ban,
   GanttChart,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { getTimezoneDisplay } from '@/lib/utils';
@@ -1936,7 +1934,7 @@ function CalendarPageContent() {
 
           {/* Resource Rows with Booking Bars */}
           <div className="overflow-x-auto">
-            {filteredResources.map((resource, resourceIndex) => {
+            {filteredResources.map((resource) => {
               const resourceBookings = filteredBookings.filter(b => b.resourceId === resource.id);
               const resourceBlocks = orgBlocks.filter(bl => bl.resourceId === resource.id);
 
@@ -1971,14 +1969,16 @@ function CalendarPageContent() {
 
               // Calculate utilization percentage
               let totalBookedTime = 0;
-              resourceBookings.forEach(booking => {
-                const bookingStart = Math.max(booking.startDate.getTime(), timelineStart.getTime());
-                const bookingEnd = Math.min(booking.endDate.getTime(), timelineEnd.getTime());
-                if (bookingEnd > bookingStart) {
-                  totalBookedTime += bookingEnd - bookingStart;
-                }
-              });
-              const totalTime = timelineEnd.getTime() - timelineStart.getTime();
+              if (timelineStart && timelineEnd) {
+                resourceBookings.forEach(booking => {
+                  const bookingStart = Math.max(booking.startDate.getTime(), timelineStart.getTime());
+                  const bookingEnd = Math.min(booking.endDate.getTime(), timelineEnd.getTime());
+                  if (bookingEnd > bookingStart) {
+                    totalBookedTime += bookingEnd - bookingStart;
+                  }
+                });
+              }
+              const totalTime = timelineStart && timelineEnd ? timelineEnd.getTime() - timelineStart.getTime() : 1;
               const utilization = Math.round((totalBookedTime / totalTime) * 100);
 
               return (
@@ -2044,15 +2044,15 @@ function CalendarPageContent() {
                           key={i}
                           className={`border-r border-gray-100 ${
                             timelineZoom === 'day' && i === new Date().getHours() ? 'bg-[#06251c]/5' :
-                            timelineZoom === 'week' && isToday(daysInWeek[i]) ? 'bg-[#06251c]/5' :
-                            timelineZoom === 'month' && isToday(daysInMonth[i]) ? 'bg-[#06251c]/5' : ''
+                            timelineZoom === 'week' && daysInWeek[i] && isToday(daysInWeek[i]!) ? 'bg-[#06251c]/5' :
+                            timelineZoom === 'month' && daysInMonth[i] && isToday(daysInMonth[i]!) ? 'bg-[#06251c]/5' : ''
                           }`}
                         />
                       ))}
                     </div>
 
                     {/* Block bars */}
-                    {resourceBlocks.map((block) => {
+                    {timelineStart && timelineEnd && resourceBlocks.map((block) => {
                       const blockStart = Math.max(block.startDate.getTime(), timelineStart.getTime());
                       const blockEnd = Math.min(block.endDate.getTime(), timelineEnd.getTime());
 
@@ -2093,7 +2093,7 @@ function CalendarPageContent() {
                     })}
 
                     {/* Booking bars */}
-                    {resourceBookings.map((booking) => {
+                    {timelineStart && timelineEnd && resourceBookings.map((booking) => {
                       const bookingStart = Math.max(booking.startDate.getTime(), timelineStart.getTime());
                       const bookingEnd = Math.min(booking.endDate.getTime(), timelineEnd.getTime());
 
@@ -2102,12 +2102,12 @@ function CalendarPageContent() {
                       const startPercent = ((bookingStart - timelineStart.getTime()) / (timelineEnd.getTime() - timelineStart.getTime())) * 100;
                       const widthPercent = ((bookingEnd - bookingStart) / (timelineEnd.getTime() - timelineStart.getTime())) * 100;
 
-                      const colors = statusColors[booking.status] || statusColors['confirmed'];
+                      const colors = statusColors[booking.status] ?? statusColors['confirmed']!;
 
                       return (
                         <div
                           key={booking.id}
-                          className={`absolute top-2 z-20 flex h-[calc(100%-16px)] cursor-pointer items-center rounded-md border px-2 transition-shadow hover:shadow-md ${colors.bg} ${colors.border} ${
+                          className={`absolute top-2 z-20 flex h-[calc(100%-16px)] cursor-pointer items-center rounded-md border px-2 transition-shadow hover:shadow-md ${colors?.bg || ''} ${colors?.border || ''} ${
                             selectedBooking === booking.id ? 'ring-2 ring-[#06251c] shadow-lg' : ''
                           }`}
                           style={{
@@ -2116,14 +2116,14 @@ function CalendarPageContent() {
                             minWidth: '24px',
                           }}
                           onClick={() => handleBookingClick(booking.id)}
-                          onContextMenu={(e) => handleBookingContextMenu(e, booking.id)}
+                          onContextMenu={(e) => handleContextMenu(e, booking.id)}
                           draggable
                           onDragStart={(e) => handleDragStart(e, booking.id)}
                           title={`${booking.guestName} - ${booking.confirmationNumber}`}
                         >
                           <div className="flex items-center gap-1 overflow-hidden">
                             <GripVertical className="h-3 w-3 flex-shrink-0 text-gray-400" />
-                            <span className={`truncate text-xs font-medium ${colors.text}`}>
+                            <span className={`truncate text-xs font-medium ${colors?.text || ''}`}>
                               {booking.guestName}
                             </span>
                           </div>

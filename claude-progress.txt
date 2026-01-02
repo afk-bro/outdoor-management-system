@@ -4826,3 +4826,50 @@ Created `/admin/profile/page.tsx` with:
 - Uses localStorage for demo data persistence
 - Leverages existing role-based access control infrastructure
 - Role badges use color coding: Purple (Owner), Blue (Admin), Gray (Member)
+
+---
+
+## Session: January 2, 2026 (Continued)
+
+### Feature Verified: Partial Payment and Payment Plan Support with Balance Tracking
+
+#### Test Steps Verified:
+1. ✅ Settings > Payments shows deposit configuration
+2. ✅ Deposit can be configured as percentage (50%) or fixed amount
+3. ✅ Balance due days before check-in configurable (default: 7 days)
+4. ✅ Booking list shows "Deposit" badge for partial payments
+5. ✅ Booking list shows both total and paid amount in Amount column
+6. ✅ Booking detail panel shows:
+   - Payment Status: "Deposit Paid" badge
+   - Amount Paid: $110.00 (green)
+   - Balance Due: $110.00 (amber)
+   - Due By date calculated based on check-in and settings
+7. ✅ "Record Payment" button opens modal with:
+   - Booking summary (guest, total, paid, balance)
+   - Payment amount pre-filled with balance due
+   - Max payment validation
+   - Payment method options (Cash, Credit Card, Check, Bank Transfer)
+   - Optional notes field
+   - "Will mark as Paid in Full" info message
+8. ✅ After recording payment:
+   - Status updates to "Paid in Full"
+   - Amount Paid shows full amount
+   - Transaction History shows the payment record
+
+#### Code Changes Made:
+1. **src/lib/data/mock-data.ts**
+   - Added `paymentStatus` and `amountPaid` fields to bookings (BK-2024-003, BK-2024-007)
+   - Mike Wilson: $220 total, $110 paid (deposit)
+   - Robert Taylor: $500 total, $250 paid (deposit)
+
+2. **src/app/admin/bookings/page.tsx**
+   - Fixed booking data conversion to use `b.paymentStatus` and `b.amountPaid` from mock data
+   - Changed `amountPaid: b.totalAmount || 0` to `amountPaid: b.amountPaid ?? b.totalAmount ?? 0`
+
+### Tests Updated:
+- added_feature_list.json: Marked "Partial payment and payment plan support with balance tracking" as passing
+
+### Current Status:
+- **79/79 original tests passing** (100%)
+- **4/46 added tests passing** (~9%)
+- **83/125 total tests passing** (~66%)

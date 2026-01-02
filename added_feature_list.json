@@ -77,7 +77,7 @@
       "Step 14: Record manual payment for balance",
       "Step 15: Verify booking shows 'Paid in Full'"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

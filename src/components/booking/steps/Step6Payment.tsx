@@ -1,12 +1,36 @@
 'use client';
 
-import { useState } from 'react';
-import { CreditCard, Lock, AlertCircle, Check, Loader2, Info } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
 import { mockResources } from './Step3ResourceSelect';
 import { mockExtras } from './Step4Extras';
+
+// Helper to get deposit settings from localStorage
+function getDepositSettings() {
+  if (typeof window === 'undefined') {
+    return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
+  }
+
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        requireDeposit: parsed.requireDeposit ?? true,
+        depositType: parsed.depositType ?? 'percent',
+        depositPercent: parsed.depositPercent ?? 50,
+        depositFixedAmount: parsed.depositFixedAmount ?? 100,
+        balanceDueDays: parsed.balanceDueDays ?? 7,
+      };
+    }
+  } catch {
+    // Ignore errors
+  }
+  return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
+}
 
 interface Step6PaymentProps {
   config: OrganizationConfig;
@@ -29,6 +53,12 @@ export function Step6Payment({
   const [cardCvc, setCardCvc] = useState('');
   const [cardName, setCardName] = useState('');
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+  const [depositSettings, setDepositSettings] = useState(getDepositSettings);
+
+  // Load deposit settings on mount
+  useEffect(() => {
+    setDepositSettings(getDepositSettings());
+  }, []);
 
   // Get selected resource type
   const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
@@ -65,6 +95,31 @@ export function Step6Payment({
   const taxRate = 0.08; // 8% tax
   const taxes = subtotal * taxRate;
   const total = subtotal + taxes;
+
+  // Calculate deposit amount
+  const { requireDeposit, depositType, depositPercent, depositFixedAmount, balanceDueDays } = depositSettings;
+  let depositAmount = total; // Default to full amount if no deposit
+  if (requireDeposit) {
+    if (depositType === 'percent') {
+      depositAmount = total * (depositPercent / 100);
+    } else {
+      depositAmount = Math.min(depositFixedAmount, total);
+    }
+  }
+  const balanceDue = total - depositAmount;
+
+  // Calculate balance due date
+  const getBalanceDueDate = () => {
+    if (!bookingState.checkInDate) return null;
+    const checkInDate = new Date(bookingState.checkInDate);
+    const dueDate = new Date(checkInDate);
+    dueDate.setDate(dueDate.getDate() - balanceDueDays);
+    return dueDate;
+  };
+  const balanceDueDate = getBalanceDueDate();
+
+  // Determine what we're charging today
+  const amountToCharge = requireDeposit && balanceDue > 0 ? depositAmount : total;
 
   // Format card number with spaces
   const formatCardNumber = (value: string) => {
@@ -356,10 +411,35 @@ export function Step6Payment({
               ) : (
                 <>
                   <Lock className="h-5 w-5" />
-                  Pay ${total.toFixed(2)}
+                  {requireDeposit && balanceDue > 0
+                    ? `Pay Deposit $${amountToCharge.toFixed(2)}`
+                    : `Pay $${total.toFixed(2)}`}
                 </>
               )}
             </button>
+
+            {/* Balance Due Notice */}
+            {requireDeposit && balanceDue > 0.01 && (
+              <div className="mt-4 flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                <Calendar className="h-5 w-5 flex-shrink-0 text-blue-600" />
+                <div className="text-sm text-blue-800">
+                  <p className="font-medium">Remaining Balance</p>
+                  <p className="mt-1">
+                    ${balanceDue.toFixed(2)} will be due{' '}
+                    {balanceDueDays === 0
+                      ? 'at check-in'
+                      : balanceDueDate
+                      ? `by ${balanceDueDate.toLocaleDateString('en-US', {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}`
+                      : `${balanceDueDays} days before check-in`}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Security Note */}
             <p className="mt-4 text-center text-xs text-gray-500">
@@ -458,6 +538,27 @@ export function Step6Payment({
                   ${total.toFixed(2)}
                 </span>
               </div>
+
+              {/* Deposit Breakdown */}
+              {requireDeposit && balanceDue > 0.01 && (
+                <div className="mt-4 pt-3 border-t border-gray-200 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Deposit (Due Today)</span>
+                    <span className="font-semibold text-green-700">${depositAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">
+                      Balance Due{' '}
+                      {balanceDueDays === 0
+                        ? '(at check-in)'
+                        : balanceDueDate
+                        ? `(by ${balanceDueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`
+                        : ''}
+                    </span>
+                    <span className="text-gray-900">${balanceDue.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Guest Info Summary */}
