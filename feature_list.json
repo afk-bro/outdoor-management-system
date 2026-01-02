@@ -1157,7 +1157,7 @@
       "Step 8: Verify email contains calendar invite links",
       "Step 9: Click Google Calendar link and verify event data"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
