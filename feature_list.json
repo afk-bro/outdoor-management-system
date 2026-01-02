@@ -1298,7 +1298,7 @@
       "Step 9: Verify refund is processed for failed attempt",
       "Step 10: Verify calendar shows only one booking"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
