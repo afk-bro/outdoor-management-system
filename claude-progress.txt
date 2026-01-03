@@ -7641,3 +7641,78 @@ Created comprehensive guest management interface:
 - Demo data includes one blacklisted user and one VIP user
 - Blacklist scope can be org-specific or global
 - VIP preferences auto-populate from previous bookings
+
+---
+
+## Session 31: Pet Management Feature
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### Test #130: Pet management tracks pet details and vaccination records per booking (PASSING)
+- **Implementation Summary**:
+  - Created comprehensive pet-store.ts with:
+    - Pet settings management (allowed types, fees, policies, restrictions)
+    - Booking pets storage (pets per booking with fee calculation)
+    - Guest pet profiles (persisted across bookings)
+    - Validation utilities (weight limits, restricted breeds, vaccination)
+
+  - **Admin Settings (Pets Tab)**:
+    - Master toggle to enable/disable pet-friendly property
+    - Allowed pet types (dogs, cats, birds, other)
+    - Maximum pets per booking (1-5)
+    - Maximum pet weight limit
+    - Pet fee structure options:
+      - Per night (total)
+      - Flat fee (total)
+      - Per pet per night
+      - Per pet flat
+    - Vaccination requirement toggle
+    - Restricted breeds list with add/remove
+    - Pet policy text (displayed to guests)
+
+  - **Booking Wizard Integration (Step 5)**:
+    - "Bringing pets?" toggle in guest details
+    - Pet policy display when enabled
+    - Pet fee calculation and display
+    - Add pet form with:
+      - Pet name
+      - Pet type (select from allowed types)
+      - Breed (with restricted breeds warning)
+      - Weight (with max weight validation)
+      - Vaccination confirmation checkbox
+      - Additional notes
+    - Edit/remove pets functionality
+    - Maximum pets limit enforcement
+    - Auto-load saved pets from guest profile
+
+  - **Admin Booking Details**:
+    - BookingPetInfo component shows pet cards
+    - Displays pet name, breed, weight, type
+    - Vaccination status badge
+    - Pet fee total
+
+  - **Admin Bookings Filter**:
+    - "Has Pets" filter dropdown (All/Has Pets/No Pets)
+
+### Current Status:
+- **130 tests passing** out of 175 (74.3%)
+- **45 tests remaining**
+- Build verified successful
+
+### Files Modified:
+1. src/lib/data/pet-store.ts (new)
+2. src/app/admin/settings/page.tsx (Pets tab)
+3. src/components/booking/BookingWizard.tsx (BookingState with pets)
+4. src/components/booking/steps/Step5GuestDetails.tsx (PetSection)
+5. src/app/admin/bookings/page.tsx (BookingPetInfo, hasPets filter)
+6. feature_list.json (marked test as passing)
+
+### Next Steps for Future Sessions:
+1. Vehicle and trailer registration (Test #131)
+2. Emergency contacts per booking (Test #132)
+3. Security deposits and holds (Test #133)
+4. Split payments between guests (Test #134)
+5. Payment retry on failure (Test #135)
+
