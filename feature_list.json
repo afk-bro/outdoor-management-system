@@ -1926,7 +1926,7 @@
       "Step 13: Mark ticket resolved",
       "Step 14: Verify urgent tickets auto-create blocks"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

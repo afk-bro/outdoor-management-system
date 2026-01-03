@@ -35,6 +35,12 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  Wrench,
+  Camera,
+  ArrowUp,
+  ArrowDown,
+  Minus,
+  AlertTriangle,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { getTimezoneDisplay } from '@/lib/utils';
@@ -205,6 +211,27 @@ function CalendarPageContent() {
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [isCancellingBooking, setIsCancellingBooking] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Resource context menu state
+  const [resourceContextMenu, setResourceContextMenu] = useState<{
+    resourceId: string;
+    resourceName: string;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Maintenance issue modal state
+  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [maintenanceResource, setMaintenanceResource] = useState<{
+    resourceId: string;
+    resourceName: string;
+  } | null>(null);
+  const [maintenanceForm, setMaintenanceForm] = useState({
+    title: '',
+    description: '',
+    priority: 'medium' as 'low' | 'medium' | 'high' | 'urgent',
+  });
+  const [isSubmittingMaintenance, setIsSubmittingMaintenance] = useState(false);
 
   // Block error toast state
   const [blockError, setBlockError] = useState<{
@@ -1082,6 +1109,97 @@ function CalendarPageContent() {
     return orgResources.find(r => r.id === contextMenuBooking.resourceId);
   }, [contextMenuBooking]);
 
+  // Resource context menu handlers
+  const handleResourceContextMenu = useCallback((e: React.MouseEvent, resourceId: string, resourceName: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setResourceContextMenu({
+      resourceId,
+      resourceName,
+      x: e.clientX,
+      y: e.clientY,
+    });
+  }, []);
+
+  // Close resource context menu on click outside
+  useEffect(() => {
+    if (!resourceContextMenu) return;
+
+    const handleClick = () => setResourceContextMenu(null);
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setResourceContextMenu(null);
+    };
+
+    window.addEventListener('click', handleClick);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      window.removeEventListener('click', handleClick);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [resourceContextMenu]);
+
+  // Handle report maintenance issue
+  const handleReportMaintenanceIssue = useCallback(() => {
+    if (!resourceContextMenu) return;
+    // Store resource info before closing context menu
+    setMaintenanceResource({
+      resourceId: resourceContextMenu.resourceId,
+      resourceName: resourceContextMenu.resourceName,
+    });
+    setShowMaintenanceModal(true);
+    setResourceContextMenu(null);
+  }, [resourceContextMenu]);
+
+  // Submit maintenance ticket
+  const handleSubmitMaintenance = useCallback(async () => {
+    if (!maintenanceResource) return;
+    if (!maintenanceForm.title) return;
+
+    setIsSubmittingMaintenance(true);
+
+    // Get existing tickets or create empty array
+    const existingTickets = localStorage.getItem('oms-maintenance-tickets');
+    const tickets = existingTickets ? JSON.parse(existingTickets) : [];
+
+    // Create new ticket
+    const newTicket = {
+      id: `ticket-${Date.now()}`,
+      resourceId: maintenanceResource.resourceId,
+      resourceName: maintenanceResource.resourceName,
+      title: maintenanceForm.title,
+      description: maintenanceForm.description,
+      priority: maintenanceForm.priority,
+      status: 'open',
+      assignedTo: null,
+      assignedToName: null,
+      reportedBy: 'Admin User',
+      reportedAt: new Date().toISOString(),
+      resolvedAt: null,
+      photos: [],
+      notes: [],
+      hasBlock: maintenanceForm.priority === 'urgent', // Auto-create block for urgent tickets
+    };
+
+    // Add to tickets
+    tickets.unshift(newTicket);
+    localStorage.setItem('oms-maintenance-tickets', JSON.stringify(tickets));
+
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    setIsSubmittingMaintenance(false);
+    setShowMaintenanceModal(false);
+    setMaintenanceResource(null);
+    setMaintenanceForm({
+      title: '',
+      description: '',
+      priority: 'medium',
+    });
+
+    // Navigate to maintenance page
+    router.push('/admin/maintenance');
+  }, [maintenanceResource, maintenanceForm, router]);
+
   // Get booking data for cancel confirmation
   const cancellingBookingData = useMemo(() => {
     if (!cancellingBookingId) return null;
@@ -1398,14 +1516,19 @@ function CalendarPageContent() {
                     role="row"
                   >
                     {/* Resource name cell */}
-                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3" role="rowheader">
+                    <div
+                      className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3 cursor-context-menu hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700"
+                      role="rowheader"
+                      onContextMenu={(e) => handleResourceContextMenu(e, resource.id, resource.name)}
+                      title="Right-click for options"
+                    >
                       <div
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: resource.color }}
                       />
                       <div>
-                        <div className="text-sm font-medium text-gray-900">{resource.name}</div>
-                        <div className="text-xs text-gray-500">{resource.typeName}</div>
+                        <div className="text-sm font-medium text-gray-900 dark:text-white">{resource.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{resource.typeName}</div>
                       </div>
                     </div>
 
@@ -1628,14 +1751,19 @@ function CalendarPageContent() {
                     role="row"
                   >
                     {/* Resource name cell */}
-                    <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3" role="rowheader">
+                    <div
+                      className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-3 cursor-context-menu hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700"
+                      role="rowheader"
+                      onContextMenu={(e) => handleResourceContextMenu(e, resource.id, resource.name)}
+                      title="Right-click for options"
+                    >
                       <div
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: resource.color }}
                       />
                       <div>
-                        <div className="text-sm font-medium text-gray-900">{resource.name}</div>
-                        <div className="text-xs text-gray-500">{resource.typeName}</div>
+                        <div className="text-sm font-medium text-gray-900 dark:text-white">{resource.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{resource.typeName}</div>
                       </div>
                     </div>
 
@@ -1860,14 +1988,19 @@ function CalendarPageContent() {
                 role="row"
               >
                 {/* Resource name cell */}
-                <div className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-4" role="rowheader">
+                <div
+                  className="sticky left-0 z-10 flex items-center gap-2 border-r border-gray-200 bg-white px-3 py-4 cursor-context-menu hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700"
+                  role="rowheader"
+                  onContextMenu={(e) => handleResourceContextMenu(e, resource.id, resource.name)}
+                  title="Right-click for options"
+                >
                   <div
                     className="h-3 w-3 rounded-full"
                     style={{ backgroundColor: resource.color }}
                   />
                   <div>
-                    <div className="text-sm font-medium text-gray-900">{resource.name}</div>
-                    <div className="text-xs text-gray-500">{resource.typeName}</div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">{resource.name}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{resource.typeName}</div>
                   </div>
                 </div>
 
@@ -2136,15 +2269,20 @@ function CalendarPageContent() {
                   role="row"
                 >
                   {/* Resource name cell */}
-                  <div className="sticky left-0 z-10 flex items-center justify-between gap-2 border-r border-gray-200 bg-white px-3 py-3" role="rowheader">
+                  <div
+                    className="sticky left-0 z-10 flex items-center justify-between gap-2 border-r border-gray-200 bg-white px-3 py-3 cursor-context-menu hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700"
+                    role="rowheader"
+                    onContextMenu={(e) => handleResourceContextMenu(e, resource.id, resource.name)}
+                    title="Right-click for options"
+                  >
                     <div className="flex items-center gap-2">
                       <div
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: resource.color }}
                       />
                       <div>
-                        <div className="text-sm font-medium text-gray-900">{resource.name}</div>
-                        <div className="text-xs text-gray-500">{resource.typeName}</div>
+                        <div className="text-sm font-medium text-gray-900 dark:text-white">{resource.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{resource.typeName}</div>
                       </div>
                     </div>
                     {/* Utilization indicator */}
@@ -3379,6 +3517,213 @@ function CalendarPageContent() {
       )}
 
       {/* Block Error Toast */}
+      {/* Resource Context Menu */}
+      {resourceContextMenu && (
+        <div
+          className="fixed z-50 min-w-48 bg-white rounded-lg shadow-xl border border-gray-200 py-1 animate-in fade-in zoom-in-95 duration-150 dark:bg-gray-800 dark:border-gray-700"
+          style={{
+            left: Math.min(resourceContextMenu.x, window.innerWidth - 200),
+            top: Math.min(resourceContextMenu.y, window.innerHeight - 200),
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Resource Info Header */}
+          <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700">
+            <p className="font-medium text-sm text-gray-900 dark:text-white">{resourceContextMenu.resourceName}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Resource Options</p>
+          </div>
+
+          {/* Menu Items */}
+          <div className="py-1">
+            <button
+              onClick={handleReportMaintenanceIssue}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <Wrench className="h-4 w-4 text-orange-500" />
+              Report Maintenance Issue
+            </button>
+            <button
+              onClick={() => {
+                router.push(`/admin/resources/${resourceContextMenu.resourceId}`);
+                setResourceContextMenu(null);
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <Eye className="h-4 w-4 text-gray-500" />
+              View Resource
+            </button>
+            <button
+              onClick={() => {
+                router.push(`/admin/blocks?resource=${resourceContextMenu.resourceId}`);
+                setResourceContextMenu(null);
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <Ban className="h-4 w-4 text-gray-500" />
+              Manage Blocks
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Maintenance Issue Modal */}
+      {showMaintenanceModal && maintenanceResource && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => {
+              setShowMaintenanceModal(false);
+              setMaintenanceResource(null);
+              setMaintenanceForm({ title: '', description: '', priority: 'medium' });
+            }}
+          />
+
+          {/* Modal */}
+          <div className="relative w-full bg-white rounded-xl shadow-2xl sm:w-[500px] max-h-[90vh] overflow-y-auto m-4 dark:bg-gray-800">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
+                  <Wrench className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Report Maintenance Issue</h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{maintenanceResource.resourceName}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setShowMaintenanceModal(false);
+                  setMaintenanceResource(null);
+                  setMaintenanceForm({ title: '', description: '', priority: 'medium' });
+                }}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              {/* Issue Title */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Issue Title *
+                </label>
+                <input
+                  type="text"
+                  value={maintenanceForm.title}
+                  onChange={(e) => setMaintenanceForm(prev => ({ ...prev, title: e.target.value }))}
+                  placeholder="Brief description of the issue"
+                  className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-[#c8a75a] dark:focus:ring-[#c8a75a]"
+                />
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Description
+                </label>
+                <textarea
+                  value={maintenanceForm.description}
+                  onChange={(e) => setMaintenanceForm(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Detailed description of the issue..."
+                  rows={3}
+                  className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:focus:border-[#c8a75a] dark:focus:ring-[#c8a75a]"
+                />
+              </div>
+
+              {/* Priority */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Priority *
+                </label>
+                <div className="mt-2 grid grid-cols-4 gap-2">
+                  {(['low', 'medium', 'high', 'urgent'] as const).map(priority => {
+                    const priorityIcons = {
+                      low: ArrowDown,
+                      medium: Minus,
+                      high: ArrowUp,
+                      urgent: AlertTriangle,
+                    };
+                    const priorityLabels = {
+                      low: 'Low',
+                      medium: 'Medium',
+                      high: 'High',
+                      urgent: 'Urgent',
+                    };
+                    const Icon = priorityIcons[priority];
+                    return (
+                      <button
+                        key={priority}
+                        type="button"
+                        onClick={() => setMaintenanceForm(prev => ({ ...prev, priority }))}
+                        className={`flex flex-col items-center gap-1 rounded-lg border-2 p-2 transition-colors ${
+                          maintenanceForm.priority === priority
+                            ? 'border-[#06251c] bg-[#06251c]/5 dark:border-[#c8a75a] dark:bg-[#c8a75a]/10'
+                            : 'border-gray-200 hover:border-gray-300 dark:border-gray-600 dark:hover:border-gray-500'
+                        }`}
+                      >
+                        <Icon className={`h-4 w-4 ${maintenanceForm.priority === priority ? 'text-[#06251c] dark:text-[#c8a75a]' : 'text-gray-500'}`} />
+                        <span className={`text-xs font-medium ${maintenanceForm.priority === priority ? 'text-[#06251c] dark:text-[#c8a75a]' : 'text-gray-600 dark:text-gray-400'}`}>
+                          {priorityLabels[priority]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {maintenanceForm.priority === 'urgent' && (
+                  <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+                    Urgent tickets will automatically create a block on this resource
+                  </p>
+                )}
+              </div>
+
+              {/* Photo Upload Placeholder */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Photo (optional)
+                </label>
+                <div className="mt-2 flex items-center justify-center rounded-lg border-2 border-dashed border-gray-200 p-6 dark:border-gray-600">
+                  <div className="text-center">
+                    <Camera className="mx-auto h-8 w-8 text-gray-400" />
+                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Click to upload or drag and drop
+                    </p>
+                    <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                      PNG, JPG up to 10MB
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
+              <button
+                onClick={() => {
+                  setShowMaintenanceModal(false);
+                  setMaintenanceResource(null);
+                  setMaintenanceForm({ title: '', description: '', priority: 'medium' });
+                }}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSubmitMaintenance}
+                disabled={!maintenanceForm.title || isSubmittingMaintenance}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#c8a75a] dark:text-gray-900 dark:hover:bg-[#d4b86a]"
+              >
+                {isSubmittingMaintenance && <Loader2 className="h-4 w-4 animate-spin" />}
+                Submit Ticket
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {blockError && blockError.show && (
         <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-300">
           <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 shadow-lg" style={{ maxWidth: '400px' }}>

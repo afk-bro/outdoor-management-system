@@ -6265,3 +6265,85 @@ Completed 3 features in this session:
 1. Test #108: Maintenance request ticketing system
 2. Test #109: GDPR compliance tools for data protection
 3. Test #111: Guest check-in kiosk mode
+
+---
+
+## Session 18: Maintenance Request Ticketing System
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### Test #108: Maintenance request ticketing system for resource issues
+
+##### 1. Added Maintenance Navigation Item
+- Added Wrench icon import to layout.tsx
+- Added new "Maintenance" nav item with /admin/maintenance route
+- Positioned after Housekeeping in navigation order
+
+##### 2. Created Maintenance Tickets Page
+- Full-featured /admin/maintenance page with:
+  - Statistics cards (Open, In Progress, Resolved, Urgent counts)
+  - Search and filter functionality (status, priority)
+  - Ticket list with priority icons and status badges
+  - Create ticket modal with form validation
+  - Ticket detail modal with full management capabilities
+
+##### 3. Implemented Ticket Management Features
+- **Create tickets**: Resource selection, title, description, priority (Low/Medium/High/Urgent)
+- **View tickets**: Detailed modal with all ticket information
+- **Assign to staff**: Dropdown with mock staff members
+- **Status updates**: Open -> In Progress -> Resolved -> Closed workflow
+- **Notes**: Add timestamped notes to track progress
+- **Photo upload placeholder**: UI ready for file uploads
+- **Urgent ticket blocking**: Auto-creates block flag for urgent priorities
+
+##### 4. Added Resource Context Menu to Calendar
+- Added onContextMenu handler to resource name cells in all views:
+  - Month view
+  - Week view
+  - Day view
+  - Timeline view
+- Context menu options:
+  - Report Maintenance Issue (opens modal)
+  - View Resource (navigates to resource page)
+  - Manage Blocks (navigates to blocks page)
+
+##### 5. Implemented Maintenance Modal from Calendar
+- Resource context menu state management
+- Maintenance resource state (stores selected resource)
+- Maintenance form state (title, description, priority)
+- Form with priority selector (visual buttons)
+- Photo upload placeholder
+- Submit handler that:
+  - Creates ticket in localStorage
+  - Navigates to /admin/maintenance after creation
+
+##### 6. Added Supporting Icons
+- Imported: Wrench, Camera, ArrowUp, ArrowDown, Minus, AlertTriangle
+- Used for priority indicators and maintenance UI
+
+### Files Created:
+- src/app/admin/maintenance/page.tsx - Full maintenance ticketing page
+
+### Files Modified:
+- src/app/admin/layout.tsx - Added Maintenance nav item
+- src/app/admin/calendar/page.tsx - Added resource context menu and maintenance modal
+- feature_list.json - Marked test #108 as passing
+
+### Current Status:
+- **106/175 tests passing** (~61%)
+- Test #108: Maintenance request ticketing system - COMPLETE
+
+### Implementation Details:
+- Tickets stored in localStorage (oms-maintenance-tickets)
+- Mock staff members for assignment
+- Priority levels: Low, Medium, High, Urgent
+- Status workflow: Open -> In Progress -> Resolved -> Closed
+- Urgent tickets automatically flag hasBlock: true
+- Full dark mode support
+
+### Next Steps for Future Sessions:
+1. Test #107: GDPR compliance tools for data protection
+2. Test #109: Late checkout and early check-in pricing
+3. Test #110: Guest check-in kiosk mode
