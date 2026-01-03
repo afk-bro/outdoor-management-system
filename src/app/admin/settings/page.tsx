@@ -68,6 +68,8 @@ import {
   Activity,
   Play,
   RotateCcw,
+  Sun,
+  CloudSnow,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -96,6 +98,7 @@ const tabs = [
   { id: 'privacy', name: 'Privacy', icon: Shield },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
   { id: 'gift-cards', name: 'Gift Cards', icon: CreditCard },
+  { id: 'seasons', name: 'Seasons', icon: Sun },
 ];
 
 // Mock organization settings
@@ -459,6 +462,70 @@ Thank you for choosing our campground!`,
   giftCardMinValue: 25,
   giftCardMaxValue: 500,
   giftCardCodePrefix: 'GC-',
+
+  // Seasons Configuration
+  seasonsEnabled: true,
+  seasons: [
+    {
+      id: '1',
+      name: 'Peak Season',
+      startMonth: 6,
+      startDay: 1,
+      endMonth: 8,
+      endDay: 31,
+      priceMultiplier: 1.5,
+      capacityAdjustment: 0,
+      color: '#ef4444',
+      enabled: true
+    },
+    {
+      id: '2',
+      name: 'Off Season',
+      startMonth: 11,
+      startDay: 1,
+      endMonth: 3,
+      endDay: 31,
+      priceMultiplier: 0.8,
+      capacityAdjustment: -20,
+      color: '#3b82f6',
+      enabled: true
+    },
+    {
+      id: '3',
+      name: 'Shoulder Season',
+      startMonth: 4,
+      startDay: 1,
+      endMonth: 5,
+      endDay: 31,
+      priceMultiplier: 1.0,
+      capacityAdjustment: 0,
+      color: '#f59e0b',
+      enabled: true
+    },
+    {
+      id: '4',
+      name: 'Fall Season',
+      startMonth: 9,
+      startDay: 1,
+      endMonth: 10,
+      endDay: 31,
+      priceMultiplier: 1.1,
+      capacityAdjustment: 0,
+      color: '#d97706',
+      enabled: true
+    },
+  ] as Array<{
+    id: string;
+    name: string;
+    startMonth: number;
+    startDay: number;
+    endMonth: number;
+    endDay: number;
+    priceMultiplier: number;
+    capacityAdjustment: number;
+    color: string;
+    enabled: boolean
+  }>,
 };
 
 type SettingsType = typeof initialSettings;
@@ -5892,6 +5959,352 @@ export default function SettingsPage() {
                           <li>• <strong>Balance Tracking:</strong> Remaining balance shown to guests during checkout</li>
                           <li>• <strong>Expiration:</strong> Cards expire after the configured number of days</li>
                           <li>• <strong>Email Delivery:</strong> Optional - send gift card code to recipient via email</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Seasons Tab */}
+          {activeTab === 'seasons' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Seasons Configuration</h2>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={settings.seasonsEnabled}
+                    onChange={(e) => handleChange('seasonsEnabled', e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Enable Seasonal Pricing</span>
+                </label>
+              </div>
+
+              {settings.seasonsEnabled && (
+                <div className="space-y-6">
+                  {/* Season List */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Defined Seasons</h3>
+                      <button
+                        onClick={() => {
+                          const newSeason = {
+                            id: Date.now().toString(),
+                            name: 'New Season',
+                            startMonth: 1,
+                            startDay: 1,
+                            endMonth: 12,
+                            endDay: 31,
+                            priceMultiplier: 1.0,
+                            capacityAdjustment: 0,
+                            color: '#22c55e',
+                            enabled: true
+                          };
+                          setSettings(prev => ({
+                            ...prev,
+                            seasons: [...prev.seasons, newSeason],
+                          }));
+                          toast.success('New season added');
+                        }}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm bg-[#06251c] text-white rounded-lg hover:bg-[#06251c]/90"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add Season
+                      </button>
+                    </div>
+
+                    <div className="space-y-4">
+                      {settings.seasons.map((season) => (
+                        <div
+                          key={season.id}
+                          className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg"
+                        >
+                          <div className="flex items-start justify-between mb-4">
+                            <div className="flex items-center gap-3">
+                              <div
+                                className="w-4 h-4 rounded-full"
+                                style={{ backgroundColor: season.color }}
+                              />
+                              <input
+                                type="text"
+                                value={season.name}
+                                onChange={(e) => {
+                                  setSettings(prev => ({
+                                    ...prev,
+                                    seasons: prev.seasons.map(s =>
+                                      s.id === season.id ? { ...s, name: e.target.value } : s
+                                    ),
+                                  }));
+                                }}
+                                className="font-medium text-gray-900 dark:text-gray-100 bg-transparent border-none focus:ring-0 p-0"
+                              />
+                              <label className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={season.enabled}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, enabled: e.target.checked } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                                />
+                                <span className="text-xs text-gray-500 dark:text-gray-400">Active</span>
+                              </label>
+                            </div>
+                            <button
+                              onClick={() => {
+                                if (confirm('Delete this season?')) {
+                                  setSettings(prev => ({
+                                    ...prev,
+                                    seasons: prev.seasons.filter(s => s.id !== season.id),
+                                  }));
+                                  toast.success('Season deleted');
+                                }
+                              }}
+                              className="text-red-500 hover:text-red-700"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {/* Date Range */}
+                            <div>
+                              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                                Start Date
+                              </label>
+                              <div className="flex gap-2">
+                                <select
+                                  value={season.startMonth}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, startMonth: parseInt(e.target.value) } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="flex-1 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm"
+                                >
+                                  {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((month, idx) => (
+                                    <option key={idx} value={idx + 1}>{month}</option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="31"
+                                  value={season.startDay}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, startDay: parseInt(e.target.value) || 1 } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="w-16 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                                End Date
+                              </label>
+                              <div className="flex gap-2">
+                                <select
+                                  value={season.endMonth}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, endMonth: parseInt(e.target.value) } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="flex-1 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm"
+                                >
+                                  {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((month, idx) => (
+                                    <option key={idx} value={idx + 1}>{month}</option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="31"
+                                  value={season.endDay}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, endDay: parseInt(e.target.value) || 1 } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="w-16 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm"
+                                />
+                              </div>
+                            </div>
+
+                            {/* Price Multiplier */}
+                            <div>
+                              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                                Price Multiplier
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min="0.1"
+                                  max="10"
+                                  step="0.1"
+                                  value={season.priceMultiplier}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, priceMultiplier: parseFloat(e.target.value) || 1 } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="w-20 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm"
+                                />
+                                <span className="text-sm text-gray-500">
+                                  ({season.priceMultiplier > 1 ? '+' : ''}{((season.priceMultiplier - 1) * 100).toFixed(0)}%)
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Capacity Adjustment */}
+                            <div>
+                              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
+                                Capacity Adjustment
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min="-100"
+                                  max="100"
+                                  step="5"
+                                  value={season.capacityAdjustment}
+                                  onChange={(e) => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      seasons: prev.seasons.map(s =>
+                                        s.id === season.id ? { ...s, capacityAdjustment: parseInt(e.target.value) || 0 } : s
+                                      ),
+                                    }));
+                                  }}
+                                  className="w-20 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm"
+                                />
+                                <span className="text-sm text-gray-500">%</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Color Picker */}
+                          <div className="mt-4 flex items-center gap-4">
+                            <label className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                              Calendar Color:
+                            </label>
+                            <input
+                              type="color"
+                              value={season.color}
+                              onChange={(e) => {
+                                setSettings(prev => ({
+                                  ...prev,
+                                  seasons: prev.seasons.map(s =>
+                                    s.id === season.id ? { ...s, color: e.target.value } : s
+                                  ),
+                                }));
+                              }}
+                              className="w-8 h-8 rounded cursor-pointer"
+                            />
+                            <div
+                              className="px-3 py-1 rounded-full text-xs font-medium text-white"
+                              style={{ backgroundColor: season.color }}
+                            >
+                              {season.name}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+
+                      {settings.seasons.length === 0 && (
+                        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                          <CloudSnow className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No seasons defined. Add a season to configure seasonal pricing.</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Season Calendar Preview */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">Annual Season Overview</h3>
+                    <div className="grid grid-cols-12 gap-1">
+                      {['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((month, idx) => {
+                        // Find which season this month belongs to
+                        const activeSeason = settings.seasons.find(s => {
+                          if (!s.enabled) return false;
+                          const monthNum = idx + 1;
+                          // Handle wrap-around (e.g., Nov-Mar)
+                          if (s.startMonth <= s.endMonth) {
+                            return monthNum >= s.startMonth && monthNum <= s.endMonth;
+                          } else {
+                            return monthNum >= s.startMonth || monthNum <= s.endMonth;
+                          }
+                        });
+                        return (
+                          <div
+                            key={idx}
+                            className="text-center py-3 rounded text-xs font-medium"
+                            style={{
+                              backgroundColor: activeSeason?.color || '#e5e7eb',
+                              color: activeSeason ? '#fff' : '#6b7280'
+                            }}
+                            title={activeSeason?.name || 'No season'}
+                          >
+                            {month}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      {settings.seasons.filter(s => s.enabled).map(season => (
+                        <div key={season.id} className="flex items-center gap-2 text-xs">
+                          <div
+                            className="w-3 h-3 rounded"
+                            style={{ backgroundColor: season.color }}
+                          />
+                          <span className="text-gray-600 dark:text-gray-400">
+                            {season.name} ({season.priceMultiplier}x)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Info Box */}
+                  <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4">
+                    <div className="flex gap-3">
+                      <Sun className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                      <div className="text-sm text-amber-800 dark:text-amber-300">
+                        <p className="font-medium mb-1">Seasonal Pricing Features</p>
+                        <ul className="space-y-1 text-amber-700 dark:text-amber-400">
+                          <li>• <strong>Price Multiplier:</strong> Automatically adjusts base prices during defined seasons (e.g., 1.5x = 50% increase)</li>
+                          <li>• <strong>Capacity Adjustment:</strong> Reduce or increase available capacity during specific seasons</li>
+                          <li>• <strong>Calendar Display:</strong> Seasonal indicators shown on the booking calendar</li>
+                          <li>• <strong>Resource Override:</strong> Individual resources can override seasonal pricing in their settings</li>
+                          <li>• <strong>Stacking:</strong> Seasonal pricing combines with other modifiers (weekend rates, length-of-stay discounts)</li>
                         </ul>
                       </div>
                     </div>

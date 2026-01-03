@@ -61,6 +61,54 @@ const statusColors: Record<string, { bg: string; text: string; border: string }>
   checked_in_online: { bg: 'bg-teal-100', text: 'text-teal-800', border: 'border-teal-300' },
 };
 
+// Season configuration for calendar indicators
+interface Season {
+  id: string;
+  name: string;
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+  priceMultiplier: number;
+  color: string;
+}
+
+const seasons: Season[] = [
+  { id: '1', name: 'Peak Season', startMonth: 6, startDay: 1, endMonth: 8, endDay: 31, priceMultiplier: 1.5, color: '#ef4444' },
+  { id: '2', name: 'Off Season', startMonth: 11, startDay: 1, endMonth: 3, endDay: 31, priceMultiplier: 0.8, color: '#3b82f6' },
+  { id: '3', name: 'Shoulder Season', startMonth: 4, startDay: 1, endMonth: 5, endDay: 31, priceMultiplier: 1.0, color: '#f59e0b' },
+  { id: '4', name: 'Fall Season', startMonth: 9, startDay: 1, endMonth: 10, endDay: 31, priceMultiplier: 1.1, color: '#d97706' },
+];
+
+// Get the season for a given date
+function getSeasonForDate(date: Date): Season | null {
+  const month = date.getMonth() + 1; // JavaScript months are 0-indexed
+  const day = date.getDate();
+
+  for (const season of seasons) {
+    // Handle wrap-around seasons (e.g., Nov-Mar)
+    if (season.startMonth <= season.endMonth) {
+      // Normal range (e.g., Jun-Aug)
+      if (
+        (month > season.startMonth || (month === season.startMonth && day >= season.startDay)) &&
+        (month < season.endMonth || (month === season.endMonth && day <= season.endDay))
+      ) {
+        return season;
+      }
+    } else {
+      // Wrap-around range (e.g., Nov-Mar)
+      if (
+        (month > season.startMonth || (month === season.startMonth && day >= season.startDay)) ||
+        (month < season.endMonth || (month === season.endMonth && day <= season.endDay))
+      ) {
+        return season;
+      }
+    }
+  }
+
+  return null;
+}
+
 function CalendarPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1476,15 +1524,24 @@ function CalendarPageContent() {
                   const dayOfWeek = day.toLocaleDateString('en-US', { weekday: 'short' });
                   const dayNum = day.getDate();
                   const today = isToday(day);
+                  const season = getSeasonForDate(day);
 
                   return (
                     <div
                       key={index}
-                      className={`border-r border-gray-100 px-1 py-2 text-center ${
+                      className={`border-r border-gray-100 px-1 py-2 text-center relative ${
                         today ? 'bg-[#06251c]/5' : ''
                       }`}
+                      title={season ? `${season.name} (${season.priceMultiplier}x)` : undefined}
                     >
-                      <div className="text-xs text-gray-500">{dayOfWeek}</div>
+                      {/* Season indicator bar at top */}
+                      {season && (
+                        <div
+                          className="absolute top-0 left-0 right-0 h-1"
+                          style={{ backgroundColor: season.color }}
+                        />
+                      )}
+                      <div className="text-xs text-gray-500 mt-1">{dayOfWeek}</div>
                       <div
                         className={`text-sm font-medium ${
                           today
@@ -1710,15 +1767,24 @@ function CalendarPageContent() {
                   const dayNum = day.getDate();
                   const monthName = day.toLocaleDateString('en-US', { month: 'short' });
                   const today = isToday(day);
+                  const season = getSeasonForDate(day);
 
                   return (
                     <div
                       key={index}
-                      className={`border-r border-gray-100 px-2 py-2 text-center ${
+                      className={`border-r border-gray-100 px-2 py-2 text-center relative ${
                         today ? 'bg-[#06251c]/5' : ''
                       }`}
+                      title={season ? `${season.name} (${season.priceMultiplier}x)` : undefined}
                     >
-                      <div className="text-xs text-gray-500">{dayOfWeek}</div>
+                      {/* Season indicator bar at top */}
+                      {season && (
+                        <div
+                          className="absolute top-0 left-0 right-0 h-1"
+                          style={{ backgroundColor: season.color }}
+                        />
+                      )}
+                      <div className="text-xs text-gray-500 mt-1">{dayOfWeek}</div>
                       <div
                         className={`text-sm font-medium ${
                           today
@@ -1729,6 +1795,15 @@ function CalendarPageContent() {
                         {dayNum}
                       </div>
                       <div className="text-xs text-gray-400">{monthName}</div>
+                      {/* Season badge for weekly view */}
+                      {season && (
+                        <div
+                          className="mt-1 text-[9px] font-medium px-1 py-0.5 rounded mx-auto max-w-full truncate"
+                          style={{ backgroundColor: season.color + '20', color: season.color }}
+                        >
+                          {season.priceMultiplier > 1 ? '+' : ''}{((season.priceMultiplier - 1) * 100).toFixed(0)}%
+                        </div>
+                      )}
                     </div>
                   );
                 })}

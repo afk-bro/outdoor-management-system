@@ -41,6 +41,7 @@ import {
   Calendar,
   Copy,
   Link2,
+  Sun,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
@@ -197,6 +198,13 @@ interface Amenity {
   enabled: boolean;
 }
 
+interface SeasonPriceOverride {
+  seasonId: string;
+  seasonName: string;
+  overrideEnabled: boolean;
+  customMultiplier?: number;
+}
+
 interface Resource {
   id: string;
   name: string;
@@ -210,6 +218,7 @@ interface Resource {
   sortOrder: number;
   photos?: ResourcePhoto[];
   amenities?: string[]; // Array of amenity IDs
+  seasonPriceOverrides?: SeasonPriceOverride[]; // Override seasonal pricing per resource
 }
 
 // CSV Import types
@@ -1177,7 +1186,28 @@ function ResourceFormModal({
   resourceTypes: { id: string; name: string; icon: string; color: string }[];
 }) {
   const isEdit = !!resource;
-  const [activeTab, setActiveTab] = useState<'details' | 'photos' | 'amenities'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'photos' | 'amenities' | 'seasons'>('details');
+
+  // Default seasons from settings (in production, these would come from the org settings context)
+  const defaultSeasons = [
+    { id: '1', name: 'Peak Season', priceMultiplier: 1.5 },
+    { id: '2', name: 'Off Season', priceMultiplier: 0.8 },
+    { id: '3', name: 'Shoulder Season', priceMultiplier: 1.0 },
+    { id: '4', name: 'Fall Season', priceMultiplier: 1.1 },
+  ];
+
+  const getInitialSeasonOverrides = (): SeasonPriceOverride[] => {
+    if (resource?.seasonPriceOverrides && resource.seasonPriceOverrides.length > 0) {
+      return resource.seasonPriceOverrides;
+    }
+    // Initialize with default seasons (no overrides enabled)
+    return defaultSeasons.map(s => ({
+      seasonId: s.id,
+      seasonName: s.name,
+      overrideEnabled: false,
+      customMultiplier: s.priceMultiplier,
+    }));
+  };
 
   const [formData, setFormData] = useState({
     name: resource?.name || '',
@@ -1189,6 +1219,8 @@ function ResourceFormModal({
     attributes: resource?.attributes || {},
     isActive: resource?.isActive ?? true,
   });
+
+  const [seasonOverrides, setSeasonOverrides] = useState<SeasonPriceOverride[]>(getInitialSeasonOverrides());
 
   // Get sample photos for this resource
   const getInitialPhotos = (): ResourcePhoto[] => {
@@ -1255,9 +1287,10 @@ function ResourceFormModal({
         ...formData,
         photos: photos,
         amenities: selectedAmenities,
+        seasonPriceOverrides: seasonOverrides.filter(s => s.overrideEnabled),
       });
     } else {
-      onSave({ ...formData, photos: photos, amenities: selectedAmenities });
+      onSave({ ...formData, photos: photos, amenities: selectedAmenities, seasonPriceOverrides: seasonOverrides.filter(s => s.overrideEnabled) });
     }
     toast.success(isEdit ? 'Resource updated successfully' : 'Resource created successfully');
   };
@@ -1423,6 +1456,23 @@ function ResourceFormModal({
                 {selectedAmenities.length > 0 && (
                   <span className="bg-gray-200 text-gray-600 text-xs px-1.5 py-0.5 rounded-full">
                     {selectedAmenities.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('seasons')}
+                className={`pb-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
+                  activeTab === 'seasons'
+                    ? 'border-[#06251c] text-[#06251c]'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                <Sun className="h-4 w-4" />
+                Seasons
+                {seasonOverrides.filter(s => s.overrideEnabled).length > 0 && (
+                  <span className="bg-amber-200 text-amber-700 text-xs px-1.5 py-0.5 rounded-full">
+                    {seasonOverrides.filter(s => s.overrideEnabled).length}
                   </span>
                 )}
               </button>
@@ -1767,6 +1817,103 @@ function ResourceFormModal({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Seasons Tab */}
+          {activeTab === 'seasons' && (
+            <div className="px-6 py-4 max-h-[60vh] overflow-y-auto">
+              <div className="mb-4">
+                <h3 className="font-medium text-gray-900">Seasonal Pricing Overrides</h3>
+                <p className="text-sm text-gray-500">
+                  Override the default seasonal pricing for this specific resource. When not overridden, the organization&apos;s default seasonal rates apply.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {seasonOverrides.map((season) => {
+                  const defaultSeason = defaultSeasons.find(s => s.id === season.seasonId);
+                  const defaultMultiplier = defaultSeason?.priceMultiplier || 1;
+
+                  return (
+                    <div
+                      key={season.seasonId}
+                      className={`p-4 rounded-lg border-2 transition-all ${
+                        season.overrideEnabled
+                          ? 'border-amber-300 bg-amber-50'
+                          : 'border-gray-200 bg-gray-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                          <Sun className={`h-5 w-5 ${season.overrideEnabled ? 'text-amber-600' : 'text-gray-400'}`} />
+                          <span className="font-medium text-gray-900">{season.seasonName}</span>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">
+                            Default: {defaultMultiplier}x ({defaultMultiplier > 1 ? '+' : ''}{((defaultMultiplier - 1) * 100).toFixed(0)}%)
+                          </span>
+                        </div>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={season.overrideEnabled}
+                            onChange={(e) => {
+                              setSeasonOverrides(prev =>
+                                prev.map(s =>
+                                  s.seasonId === season.seasonId
+                                    ? { ...s, overrideEnabled: e.target.checked }
+                                    : s
+                                )
+                              );
+                            }}
+                            className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                          />
+                          <span className="text-sm text-gray-600">Override</span>
+                        </label>
+                      </div>
+
+                      {season.overrideEnabled && (
+                        <div className="mt-3 pt-3 border-t border-amber-200">
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Custom Price Multiplier for This Resource
+                          </label>
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="number"
+                              min="0.1"
+                              max="10"
+                              step="0.1"
+                              value={season.customMultiplier || 1}
+                              onChange={(e) => {
+                                setSeasonOverrides(prev =>
+                                  prev.map(s =>
+                                    s.seasonId === season.seasonId
+                                      ? { ...s, customMultiplier: parseFloat(e.target.value) || 1 }
+                                      : s
+                                  )
+                                );
+                              }}
+                              className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                            />
+                            <span className="text-sm text-gray-600">
+                              = {((season.customMultiplier || 1) > 1 ? '+' : '')}{(((season.customMultiplier || 1) - 1) * 100).toFixed(0)}% from base price
+                            </span>
+                          </div>
+                          <div className="mt-2 text-xs text-amber-700">
+                            <strong>Preview:</strong> ${formData.basePrice}/night → ${(formData.basePrice * (season.customMultiplier || 1)).toFixed(2)}/night during {season.seasonName}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <p className="text-sm text-blue-800">
+                  <strong>Note:</strong> Seasonal pricing is calculated on top of the base price. A multiplier of 1.5x means the price is 50% higher during that season.
+                  Overrides only affect this resource — other resources will use the organization&apos;s default seasonal rates.
+                </p>
+              </div>
             </div>
           )}
 

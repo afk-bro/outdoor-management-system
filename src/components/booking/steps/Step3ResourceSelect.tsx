@@ -52,6 +52,69 @@ const amenityIconMap: Record<string, React.ComponentType<{ className?: string }>
 // Group discount percentage for booking 3+ resources
 const GROUP_DISCOUNT_PERCENT = 10;
 
+// Season configuration - in production, this would come from org settings
+interface Season {
+  id: string;
+  name: string;
+  startMonth: number;
+  startDay: number;
+  endMonth: number;
+  endDay: number;
+  priceMultiplier: number;
+  enabled: boolean;
+  color: string;
+}
+
+const defaultSeasons: Season[] = [
+  { id: '1', name: 'Peak Season', startMonth: 6, startDay: 1, endMonth: 8, endDay: 31, priceMultiplier: 1.5, enabled: true, color: '#ef4444' },
+  { id: '2', name: 'Off Season', startMonth: 11, startDay: 1, endMonth: 3, endDay: 31, priceMultiplier: 0.8, enabled: true, color: '#3b82f6' },
+  { id: '3', name: 'Shoulder Season', startMonth: 4, startDay: 1, endMonth: 5, endDay: 31, priceMultiplier: 1.0, enabled: true, color: '#f59e0b' },
+  { id: '4', name: 'Fall Season', startMonth: 9, startDay: 1, endMonth: 10, endDay: 31, priceMultiplier: 1.1, enabled: true, color: '#d97706' },
+];
+
+// Get the season for a given date
+function getSeasonForDate(date: Date): Season | null {
+  const month = date.getMonth() + 1; // JavaScript months are 0-indexed
+  const day = date.getDate();
+
+  for (const season of defaultSeasons) {
+    if (!season.enabled) continue;
+
+    // Handle wrap-around seasons (e.g., Nov-Mar)
+    if (season.startMonth <= season.endMonth) {
+      // Normal range (e.g., Jun-Aug)
+      if (
+        (month > season.startMonth || (month === season.startMonth && day >= season.startDay)) &&
+        (month < season.endMonth || (month === season.endMonth && day <= season.endDay))
+      ) {
+        return season;
+      }
+    } else {
+      // Wrap-around range (e.g., Nov-Mar)
+      if (
+        (month > season.startMonth || (month === season.startMonth && day >= season.startDay)) ||
+        (month < season.endMonth || (month === season.endMonth && day <= season.endDay))
+      ) {
+        return season;
+      }
+    }
+  }
+
+  return null;
+}
+
+// Calculate seasonal price adjustment for a date range
+function calculateSeasonalPrice(basePrice: number, checkIn: Date, _checkOut: Date): { adjustedPrice: number; season: Season | null; appliedMultiplier: number } {
+  // For simplicity, use the check-in date to determine the season
+  // In production, you might want to calculate per-night pricing for stays crossing seasons
+  // The _checkOut parameter is reserved for future enhancement to handle season-crossing stays
+  const season = getSeasonForDate(checkIn);
+  const multiplier = season?.priceMultiplier || 1.0;
+  const adjustedPrice = basePrice * multiplier;
+
+  return { adjustedPrice, season, appliedMultiplier: multiplier };
+}
+
 // Mock resources for each resource type - in production, this would come from the API
 // filtered by availability for the selected dates
 const mockResources = [
@@ -423,12 +486,27 @@ export function Step3ResourceSelect({
       )
     : 1;
 
-  // Calculate price for a resource
+  // Get current season based on check-in date
+  const checkInDate = bookingState.checkInDate ? new Date(bookingState.checkInDate) : new Date();
+  const checkOutDate = bookingState.checkOutDate ? new Date(bookingState.checkOutDate) : new Date();
+  const currentSeason = getSeasonForDate(checkInDate);
+
+  // Calculate price for a resource with seasonal pricing
   const calculatePrice = (basePrice: number) => {
-    const subtotal = basePrice * nights;
+    const { adjustedPrice, season, appliedMultiplier } = calculateSeasonalPrice(basePrice, checkInDate, checkOutDate);
+    const subtotal = adjustedPrice * nights;
     const tax = subtotal * 0.08; // 8% tax
     const total = subtotal + tax;
-    return { subtotal, tax, total, perNight: basePrice };
+    return {
+      subtotal,
+      tax,
+      total,
+      perNight: adjustedPrice,
+      basePerNight: basePrice,
+      season,
+      seasonMultiplier: appliedMultiplier,
+      hasSeasonalPricing: appliedMultiplier !== 1.0
+    };
   };
 
   // Handle resource selection (single mode)
@@ -457,14 +535,17 @@ export function Step3ResourceSelect({
     }
   };
 
-  // Calculate combined pricing for group booking
+  // Calculate combined pricing for group booking with seasonal pricing
   const calculateGroupPricing = () => {
     const selectedIds = bookingState.selectedResourceIds || [];
     const selectedResources = availableResources.filter(r => selectedIds.includes(r.id));
 
     let subtotal = 0;
+    let baseSubtotal = 0;
     selectedResources.forEach(resource => {
-      subtotal += resource.basePrice * nights;
+      const { adjustedPrice } = calculateSeasonalPrice(resource.basePrice, checkInDate, checkOutDate);
+      subtotal += adjustedPrice * nights;
+      baseSubtotal += resource.basePrice * nights;
     });
 
     const tax = subtotal * 0.08;
@@ -474,12 +555,15 @@ export function Step3ResourceSelect({
 
     return {
       subtotal,
+      baseSubtotal,
       tax,
       discountAmount,
       hasGroupDiscount,
       total,
       resourceCount: selectedResources.length,
       totalCapacity: selectedResources.reduce((sum, r) => sum + r.capacity, 0),
+      season: currentSeason,
+      hasSeasonalPricing: currentSeason !== null && currentSeason.priceMultiplier !== 1.0,
     };
   };
 
@@ -1064,12 +1148,25 @@ export function Step3ResourceSelect({
 
                   {/* Pricing */}
                   <div className="mt-4 border-t border-gray-100 dark:border-gray-700 pt-4">
+                    {/* Seasonal pricing indicator */}
+                    {pricing.hasSeasonalPricing && pricing.season && (
+                      <div
+                        className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+                        style={{ backgroundColor: pricing.season.color + '20', color: pricing.season.color }}
+                      >
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: pricing.season.color }} />
+                        {pricing.season.name} ({pricing.seasonMultiplier > 1 ? '+' : ''}{((pricing.seasonMultiplier - 1) * 100).toFixed(0)}%)
+                      </div>
+                    )}
                     <div className="flex items-baseline justify-between">
                       <div>
                         <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                          ${pricing.perNight}
+                          ${pricing.perNight.toFixed(0)}
                         </span>
                         <span className="text-sm text-gray-500 dark:text-gray-400">/night</span>
+                        {pricing.hasSeasonalPricing && (
+                          <span className="ml-1 text-xs text-gray-400 line-through">${pricing.basePerNight}</span>
+                        )}
                       </div>
                       <div className="text-right">
                         <span className="text-sm font-medium text-gray-900 dark:text-white">
@@ -1379,12 +1476,25 @@ export function Step3ResourceSelect({
 
                 {/* Pricing */}
                 <div className="mt-4 border-t border-gray-100 dark:border-gray-700 pt-4">
+                  {/* Seasonal pricing indicator */}
+                  {pricing.hasSeasonalPricing && pricing.season && (
+                    <div
+                      className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
+                      style={{ backgroundColor: pricing.season.color + '20', color: pricing.season.color }}
+                    >
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: pricing.season.color }} />
+                      {pricing.season.name} ({pricing.seasonMultiplier > 1 ? '+' : ''}{((pricing.seasonMultiplier - 1) * 100).toFixed(0)}%)
+                    </div>
+                  )}
                   <div className="flex items-baseline justify-between">
                     <div>
                       <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                        ${pricing.perNight}
+                        ${pricing.perNight.toFixed(0)}
                       </span>
                       <span className="text-sm text-gray-500 dark:text-gray-400">/night</span>
+                      {pricing.hasSeasonalPricing && (
+                        <span className="ml-1 text-xs text-gray-400 line-through">${pricing.basePerNight}</span>
+                      )}
                     </div>
                     <div className="text-right">
                       <span className="text-sm font-medium text-gray-900 dark:text-white">
@@ -1398,8 +1508,20 @@ export function Step3ResourceSelect({
                 {/* Price Breakdown (shown on selection) */}
                 {isSelected && (
                   <div className="mt-3 space-y-1 border-t border-gray-100 dark:border-gray-700 pt-3 text-xs text-gray-500 dark:text-gray-400">
+                    {pricing.hasSeasonalPricing && pricing.season && (
+                      <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                        <span>Base price</span>
+                        <span>${pricing.basePerNight}/night</span>
+                      </div>
+                    )}
+                    {pricing.hasSeasonalPricing && pricing.season && (
+                      <div className="flex justify-between" style={{ color: pricing.season.color }}>
+                        <span>{pricing.season.name} ({pricing.seasonMultiplier > 1 ? '+' : ''}{((pricing.seasonMultiplier - 1) * 100).toFixed(0)}%)</span>
+                        <span>${pricing.perNight.toFixed(0)}/night</span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
-                      <span>${pricing.perNight} x {nights} nights</span>
+                      <span>${pricing.perNight.toFixed(0)} x {nights} nights</span>
                       <span>${pricing.subtotal.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
