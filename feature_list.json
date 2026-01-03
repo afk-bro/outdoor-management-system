@@ -2143,7 +2143,7 @@
       "Step 13: Delete series",
       "Step 14: Verify all occurrences removed"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
