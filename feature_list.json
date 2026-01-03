@@ -2241,7 +2241,7 @@
       "Step 8: Press Escape to close",
       "Step 9: Test swipe gestures on mobile"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",

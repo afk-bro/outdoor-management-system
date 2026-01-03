@@ -260,7 +260,7 @@ interface Step3ResourceSelectProps {
   slug?: string;
 }
 
-// Photo Lightbox Component
+// Photo Lightbox Component with smooth transitions and touch swipe gestures
 function PhotoLightbox({
   photos,
   initialIndex,
@@ -273,13 +273,36 @@ function PhotoLightbox({
   resourceName: string;
 }) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<'left' | 'right' | null>(null);
+
+  // Touch/swipe state
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
+
+  // Minimum swipe distance (in px)
+  const minSwipeDistance = 50;
 
   const goToNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % photos.length);
+    if (isAnimating) return;
+    setSlideDirection('left');
+    setIsAnimating(true);
+    setTimeout(() => {
+      setCurrentIndex((prev) => (prev + 1) % photos.length);
+      setIsAnimating(false);
+      setSlideDirection(null);
+    }, 200);
   };
 
   const goToPrevious = () => {
-    setCurrentIndex((prev) => (prev - 1 + photos.length) % photos.length);
+    if (isAnimating) return;
+    setSlideDirection('right');
+    setIsAnimating(true);
+    setTimeout(() => {
+      setCurrentIndex((prev) => (prev - 1 + photos.length) % photos.length);
+      setIsAnimating(false);
+      setSlideDirection(null);
+    }, 200);
   };
 
   // Keyboard navigation
@@ -291,16 +314,48 @@ function PhotoLightbox({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isAnimating]);
+
+  // Touch handlers for swipe gestures
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0]?.clientX ?? null);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0]?.clientX ?? null);
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+
+    if (isLeftSwipe && photos.length > 1) {
+      goToNext();
+    } else if (isRightSwipe && photos.length > 1) {
+      goToPrevious();
+    }
+  };
 
   const currentPhoto = photos[currentIndex];
 
   // Guard against undefined photo
   if (!currentPhoto) return null;
 
+  // Calculate animation classes
+  const getImageAnimationClass = () => {
+    if (!isAnimating) return 'opacity-100 translate-x-0';
+    if (slideDirection === 'left') return 'opacity-0 -translate-x-8';
+    if (slideDirection === 'right') return 'opacity-0 translate-x-8';
+    return 'opacity-100 translate-x-0';
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 animate-in fade-in duration-200"
       onClick={onClose}
     >
       {/* Close button */}
@@ -312,33 +367,44 @@ function PhotoLightbox({
         <X className="h-6 w-6" />
       </button>
 
+      {/* Swipe hint for mobile */}
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 text-white/60 text-sm sm:hidden">
+        Swipe to navigate
+      </div>
+
       {/* Main image container */}
       <div
         className="relative w-full h-full flex items-center justify-center p-4 sm:p-12"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
       >
         {/* Previous button */}
         {photos.length > 1 && (
           <button
             onClick={goToPrevious}
-            className="absolute left-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition-colors"
+            disabled={isAnimating}
+            className="absolute left-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition-colors disabled:opacity-50 hidden sm:block"
             aria-label="Previous photo"
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
         )}
 
-        {/* Image */}
+        {/* Image with smooth transition */}
         <div className="relative max-w-full max-h-full">
           <img
             src={currentPhoto.url}
             alt={currentPhoto.caption || `${resourceName} photo ${currentIndex + 1}`}
-            className="max-h-[80vh] max-w-full rounded-lg object-contain"
+            className={`max-h-[80vh] max-w-full rounded-lg object-contain transition-all duration-200 ease-out ${getImageAnimationClass()}`}
           />
 
           {/* Caption and counter */}
           <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-4 rounded-b-lg">
-            <p className="text-white text-center">{currentPhoto.caption}</p>
+            <p className={`text-white text-center transition-opacity duration-200 ${isAnimating ? 'opacity-0' : 'opacity-100'}`}>
+              {currentPhoto.caption}
+            </p>
             <p className="text-white/70 text-sm text-center mt-1">
               {currentIndex + 1} of {photos.length}
             </p>
@@ -349,7 +415,8 @@ function PhotoLightbox({
         {photos.length > 1 && (
           <button
             onClick={goToNext}
-            className="absolute right-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition-colors"
+            disabled={isAnimating}
+            className="absolute right-4 top-1/2 -translate-y-1/2 z-50 rounded-full bg-white/20 p-3 text-white hover:bg-white/30 transition-colors disabled:opacity-50 hidden sm:block"
             aria-label="Next photo"
           >
             <ChevronRight className="h-6 w-6" />
@@ -359,18 +426,27 @@ function PhotoLightbox({
 
       {/* Thumbnail strip */}
       {photos.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 max-w-full overflow-x-auto px-4 py-2">
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 max-w-full overflow-x-auto px-4 py-2 scrollbar-hide">
           {photos.map((photo, idx) => (
             <button
               key={photo.id}
               onClick={(e) => {
                 e.stopPropagation();
-                setCurrentIndex(idx);
+                if (!isAnimating) {
+                  const direction = idx > currentIndex ? 'left' : 'right';
+                  setSlideDirection(direction);
+                  setIsAnimating(true);
+                  setTimeout(() => {
+                    setCurrentIndex(idx);
+                    setIsAnimating(false);
+                    setSlideDirection(null);
+                  }, 200);
+                }
               }}
-              className={`flex-shrink-0 w-16 h-12 rounded overflow-hidden border-2 transition-all ${
+              className={`flex-shrink-0 w-16 h-12 rounded overflow-hidden border-2 transition-all duration-200 ${
                 idx === currentIndex
-                  ? 'border-white scale-110'
-                  : 'border-transparent opacity-60 hover:opacity-100'
+                  ? 'border-white scale-110 shadow-lg'
+                  : 'border-transparent opacity-60 hover:opacity-100 hover:scale-105'
               }`}
             >
               <img
