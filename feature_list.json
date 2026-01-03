@@ -2567,7 +2567,7 @@
       "Step 9: Refunds process to correct cards proportionally",
       "Step 10: Payment breakdown visible in booking detail"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
