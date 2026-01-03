@@ -57,6 +57,7 @@ import {
 } from '@/lib/data/invoice-store';
 import { getActiveBookingSources } from '@/lib/data/booking-sources-store';
 import { getBookingPets, getBookingsWithPets, type BookingPets } from '@/lib/data/pet-store';
+import { getBookingVehicles, getBookingsWithVehicles, getVehicleTypeDisplayName, type BookingVehicles } from '@/lib/data/vehicle-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -797,6 +798,8 @@ export default function BookingsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [resourceTypeFilter, setResourceTypeFilter] = useState('all');
   const [hasPetsFilter, setHasPetsFilter] = useState<'all' | 'yes' | 'no'>('all');
+  const [hasVehiclesFilter, setHasVehiclesFilter] = useState<'all' | 'yes' | 'no'>('all');
+  const [licensePlateSearch, setLicensePlateSearch] = useState('');
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
   const [sortField, _setSortField] = useState<string>('createdAt');
   const [sortDirection, _setSortDirection] = useState<'asc' | 'desc'>('desc');
@@ -1398,6 +1401,31 @@ export default function BookingsPage() {
       }
     }
 
+    // Has vehicles filter
+    if (hasVehiclesFilter !== 'all') {
+      const bookingsWithVehicles = getBookingsWithVehicles('demo-campground');
+      if (hasVehiclesFilter === 'yes') {
+        result = result.filter((booking) => bookingsWithVehicles.includes(booking.confirmationNumber));
+      } else {
+        result = result.filter((booking) => !bookingsWithVehicles.includes(booking.confirmationNumber));
+      }
+    }
+
+    // License plate search
+    if (licensePlateSearch.trim()) {
+      const searchTerm = licensePlateSearch.toLowerCase().replace(/[-\s]/g, '');
+      result = result.filter((booking) => {
+        const vehicleInfo = getBookingVehicles(booking.confirmationNumber);
+        if (!vehicleInfo) return false;
+        return vehicleInfo.vehicles.some(v => {
+          const plate = v.licensePlate.toLowerCase().replace(/[-\s]/g, '');
+          return plate.includes(searchTerm);
+        }) || vehicleInfo.vehicles.some(v =>
+          v.towedVehicle?.licensePlate.toLowerCase().replace(/[-\s]/g, '').includes(searchTerm)
+        );
+      });
+    }
+
     // Sort
     result.sort((a, b) => {
       let aVal: string | number | Date = a[sortField as keyof typeof a] as string | number | Date;
@@ -1418,7 +1446,7 @@ export default function BookingsPage() {
     });
 
     return result;
-  }, [bookings, searchQuery, statusFilter, resourceTypeFilter, hasPetsFilter, sortField, sortDirection]);
+  }, [bookings, searchQuery, statusFilter, resourceTypeFilter, hasPetsFilter, hasVehiclesFilter, licensePlateSearch, sortField, sortDirection]);
 
   // Calculate paginated bookings
   const totalFilteredCount = filteredBookings.length;
@@ -1430,7 +1458,7 @@ export default function BookingsPage() {
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, resourceTypeFilter, hasPetsFilter]);
+  }, [searchQuery, statusFilter, resourceTypeFilter, hasPetsFilter, hasVehiclesFilter, licensePlateSearch]);
 
   // Pagination handlers
   const handlePreviousPage = () => {
@@ -1473,9 +1501,11 @@ export default function BookingsPage() {
     setStatusFilter('all');
     setResourceTypeFilter('all');
     setHasPetsFilter('all');
+    setHasVehiclesFilter('all');
+    setLicensePlateSearch('');
   };
 
-  const hasActiveFilters = searchQuery || statusFilter !== 'all' || resourceTypeFilter !== 'all' || hasPetsFilter !== 'all';
+  const hasActiveFilters = searchQuery || statusFilter !== 'all' || resourceTypeFilter !== 'all' || hasPetsFilter !== 'all' || hasVehiclesFilter !== 'all' || licensePlateSearch;
 
   // Handle bulk status change
   const handleBulkStatusChange = async () => {
@@ -1927,6 +1957,38 @@ export default function BookingsPage() {
               <option value="no">No Pets</option>
             </select>
             <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          </div>
+
+          {/* Has Vehicles Filter */}
+          <div className="relative">
+            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+            </svg>
+            <select
+              value={hasVehiclesFilter}
+              onChange={(e) => setHasVehiclesFilter(e.target.value as 'all' | 'yes' | 'no')}
+              className="appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm text-gray-700 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            >
+              <option value="all">All (Vehicles)</option>
+              <option value="yes">Has Vehicles</option>
+              <option value="no">No Vehicles</option>
+            </select>
+            <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          </div>
+
+          {/* License Plate Search */}
+          <div className="relative">
+            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <input
+              type="text"
+              value={licensePlateSearch}
+              onChange={(e) => setLicensePlateSearch(e.target.value.toUpperCase())}
+              placeholder="License Plate..."
+              className="w-32 rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-700 placeholder:text-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            />
           </div>
 
           {/* Clear Filters */}
@@ -2487,6 +2549,9 @@ export default function BookingsPage() {
 
               {/* Pet Information */}
               <BookingPetInfo confirmationNumber={selectedBooking.confirmationNumber} />
+
+              {/* Vehicle Information */}
+              <BookingVehicleInfo confirmationNumber={selectedBooking.confirmationNumber} />
 
               {/* Resource & Dates */}
               <div className="rounded-lg border border-gray-200 bg-white p-4">
@@ -4474,6 +4539,78 @@ function BookingPetInfo({ confirmationNumber }: { confirmationNumber: string }) 
         <div className="mt-3 pt-3 border-t border-amber-200 flex items-center justify-between text-sm">
           <span className="text-amber-800">Pet Fee</span>
           <span className="font-medium text-amber-900">${petInfo.petFeeTotal.toFixed(2)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Vehicle Information Component for Booking Details
+function BookingVehicleInfo({ confirmationNumber }: { confirmationNumber: string }) {
+  const [vehicleInfo, setVehicleInfo] = useState<BookingVehicles | null>(null);
+
+  useEffect(() => {
+    const vehicles = getBookingVehicles(confirmationNumber);
+    setVehicleInfo(vehicles);
+  }, [confirmationNumber]);
+
+  // Don't render if no vehicles
+  if (!vehicleInfo || vehicleInfo.vehicles.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <svg className="h-4 w-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+        Vehicle Information ({vehicleInfo.vehicles.length} vehicle{vehicleInfo.vehicles.length > 1 ? 's' : ''})
+      </h3>
+      <div className="space-y-2">
+        {vehicleInfo.vehicles.map((vehicle, index) => (
+          <div key={vehicle.id || index} className="flex items-center justify-between rounded-lg bg-white p-3 border border-blue-100">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
+                <svg className="h-4 w-4 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">
+                  {vehicle.year && `${vehicle.year} `}{vehicle.make} {vehicle.model}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {getVehicleTypeDisplayName(vehicle.type)} • {vehicle.licensePlate}
+                  {vehicle.licensePlateState && ` (${vehicle.licensePlateState})`}
+                  {vehicle.color && ` • ${vehicle.color}`}
+                  {vehicle.length && ` • ${vehicle.length} ft`}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {vehicle.towedVehicle && (
+                <span className="inline-flex items-center gap-1 text-xs text-blue-600 bg-blue-100 px-2 py-1 rounded-full">
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                  </svg>
+                  +Towed
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      {vehicleInfo.vehicles.some(v => v.towedVehicle) && (
+        <div className="mt-3 pt-3 border-t border-blue-200 text-xs text-blue-700">
+          <p className="font-medium mb-1">Towed Vehicles:</p>
+          {vehicleInfo.vehicles
+            .filter(v => v.towedVehicle)
+            .map((v, i) => (
+              <p key={i} className="ml-2">
+                {v.towedVehicle?.type}: {v.towedVehicle?.make} {v.towedVehicle?.model} ({v.towedVehicle?.licensePlate})
+              </p>
+            ))}
         </div>
       )}
     </div>
