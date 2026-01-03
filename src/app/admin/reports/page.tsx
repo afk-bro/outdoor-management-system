@@ -35,7 +35,7 @@ import { useLabels } from '@/lib/context/org-settings';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import { getGapsForOrganization, getGapFillStats, getPromotedGaps, type GapNight } from '@/lib/data/mock-data';
 import { getDetailedVehicleLog, getVehicleTypeDisplayName } from '@/lib/data/vehicle-store';
-import { getAllBookingEmergencyContacts, type BookingEmergencyContacts, type EmergencyContact } from '@/lib/data/emergency-contact-store';
+import { getAllBookingEmergencyContacts } from '@/lib/data/emergency-contact-store';
 
 // Report types
 const reportTypes = [
