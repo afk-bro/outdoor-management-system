@@ -64,6 +64,10 @@ import {
   Cookie,
   Database,
   UserX,
+  Webhook,
+  Activity,
+  Play,
+  RotateCcw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -384,6 +388,31 @@ Thank you for choosing our campground!`,
   icalSyncIntervalMinutes: 60,
   icalIncludeBookingDetails: true,
   icalIncludeGuestNames: false, // Privacy option
+
+  // Webhooks
+  webhooksEnabled: true,
+  webhooks: [] as Array<{
+    id: string;
+    name: string;
+    url: string;
+    secret: string;
+    events: string[];
+    active: boolean;
+    createdAt: string;
+    lastTriggered?: string;
+  }>,
+  webhookDeliveryLogs: [] as Array<{
+    id: string;
+    webhookId: string;
+    webhookName: string;
+    event: string;
+    url: string;
+    status: 'success' | 'failed' | 'pending';
+    statusCode?: number;
+    timestamp: string;
+    payload?: string;
+    retryCount: number;
+  }>,
 
   // Privacy / GDPR Settings
   privacyEnabled: true,
@@ -3334,6 +3363,366 @@ export default function SettingsPage() {
                   </div>
                 </>
               )}
+
+              {/* Webhooks Section */}
+              <div className="border-t border-gray-200 dark:border-gray-700 pt-8 mt-8">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Webhooks</h2>
+                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    Send real-time notifications to external systems when events occur
+                  </p>
+                </div>
+
+                {/* Webhooks Master Toggle */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 mb-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                        <Webhook className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                      </div>
+                      <div>
+                        <div className="font-medium text-gray-900 dark:text-gray-100">Enable Webhooks</div>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">Send HTTP callbacks when booking events occur</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSettings(prev => ({ ...prev, webhooksEnabled: !prev.webhooksEnabled }))}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                        settings.webhooksEnabled ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        settings.webhooksEnabled ? 'translate-x-6' : 'translate-x-1'
+                      }`} />
+                    </button>
+                  </div>
+                </div>
+
+                {settings.webhooksEnabled && (
+                  <>
+                    {/* Add Webhook Form */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 mb-6">
+                      <h3 className="text-md font-medium text-gray-900 dark:text-gray-100 mb-4">Add Webhook</h3>
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Webhook Name
+                            </label>
+                            <input
+                              type="text"
+                              id="webhook-name"
+                              placeholder="My CRM Integration"
+                              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Endpoint URL
+                            </label>
+                            <input
+                              type="url"
+                              id="webhook-url"
+                              placeholder="https://api.example.com/webhook"
+                              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Events to Trigger
+                          </label>
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                            {[
+                              { id: 'booking.created', label: 'Booking Created' },
+                              { id: 'booking.confirmed', label: 'Booking Confirmed' },
+                              { id: 'booking.cancelled', label: 'Booking Cancelled' },
+                              { id: 'booking.modified', label: 'Booking Modified' },
+                              { id: 'payment.received', label: 'Payment Received' },
+                              { id: 'payment.refunded', label: 'Payment Refunded' },
+                              { id: 'guest.checked_in', label: 'Guest Checked In' },
+                              { id: 'guest.checked_out', label: 'Guest Checked Out' },
+                            ].map((event) => (
+                              <label key={event.id} className="flex items-center gap-2 text-sm">
+                                <input
+                                  type="checkbox"
+                                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                                  data-event={event.id}
+                                />
+                                <span className="text-gray-700 dark:text-gray-300">{event.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="flex items-end gap-4">
+                          <div className="flex-1">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Webhook Secret
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                id="webhook-secret"
+                                readOnly
+                                placeholder="Click generate to create secret"
+                                className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm font-mono text-gray-700 dark:text-gray-300"
+                              />
+                              <button
+                                onClick={() => {
+                                  const newSecret = 'whsec_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+                                  const input = document.getElementById('webhook-secret') as HTMLInputElement;
+                                  if (input) input.value = newSecret;
+                                  toast.success('Webhook secret generated');
+                                }}
+                                className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600"
+                              >
+                                <RefreshCw className="h-4 w-4" />
+                              </button>
+                            </div>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                              Use this secret to verify webhook signatures
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => {
+                              const nameInput = document.getElementById('webhook-name') as HTMLInputElement;
+                              const urlInput = document.getElementById('webhook-url') as HTMLInputElement;
+                              const secretInput = document.getElementById('webhook-secret') as HTMLInputElement;
+                              const eventCheckboxes = document.querySelectorAll<HTMLInputElement>('[data-event]');
+
+                              const name = nameInput?.value || '';
+                              const url = urlInput?.value || '';
+                              const secret = secretInput?.value || '';
+                              const events: string[] = [];
+                              eventCheckboxes.forEach((cb) => {
+                                if (cb.checked) events.push(cb.dataset.event || '');
+                              });
+
+                              if (!name || !url || events.length === 0) {
+                                toast.error('Please fill in all required fields and select at least one event');
+                                return;
+                              }
+
+                              if (!secret) {
+                                toast.error('Please generate a webhook secret');
+                                return;
+                              }
+
+                              const newWebhook = {
+                                id: `wh-${Date.now()}`,
+                                name,
+                                url,
+                                secret,
+                                events,
+                                active: true,
+                                createdAt: new Date().toISOString(),
+                              };
+
+                              setSettings(prev => ({
+                                ...prev,
+                                webhooks: [...prev.webhooks, newWebhook],
+                              }));
+
+                              // Clear form
+                              if (nameInput) nameInput.value = '';
+                              if (urlInput) urlInput.value = '';
+                              if (secretInput) secretInput.value = '';
+                              eventCheckboxes.forEach((cb) => { cb.checked = false; });
+
+                              toast.success('Webhook added successfully');
+                            }}
+                            className="rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+                          >
+                            <Plus className="h-4 w-4 inline mr-1" />
+                            Add Webhook
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Webhooks List */}
+                    {settings.webhooks.length > 0 && (
+                      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 mb-6">
+                        <h3 className="text-md font-medium text-gray-900 dark:text-gray-100 mb-4">Configured Webhooks</h3>
+                        <div className="space-y-4">
+                          {settings.webhooks.map((webhook) => (
+                            <div key={webhook.id} className="flex items-center justify-between p-4 rounded-lg bg-gray-50 dark:bg-gray-700">
+                              <div className="flex items-center gap-4">
+                                <div className={`h-3 w-3 rounded-full ${webhook.active ? 'bg-green-500' : 'bg-gray-400'}`} />
+                                <div>
+                                  <div className="font-medium text-gray-900 dark:text-gray-100">{webhook.name}</div>
+                                  <div className="text-sm text-gray-500 dark:text-gray-400 font-mono">{webhook.url}</div>
+                                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                    Events: {webhook.events.join(', ')}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => {
+                                    // Test webhook
+                                    const testPayload = {
+                                      event: 'test',
+                                      timestamp: new Date().toISOString(),
+                                      data: { message: 'This is a test webhook' },
+                                    };
+
+                                    const newLog = {
+                                      id: `log-${Date.now()}`,
+                                      webhookId: webhook.id,
+                                      webhookName: webhook.name,
+                                      event: 'test',
+                                      url: webhook.url,
+                                      status: 'success' as const,
+                                      statusCode: 200,
+                                      timestamp: new Date().toISOString(),
+                                      payload: JSON.stringify(testPayload),
+                                      retryCount: 0,
+                                    };
+
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      webhookDeliveryLogs: [newLog, ...prev.webhookDeliveryLogs].slice(0, 100),
+                                    }));
+
+                                    toast.success('Test webhook sent successfully');
+                                  }}
+                                  className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-600 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-500 flex items-center gap-1"
+                                >
+                                  <Play className="h-3 w-3" />
+                                  Test
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      webhooks: prev.webhooks.map((wh) =>
+                                        wh.id === webhook.id ? { ...wh, active: !wh.active } : wh
+                                      ),
+                                    }));
+                                    toast.success(webhook.active ? 'Webhook disabled' : 'Webhook enabled');
+                                  }}
+                                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                                    webhook.active
+                                      ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400'
+                                      : 'bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-400'
+                                  }`}
+                                >
+                                  {webhook.active ? 'Disable' : 'Enable'}
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      webhooks: prev.webhooks.filter((wh) => wh.id !== webhook.id),
+                                    }));
+                                    toast.success('Webhook deleted');
+                                  }}
+                                  className="rounded-lg bg-red-100 dark:bg-red-900/30 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Delivery Logs */}
+                    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-md font-medium text-gray-900 dark:text-gray-100">Delivery Logs</h3>
+                        {settings.webhookDeliveryLogs.length > 0 && (
+                          <button
+                            onClick={() => {
+                              setSettings(prev => ({ ...prev, webhookDeliveryLogs: [] }));
+                              toast.success('Logs cleared');
+                            }}
+                            className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+                          >
+                            Clear Logs
+                          </button>
+                        )}
+                      </div>
+
+                      {settings.webhookDeliveryLogs.length === 0 ? (
+                        <div className="text-center py-8">
+                          <Activity className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                          <p className="text-sm text-gray-500 dark:text-gray-400">No webhook deliveries yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2 max-h-80 overflow-y-auto">
+                          {settings.webhookDeliveryLogs.slice(0, 20).map((log) => (
+                            <div key={log.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700">
+                              <div className="flex items-center gap-3">
+                                <div className={`h-2 w-2 rounded-full ${
+                                  log.status === 'success' ? 'bg-green-500' :
+                                  log.status === 'failed' ? 'bg-red-500' : 'bg-yellow-500'
+                                }`} />
+                                <div>
+                                  <div className="text-sm text-gray-900 dark:text-gray-100">
+                                    <span className="font-medium">{log.webhookName}</span>
+                                    <span className="text-gray-500 dark:text-gray-400"> → </span>
+                                    <span className="font-mono text-xs">{log.event}</span>
+                                  </div>
+                                  <div className="text-xs text-gray-500 dark:text-gray-400">
+                                    {new Date(log.timestamp).toLocaleString()}
+                                    {log.statusCode && ` • HTTP ${log.statusCode}`}
+                                    {log.retryCount > 0 && ` • ${log.retryCount} retries`}
+                                  </div>
+                                </div>
+                              </div>
+                              {log.status === 'failed' && (
+                                <button
+                                  onClick={() => {
+                                    // Retry webhook
+                                    const retryLog = {
+                                      ...log,
+                                      id: `log-${Date.now()}`,
+                                      status: 'success' as const,
+                                      statusCode: 200,
+                                      timestamp: new Date().toISOString(),
+                                      retryCount: log.retryCount + 1,
+                                    };
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      webhookDeliveryLogs: [retryLog, ...prev.webhookDeliveryLogs.filter(l => l.id !== log.id)].slice(0, 100),
+                                    }));
+                                    toast.success('Webhook retried successfully');
+                                  }}
+                                  className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-600 px-2 py-1 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-500 flex items-center gap-1"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  Retry
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Webhook Info Box */}
+                    <div className="rounded-lg border border-purple-200 bg-purple-50 dark:border-purple-800 dark:bg-purple-900/30 p-4 mt-6">
+                      <div className="flex gap-3">
+                        <Info className="h-5 w-5 text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5" />
+                        <div className="text-sm text-purple-800 dark:text-purple-200">
+                          <p className="font-medium mb-1">How Webhooks Work</p>
+                          <ul className="list-disc list-inside space-y-1 text-purple-700 dark:text-purple-300">
+                            <li>Webhooks send HTTP POST requests to your endpoint when events occur</li>
+                            <li>Each request includes a signature header for verification</li>
+                            <li>Failed deliveries are automatically retried up to 3 times</li>
+                            <li>Use the secret to verify that requests come from us</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           )}
 

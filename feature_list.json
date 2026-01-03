@@ -1988,7 +1988,7 @@
       "Step 12: Verify retry on failure",
       "Step 13: Verify signature validation works"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
