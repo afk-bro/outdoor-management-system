@@ -2652,7 +2652,7 @@
       "Step 9: Tip reporting available for staff distribution",
       "Step 10: Tips appear in revenue reports separately"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

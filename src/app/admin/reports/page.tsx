@@ -200,12 +200,13 @@ const mockPreviousYearOccupancyData = {
 
 // Mock revenue data for current year
 const mockRevenueData = {
-  total: 34500,
+  total: 35850,
   change: 12.3,
   breakdown: {
     stays: 28500,
     extras: 4200,
     fees: 1800,
+    tips: 1350,
   },
   byResourceType: [
     { id: 'tent', name: 'Tent Campsites', revenue: 12500, bookings: 45 },
@@ -223,11 +224,12 @@ const mockRevenueData = {
 
 // Mock revenue data for previous year (for YoY comparison)
 const mockPreviousYearRevenueData = {
-  total: 29800,
+  total: 30700,
   breakdown: {
     stays: 24500,
     extras: 3600,
     fees: 1700,
+    tips: 900,
   },
   byResourceType: [
     { id: 'tent', name: 'Tent Campsites', revenue: 10200, bookings: 38 },
@@ -1204,6 +1206,22 @@ export default function ReportsPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500">
                     {Math.round((mockRevenueData.breakdown.fees / mockRevenueData.total) * 100)}%
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-pink-600">
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                      </svg>
+                      Tips & Gratuities
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-pink-600 font-medium">
+                    {formatCurrency(mockRevenueData.breakdown.tips)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500">
+                    {Math.round((mockRevenueData.breakdown.tips / mockRevenueData.total) * 100)}%
                   </td>
                 </tr>
                 <tr className="bg-gray-50 font-semibold">

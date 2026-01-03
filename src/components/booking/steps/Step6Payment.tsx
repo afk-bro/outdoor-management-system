@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, Gift, X as XIcon, Plus, Trash2, Users } from 'lucide-react';
+import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, Gift, X as XIcon, Plus, Trash2, Users, Heart } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
@@ -152,6 +152,31 @@ function getSplitPaymentSettings() {
   return { enabled: false, maxCards: 4, minAmount: 10, allowCustom: true, showSuggestions: true };
 }
 
+// Helper to get tipping settings from localStorage
+function getTippingSettings() {
+  if (typeof window === 'undefined') {
+    return { enabled: false, suggestions: [15, 18, 20], allowCustom: true, defaultSelection: 'none', label: 'Add a tip for our staff', showInSummary: true };
+  }
+
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        enabled: parsed.tippingEnabled ?? false,
+        suggestions: parsed.tipSuggestions ?? [15, 18, 20],
+        allowCustom: parsed.allowCustomTip ?? true,
+        defaultSelection: parsed.tipDefaultSelection ?? 'none',
+        label: parsed.tipLabel ?? 'Add a tip for our staff',
+        showInSummary: parsed.showTipInOrderSummary ?? true,
+      };
+    }
+  } catch {
+    // Ignore errors
+  }
+  return { enabled: false, suggestions: [15, 18, 20], allowCustom: true, defaultSelection: 'none', label: 'Add a tip for our staff', showInSummary: true };
+}
+
 // Split payment card interface
 interface SplitCard {
   id: string;
@@ -224,11 +249,24 @@ export function Step6Payment({
   const [useSplitPayment, setUseSplitPayment] = useState(false);
   const [splitCards, setSplitCards] = useState<SplitCard[]>([]);
 
-  // Load deposit settings, gift card settings, split payment settings, and loyalty settings on mount
+  // Tipping state
+  const [tippingSettings, setTippingSettings] = useState(getTippingSettings);
+  const [selectedTipPercent, setSelectedTipPercent] = useState<number | null>(null);
+  const [customTipAmount, setCustomTipAmount] = useState<number | null>(null);
+  const [showCustomTip, setShowCustomTip] = useState(false);
+
+  // Load deposit settings, gift card settings, split payment settings, tipping settings, and loyalty settings on mount
   useEffect(() => {
     setDepositSettings(getDepositSettings());
     setGiftCardsEnabled(isGiftCardsEnabled());
     setSplitPaymentSettings(getSplitPaymentSettings());
+
+    // Load tipping settings and set default
+    const tipSettings = getTippingSettings();
+    setTippingSettings(tipSettings);
+    if (tipSettings.enabled && tipSettings.defaultSelection !== 'none') {
+      setSelectedTipPercent(parseInt(tipSettings.defaultSelection));
+    }
 
     // Load loyalty settings and account
     const settings = getLoyaltySettings(config.slug);
@@ -277,7 +315,15 @@ export function Step6Payment({
   const discountedSubtotal = subtotal - discount;
   const taxRate = 0.08; // 8% tax
   const taxes = discountedSubtotal * taxRate;
-  const totalBeforeGiftCard = discountedSubtotal + taxes;
+
+  // Calculate tip amount (based on subtotal before discounts/taxes)
+  const tipAmount = customTipAmount !== null
+    ? customTipAmount
+    : selectedTipPercent !== null
+    ? subtotal * (selectedTipPercent / 100)
+    : 0;
+
+  const totalBeforeGiftCard = discountedSubtotal + taxes + tipAmount;
 
   // Apply gift card credit
   const giftCardCredit = appliedGiftCard?.amountToUse || 0;
@@ -1147,6 +1193,113 @@ export function Step6Payment({
             </div>
           )}
 
+          {/* Tipping Section */}
+          {tippingSettings.enabled && (
+            <div className="mb-6 rounded-xl border border-pink-200 bg-gradient-to-r from-pink-50 to-rose-50 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Heart className="h-4 w-4 text-pink-500" />
+                <span className="text-sm font-medium text-pink-800">{tippingSettings.label}</span>
+              </div>
+
+              {/* Tip Percentage Buttons */}
+              <div className="flex flex-wrap gap-2 mb-3">
+                {tippingSettings.suggestions.map((percent: number) => (
+                  <button
+                    key={percent}
+                    type="button"
+                    onClick={() => {
+                      if (selectedTipPercent === percent && customTipAmount === null) {
+                        setSelectedTipPercent(null);
+                      } else {
+                        setSelectedTipPercent(percent);
+                        setCustomTipAmount(null);
+                        setShowCustomTip(false);
+                      }
+                    }}
+                    className={`px-4 py-2 rounded-lg border-2 transition-colors ${
+                      selectedTipPercent === percent && customTipAmount === null
+                        ? 'border-pink-500 bg-pink-100 text-pink-700 font-medium'
+                        : 'border-pink-200 bg-white text-gray-600 hover:border-pink-300'
+                    }`}
+                  >
+                    {percent}%
+                    <span className="ml-1 text-xs text-gray-500">
+                      (${(subtotal * percent / 100).toFixed(2)})
+                    </span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTipPercent(null);
+                    setCustomTipAmount(null);
+                  }}
+                  className={`px-4 py-2 rounded-lg border-2 transition-colors ${
+                    selectedTipPercent === null && customTipAmount === null
+                      ? 'border-pink-500 bg-pink-100 text-pink-700 font-medium'
+                      : 'border-pink-200 bg-white text-gray-600 hover:border-pink-300'
+                  }`}
+                >
+                  No Tip
+                </button>
+              </div>
+
+              {/* Custom Tip Option */}
+              {tippingSettings.allowCustom && (
+                <div>
+                  {!showCustomTip ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomTip(true)}
+                      className="text-sm text-pink-600 hover:text-pink-700 font-medium"
+                    >
+                      + Enter custom amount
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1 max-w-[150px]">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={customTipAmount ?? ''}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            setCustomTipAmount(isNaN(val) ? null : val);
+                            setSelectedTipPercent(null);
+                          }}
+                          placeholder="0.00"
+                          className="w-full pl-7 pr-3 py-2 rounded-lg border border-pink-300 focus:border-pink-500 focus:ring-1 focus:ring-pink-500 focus:outline-none text-sm"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCustomTip(false);
+                          setCustomTipAmount(null);
+                        }}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <XIcon className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tip Amount Display */}
+              {tipAmount > 0 && (
+                <div className="mt-3 pt-3 border-t border-pink-200">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-pink-700">Tip amount:</span>
+                    <span className="font-semibold text-pink-800">${tipAmount.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Payment Error */}
           {(paymentError || errors.payment) && (
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
@@ -1669,6 +1822,22 @@ export function Step6Payment({
                 <span className="text-gray-600">Taxes & fees (8%)</span>
                 <span className="text-gray-900">${taxes.toFixed(2)}</span>
               </div>
+
+              {/* Tip */}
+              {tipAmount > 0 && tippingSettings.showInSummary && (
+                <div className="flex justify-between items-center">
+                  <span className="text-pink-600 flex items-center gap-1">
+                    <Heart className="h-3 w-3" />
+                    Tip
+                    {selectedTipPercent !== null && customTipAmount === null && (
+                      <span className="text-xs">({selectedTipPercent}%)</span>
+                    )}
+                  </span>
+                  <span className="text-pink-600 font-medium">
+                    ${tipAmount.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
               {/* Gift Card Credit */}
               {appliedGiftCard && (
