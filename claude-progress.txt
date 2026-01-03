@@ -6428,3 +6428,69 @@ Completed 3 features in this session:
 
 ### Files Modified:
 - src/app/admin/settings/page.tsx (settings + UI)
+
+---
+
+## Session 27: Late Checkout/Early Check-in - COMPLETE
+
+### Date: January 2, 2026
+
+### Completed Test #110: Late checkout and early check-in pricing with approval workflow
+
+#### 1. Guest Portal Booking Detail Page Enhancements
+- Added Sunrise/Sunset icons for early check-in and late checkout
+- Added state for flex time modals and requests
+- Created FlexTimeRequest interface
+- Load existing requests from localStorage on page load
+- Submit request handler saves to localStorage
+
+#### 2. Flexible Check-In/Checkout UI Section
+- New section on booking detail page for confirmed/pending bookings
+- Shows request buttons or current request status
+- Early Check-In card with Sunrise icon (amber theme)
+- Late Checkout card with Sunset icon (purple theme)
+- Status badges: Pending, Approved, Denied
+- Success message after request submission
+
+#### 3. Time Selection Modals
+- Early Check-In modal with time options: 10am-2pm
+- Late Checkout modal with time options: 12pm-4pm
+- Grid layout for time selection buttons
+- Fee information displayed ($25 early, $30 late)
+- Submit and Cancel buttons with loading states
+
+#### 4. Admin Flex Time Approval Page
+Created new page at `/admin/flex-time/page.tsx`:
+- Statistics cards: Pending, Approved, Rejected, Total Revenue
+- Search by guest name, email, or confirmation number
+- Filter by status (all/pending/approved/rejected)
+- Filter by type (all/early-check-in/late-checkout)
+- Request list with full details
+- Approve/Reject buttons for pending requests
+- Success notifications on actions
+- Info box explaining the feature
+
+#### 5. Admin Navigation Update
+- Added "Flex Time" nav item with Clock icon
+- Links to `/admin/flex-time` page
+
+### Files Created:
+- src/app/admin/flex-time/page.tsx
+
+### Files Modified:
+- src/app/admin/layout.tsx (nav item)
+- src/app/org/[slug]/booking/[confirmationNumber]/page.tsx (flex time section + modals)
+- feature_list.json (marked test #110 as passing)
+
+### Current Status: 108/175 tests passing (~62%)
+
+### Technical Implementation:
+- Requests stored in localStorage key: `oms-flex-time-requests`
+- Request fields: id, bookingId, confirmationNumber, guestName, guestEmail, type, requestedTime, fee, status, requestDate, processedDate, processedBy
+- Status flow: pending -> approved/rejected
+- Full dark mode support throughout
+
+### Next Steps for Future Sessions:
+1. Test #111: Booking file attachments and document management
+2. Test #112: Webhook triggers for external system integration
+3. Test #113: Custom report builder with saved report definitions
