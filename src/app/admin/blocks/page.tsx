@@ -19,6 +19,7 @@ import {
   Tent,
   Truck,
   Home,
+  Repeat,
 } from 'lucide-react';
 
 // Block type interface
@@ -114,6 +115,73 @@ const initialBlocks: Block[] = [
     createdBy: 'Admin User',
     createdAt: '2024-12-30T16:00:00Z',
   },
+  // Recurring maintenance block - every Monday
+  {
+    id: 'b5',
+    type: 'maintenance',
+    scope: 'resource',
+    resourceId: 'r6',
+    resourceTypeId: null,
+    startAt: '2025-01-06',
+    endAt: '2025-01-06',
+    reasonCode: 'weekly_cleaning',
+    notes: 'Weekly deep cleaning - Pine Cabin',
+    isSystemGenerated: false,
+    createdBy: 'Admin User',
+    createdAt: '2024-12-30T16:00:00Z',
+    isRecurring: true,
+    recurrencePattern: 'weekly',
+    recurrenceDays: [1], // Monday
+    recurrenceEndDate: '2025-03-31',
+    seriesId: 'series-001',
+    occurrenceIndex: 0,
+    startTime: '08:00',
+    endTime: '12:00',
+  },
+  {
+    id: 'b6',
+    type: 'maintenance',
+    scope: 'resource',
+    resourceId: 'r6',
+    resourceTypeId: null,
+    startAt: '2025-01-13',
+    endAt: '2025-01-13',
+    reasonCode: 'weekly_cleaning',
+    notes: 'Weekly deep cleaning - Pine Cabin',
+    isSystemGenerated: false,
+    createdBy: 'Admin User',
+    createdAt: '2024-12-30T16:00:00Z',
+    isRecurring: true,
+    recurrencePattern: 'weekly',
+    recurrenceDays: [1], // Monday
+    recurrenceEndDate: '2025-03-31',
+    seriesId: 'series-001',
+    occurrenceIndex: 1,
+    startTime: '08:00',
+    endTime: '12:00',
+  },
+  {
+    id: 'b7',
+    type: 'maintenance',
+    scope: 'resource',
+    resourceId: 'r6',
+    resourceTypeId: null,
+    startAt: '2025-01-20',
+    endAt: '2025-01-20',
+    reasonCode: 'weekly_cleaning',
+    notes: 'Weekly deep cleaning - Pine Cabin',
+    isSystemGenerated: false,
+    createdBy: 'Admin User',
+    createdAt: '2024-12-30T16:00:00Z',
+    isRecurring: true,
+    recurrencePattern: 'weekly',
+    recurrenceDays: [1], // Monday
+    recurrenceEndDate: '2025-03-31',
+    seriesId: 'series-001',
+    occurrenceIndex: 2,
+    startTime: '08:00',
+    endTime: '12:00',
+  },
 ];
 
 interface Block {
@@ -129,6 +197,16 @@ interface Block {
   isSystemGenerated: boolean;
   createdBy: string;
   createdAt: string;
+  // Recurring block properties
+  isRecurring?: boolean;
+  recurrencePattern?: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+  recurrenceDays?: number[]; // 0=Sunday, 1=Monday, etc.
+  recurrenceEndDate?: string; // End date for the recurring series
+  recurrenceCount?: number; // Or number of occurrences
+  seriesId?: string; // Links occurrences in a series
+  occurrenceIndex?: number; // Which occurrence in the series
+  startTime?: string; // Time of day (e.g., "08:00")
+  endTime?: string; // End time (e.g., "12:00")
 }
 
 // Get block type info
@@ -193,6 +271,9 @@ export default function BlocksPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingBlock, setEditingBlock] = useState<Block | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+  const [deleteMode, setDeleteMode] = useState<'single' | 'series'>('single');
+  const [showEditSeriesModal, setShowEditSeriesModal] = useState(false);
+  const [editSeriesChoice, setEditSeriesChoice] = useState<'single' | 'all' | null>(null);
 
   // Open modal when action=new is in URL
   useEffect(() => {
@@ -219,38 +300,158 @@ export default function BlocksPage() {
     new Date(a.startAt).getTime() - new Date(b.startAt).getTime()
   );
 
+  // Generate recurring block occurrences
+  const generateRecurringOccurrences = (baseBlock: Omit<Block, 'id' | 'createdAt' | 'createdBy' | 'isSystemGenerated'>): Block[] => {
+    const occurrences: Block[] = [];
+    const seriesId = `series-${Date.now()}`;
+    const startDate = new Date(baseBlock.startAt + 'T00:00:00');
+
+    // Determine end condition
+    let endDate: Date | null = null;
+    let maxOccurrences = 52; // Default max
+
+    if (baseBlock.recurrenceEndDate) {
+      endDate = new Date(baseBlock.recurrenceEndDate + 'T23:59:59');
+    }
+    if (baseBlock.recurrenceCount) {
+      maxOccurrences = baseBlock.recurrenceCount;
+    }
+
+    const days = baseBlock.recurrenceDays || [];
+    let occurrenceIndex = 0;
+    let currentDate = new Date(startDate);
+
+    // Generate occurrences based on pattern
+    while (occurrenceIndex < maxOccurrences) {
+      if (endDate && currentDate > endDate) break;
+
+      let shouldAdd = false;
+
+      switch (baseBlock.recurrencePattern) {
+        case 'daily':
+          shouldAdd = true;
+          break;
+        case 'weekly':
+          shouldAdd = days.includes(currentDate.getDay());
+          break;
+        case 'biweekly':
+          const weeksDiff = Math.floor((currentDate.getTime() - startDate.getTime()) / (7 * 24 * 60 * 60 * 1000));
+          shouldAdd = days.includes(currentDate.getDay()) && weeksDiff % 2 === 0;
+          break;
+        case 'monthly':
+          shouldAdd = currentDate.getDate() === startDate.getDate();
+          break;
+      }
+
+      if (shouldAdd) {
+        const dateStr = currentDate.toISOString().split('T')[0] ?? '';
+        occurrences.push({
+          ...baseBlock,
+          id: `b${Date.now()}-${occurrenceIndex}`,
+          startAt: dateStr,
+          endAt: dateStr,
+          isSystemGenerated: false,
+          createdBy: 'Admin User',
+          createdAt: new Date().toISOString(),
+          isRecurring: true,
+          seriesId,
+          occurrenceIndex,
+        });
+        occurrenceIndex++;
+      }
+
+      // Advance to next day
+      currentDate.setDate(currentDate.getDate() + 1);
+
+      // Safety limit to prevent infinite loops
+      if (occurrences.length > 100) break;
+    }
+
+    return occurrences;
+  };
+
   // Handle create block
   const handleCreateBlock = (newBlock: Omit<Block, 'id' | 'createdAt' | 'createdBy' | 'isSystemGenerated'>) => {
-    const block: Block = {
-      ...newBlock,
-      id: `b${Date.now()}`,
-      isSystemGenerated: false,
-      createdBy: 'Admin User',
-      createdAt: new Date().toISOString(),
-    };
-    setBlocks([...blocks, block]);
+    if (newBlock.isRecurring) {
+      // Generate recurring occurrences
+      const occurrences = generateRecurringOccurrences(newBlock);
+      setBlocks([...blocks, ...occurrences]);
+    } else {
+      const block: Block = {
+        ...newBlock,
+        id: `b${Date.now()}`,
+        isSystemGenerated: false,
+        createdBy: 'Admin User',
+        createdAt: new Date().toISOString(),
+      };
+      setBlocks([...blocks, block]);
+    }
     setShowCreateModal(false);
   };
 
-  // Handle edit block
+  // Handle edit block (single or all in series)
   const handleEditBlock = (updatedBlock: Block | Omit<Block, 'id' | 'createdAt' | 'createdBy' | 'isSystemGenerated'>) => {
     // When editing, updatedBlock will have an id
     if ('id' in updatedBlock) {
-      setBlocks(blocks.map((b) => (b.id === updatedBlock.id ? updatedBlock : b)));
+      if (editSeriesChoice === 'all' && updatedBlock.seriesId) {
+        // Update all blocks in the series with the same notes, reason, time, etc.
+        setBlocks(blocks.map((b) => {
+          if (b.seriesId === updatedBlock.seriesId) {
+            return {
+              ...b,
+              notes: updatedBlock.notes,
+              reasonCode: updatedBlock.reasonCode,
+              type: updatedBlock.type,
+              startTime: updatedBlock.startTime,
+              endTime: updatedBlock.endTime,
+            };
+          }
+          return b;
+        }));
+      } else {
+        // Just update this one
+        setBlocks(blocks.map((b) => (b.id === updatedBlock.id ? updatedBlock : b)));
+      }
     }
     setShowEditModal(false);
     setEditingBlock(null);
+    setEditSeriesChoice(null);
   };
 
-  // Handle delete block
-  const handleDeleteBlock = (blockId: string) => {
-    setBlocks(blocks.filter((b) => b.id !== blockId));
+  // Handle delete block (single or series)
+  const handleDeleteBlock = (blockId: string, deleteAll: boolean = false) => {
+    const blockToDelete = blocks.find(b => b.id === blockId);
+    if (!blockToDelete) {
+      setShowDeleteConfirm(null);
+      return;
+    }
+
+    if (deleteAll && blockToDelete.seriesId) {
+      // Delete all blocks in the series
+      setBlocks(blocks.filter((b) => b.seriesId !== blockToDelete.seriesId));
+    } else {
+      // Delete just this one
+      setBlocks(blocks.filter((b) => b.id !== blockId));
+    }
     setShowDeleteConfirm(null);
+    setDeleteMode('single');
   };
 
-  // Open edit modal
+  // Open edit modal (with series choice for recurring)
   const openEditModal = (block: Block) => {
     setEditingBlock(block);
+    if (block.isRecurring && block.seriesId) {
+      // Show choice dialog for editing single or all
+      setShowEditSeriesModal(true);
+    } else {
+      setShowEditModal(true);
+    }
+  };
+
+  // Handle edit series choice
+  const handleEditSeriesChoice = (choice: 'single' | 'all') => {
+    setEditSeriesChoice(choice);
+    setShowEditSeriesModal(false);
     setShowEditModal(true);
   };
 
@@ -285,7 +486,7 @@ export default function BlocksPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <div className="text-2xl font-bold text-gray-900">{blocks.length}</div>
           <div className="text-sm text-gray-500">Total Blocks</div>
@@ -299,6 +500,12 @@ export default function BlocksPage() {
             {blocks.filter(b => b.type === 'maintenance').length}
           </div>
           <div className="text-sm text-gray-500">Maintenance</div>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="text-2xl font-bold text-blue-600">
+            {new Set(blocks.filter(b => b.isRecurring && b.seriesId).map(b => b.seriesId)).size}
+          </div>
+          <div className="text-sm text-gray-500">Recurring Series</div>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <div className="text-2xl font-bold text-gray-900">
@@ -422,6 +629,15 @@ export default function BlocksPage() {
                             >
                               {blockType.name}
                             </span>
+                            {block.isRecurring && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600">
+                                <Repeat className="h-3 w-3" />
+                                {block.recurrencePattern === 'daily' && 'Daily'}
+                                {block.recurrencePattern === 'weekly' && 'Weekly'}
+                                {block.recurrencePattern === 'biweekly' && 'Bi-weekly'}
+                                {block.recurrencePattern === 'monthly' && 'Monthly'}
+                              </span>
+                            )}
                             {isPast && (
                               <span className="text-xs text-gray-400">Past</span>
                             )}
@@ -460,9 +676,21 @@ export default function BlocksPage() {
                               {formatDate(block.startAt)}
                             </span>
                           </div>
-                          <div className="text-sm text-gray-500">
-                            to {formatDate(block.endAt)}
-                          </div>
+                          {block.startAt !== block.endAt && (
+                            <div className="text-sm text-gray-500">
+                              to {formatDate(block.endAt)}
+                            </div>
+                          )}
+                          {block.startTime && block.endTime && (
+                            <div className="text-xs text-gray-400 mt-1">
+                              {block.startTime} - {block.endTime}
+                            </div>
+                          )}
+                          {block.isRecurring && block.recurrenceEndDate && (
+                            <div className="text-xs text-blue-500 mt-1">
+                              Until {formatDate(block.recurrenceEndDate)}
+                            </div>
+                          )}
                         </div>
 
                         {/* Actions */}
@@ -520,36 +748,141 @@ export default function BlocksPage() {
       )}
 
       {/* Delete Confirmation */}
-      {showDeleteConfirm && (
+      {showDeleteConfirm && (() => {
+        const blockToDelete = blocks.find(b => b.id === showDeleteConfirm);
+        const isRecurringSeries = blockToDelete?.isRecurring && blockToDelete?.seriesId;
+        const seriesCount = isRecurringSeries ? blocks.filter(b => b.seriesId === blockToDelete?.seriesId).length : 0;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '28rem' }}>
+              <div className="p-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="rounded-full bg-red-100 p-2">
+                    <Trash2 className="h-6 w-6 text-red-600" />
+                  </div>
+                  <h3 className="font-semibold text-lg text-gray-900">Delete Block?</h3>
+                </div>
+
+                {isRecurringSeries ? (
+                  <>
+                    <p className="text-gray-600 mb-4">
+                      This is part of a recurring series ({seriesCount} occurrences). What would you like to delete?
+                    </p>
+
+                    <div className="space-y-2 mb-6">
+                      <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors">
+                        <input
+                          type="radio"
+                          name="deleteMode"
+                          checked={deleteMode === 'single'}
+                          onChange={() => setDeleteMode('single')}
+                          className="h-4 w-4 text-red-600 focus:ring-red-500"
+                        />
+                        <div>
+                          <div className="font-medium text-gray-900">This occurrence only</div>
+                          <div className="text-xs text-gray-500">Delete just {formatDate(blockToDelete?.startAt || '')}</div>
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors">
+                        <input
+                          type="radio"
+                          name="deleteMode"
+                          checked={deleteMode === 'series'}
+                          onChange={() => setDeleteMode('series')}
+                          className="h-4 w-4 text-red-600 focus:ring-red-500"
+                        />
+                        <div>
+                          <div className="font-medium text-gray-900">All occurrences</div>
+                          <div className="text-xs text-gray-500">Delete all {seriesCount} blocks in this series</div>
+                        </div>
+                      </label>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-gray-600 mb-6">
+                    This block will be permanently deleted. Any resources affected by this block
+                    will immediately become available for bookings during the blocked period.
+                  </p>
+                )}
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => {
+                      setShowDeleteConfirm(null);
+                      setDeleteMode('single');
+                    }}
+                    className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => handleDeleteBlock(showDeleteConfirm, deleteMode === 'series')}
+                    className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 transition-colors"
+                  >
+                    {deleteMode === 'series' && isRecurringSeries ? `Delete ${seriesCount} Blocks` : 'Delete Block'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Edit Series Choice Modal */}
+      {showEditSeriesModal && editingBlock && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '24rem' }}>
+          <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '28rem' }}>
             <div className="p-6">
               <div className="flex items-center gap-3 mb-4">
-                <div className="rounded-full bg-red-100 p-2">
-                  <Trash2 className="h-6 w-6 text-red-600" />
+                <div className="rounded-full bg-blue-100 p-2">
+                  <Edit className="h-6 w-6 text-blue-600" />
                 </div>
-                <h3 className="font-semibold text-lg text-gray-900">Delete Block?</h3>
+                <h3 className="font-semibold text-lg text-gray-900">Edit Recurring Block</h3>
               </div>
 
-              <p className="text-gray-600 mb-6">
-                This block will be permanently deleted. Any resources affected by this block
-                will immediately become available for bookings during the blocked period.
+              <p className="text-gray-600 mb-4">
+                This is part of a recurring series. What would you like to edit?
               </p>
 
-              <div className="flex gap-3">
+              <div className="space-y-2 mb-6">
                 <button
-                  onClick={() => setShowDeleteConfirm(null)}
-                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                  onClick={() => handleEditSeriesChoice('single')}
+                  className="w-full flex items-center gap-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors text-left"
                 >
-                  Cancel
+                  <div className="rounded-full bg-gray-100 p-2">
+                    <Calendar className="h-5 w-5 text-gray-600" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-gray-900">This occurrence only</div>
+                    <div className="text-xs text-gray-500">Edit just {formatDate(editingBlock.startAt)}</div>
+                  </div>
                 </button>
                 <button
-                  onClick={() => handleDeleteBlock(showDeleteConfirm)}
-                  className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 transition-colors"
+                  onClick={() => handleEditSeriesChoice('all')}
+                  className="w-full flex items-center gap-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors text-left"
                 >
-                  Delete Block
+                  <div className="rounded-full bg-blue-100 p-2">
+                    <Repeat className="h-5 w-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-gray-900">All occurrences</div>
+                    <div className="text-xs text-gray-500">
+                      Update notes, reason, and times for {blocks.filter(b => b.seriesId === editingBlock.seriesId).length} blocks
+                    </div>
+                  </div>
                 </button>
               </div>
+
+              <button
+                onClick={() => {
+                  setShowEditSeriesModal(false);
+                  setEditingBlock(null);
+                }}
+                className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>
@@ -588,6 +921,15 @@ function BlockFormModal({
     endAt: string;
     reasonCode: string;
     notes: string;
+    // Recurring fields
+    isRecurring: boolean;
+    recurrencePattern: 'daily' | 'weekly' | 'biweekly' | 'monthly';
+    recurrenceDays: number[];
+    recurrenceEndType: 'date' | 'count';
+    recurrenceEndDate: string;
+    recurrenceCount: number;
+    startTime: string;
+    endTime: string;
   }>(() => ({
     type: block ? block.type : 'maintenance',
     scope: block ? block.scope : 'resource',
@@ -597,6 +939,15 @@ function BlockFormModal({
     endAt: block ? block.endAt : defaultEndAt,
     reasonCode: block ? block.reasonCode : '',
     notes: block ? block.notes : '',
+    // Recurring fields
+    isRecurring: block?.isRecurring ?? false,
+    recurrencePattern: block?.recurrencePattern ?? 'weekly',
+    recurrenceDays: block?.recurrenceDays ?? [1], // Default to Monday
+    recurrenceEndType: block?.recurrenceEndDate ? 'date' : 'count',
+    recurrenceEndDate: block?.recurrenceEndDate ?? '',
+    recurrenceCount: block?.recurrenceCount ?? 10,
+    startTime: block?.startTime ?? '08:00',
+    endTime: block?.endTime ?? '12:00',
   }));
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -622,9 +973,19 @@ function BlockFormModal({
       newErrors.resourceTypeId = 'Please select a resource type';
     }
     if (!formData.startAt) newErrors.startAt = 'Start date is required';
-    if (!formData.endAt) newErrors.endAt = 'End date is required';
-    if (formData.startAt && formData.endAt && formData.startAt > formData.endAt) {
-      newErrors.endAt = 'End date must be after start date';
+    if (!formData.isRecurring) {
+      if (!formData.endAt) newErrors.endAt = 'End date is required';
+      if (formData.startAt && formData.endAt && formData.startAt > formData.endAt) {
+        newErrors.endAt = 'End date must be after start date';
+      }
+    } else {
+      // Recurring validation
+      if (formData.recurrenceEndType === 'date' && !formData.recurrenceEndDate) {
+        newErrors.recurrenceEndDate = 'End date is required for recurring blocks';
+      }
+      if ((formData.recurrencePattern === 'weekly' || formData.recurrencePattern === 'biweekly') && formData.recurrenceDays.length === 0) {
+        newErrors.recurrenceDays = 'Select at least one day';
+      }
     }
     if (!formData.reasonCode.trim()) newErrors.reasonCode = 'Reason is required';
     setErrors(newErrors);
@@ -811,16 +1172,184 @@ function BlockFormModal({
               </div>
             )}
 
+            {/* Recurring Toggle */}
+            <div className="rounded-lg border border-gray-200 p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-blue-50 p-2">
+                    <Repeat className="h-5 w-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-gray-900">Recurring Block</div>
+                    <div className="text-xs text-gray-500">Create a repeating schedule</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, isRecurring: !formData.isRecurring })}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
+                    formData.isRecurring ? 'bg-blue-600' : 'bg-gray-200'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      formData.isRecurring ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Recurring Options */}
+              {formData.isRecurring && (
+                <div className="mt-4 space-y-4 border-t border-gray-100 pt-4">
+                  {/* Pattern */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Repeat Pattern
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[
+                        { id: 'daily', label: 'Daily' },
+                        { id: 'weekly', label: 'Weekly' },
+                        { id: 'biweekly', label: 'Bi-weekly' },
+                        { id: 'monthly', label: 'Monthly' },
+                      ].map((pattern) => (
+                        <button
+                          key={pattern.id}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, recurrencePattern: pattern.id as 'daily' | 'weekly' | 'biweekly' | 'monthly' })}
+                          className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                            formData.recurrencePattern === pattern.id
+                              ? 'border-blue-600 bg-blue-50 text-blue-700'
+                              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                          }`}
+                        >
+                          {pattern.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Day Selection (for weekly/biweekly) */}
+                  {(formData.recurrencePattern === 'weekly' || formData.recurrencePattern === 'biweekly') && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Repeat On
+                      </label>
+                      <div className="flex gap-1">
+                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => {
+                              const newDays = formData.recurrenceDays.includes(index)
+                                ? formData.recurrenceDays.filter(d => d !== index)
+                                : [...formData.recurrenceDays, index];
+                              setFormData({ ...formData, recurrenceDays: newDays });
+                            }}
+                            className={`flex-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
+                              formData.recurrenceDays.includes(index)
+                                ? 'border-blue-600 bg-blue-600 text-white'
+                                : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                            }`}
+                          >
+                            {day}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Time Window */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Start Time
+                      </label>
+                      <input
+                        type="time"
+                        value={formData.startTime}
+                        onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        End Time
+                      </label>
+                      <input
+                        type="time"
+                        value={formData.endTime}
+                        onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* End Condition */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      End Recurrence
+                    </label>
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="recurrenceEndType"
+                          checked={formData.recurrenceEndType === 'date'}
+                          onChange={() => setFormData({ ...formData, recurrenceEndType: 'date' })}
+                          className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span className="text-sm text-gray-700">On date</span>
+                        {formData.recurrenceEndType === 'date' && (
+                          <input
+                            type="date"
+                            value={formData.recurrenceEndDate}
+                            min={formData.startAt}
+                            onChange={(e) => setFormData({ ...formData, recurrenceEndDate: e.target.value })}
+                            className="ml-auto rounded-lg border border-gray-300 px-3 py-1 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
+                        )}
+                      </label>
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="recurrenceEndType"
+                          checked={formData.recurrenceEndType === 'count'}
+                          onChange={() => setFormData({ ...formData, recurrenceEndType: 'count' })}
+                          className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span className="text-sm text-gray-700">After</span>
+                        {formData.recurrenceEndType === 'count' && (
+                          <div className="flex items-center gap-2 ml-auto">
+                            <input
+                              type="number"
+                              value={formData.recurrenceCount}
+                              min={1}
+                              max={52}
+                              onChange={(e) => setFormData({ ...formData, recurrenceCount: parseInt(e.target.value) || 1 })}
+                              className="w-16 rounded-lg border border-gray-300 px-3 py-1 text-sm text-center focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                            <span className="text-sm text-gray-500">occurrences</span>
+                          </div>
+                        )}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Date Range */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Start Date <span className="text-red-500">*</span>
+                  {formData.isRecurring ? 'First Occurrence Date' : 'Start Date'} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="date"
                   value={formData.startAt}
-                  onChange={(e) => setFormData({ ...formData, startAt: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, startAt: e.target.value, endAt: formData.isRecurring ? e.target.value : formData.endAt })}
                   className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
                     errors.startAt
                       ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
@@ -830,23 +1359,25 @@ function BlockFormModal({
                 {errors.startAt && <p className="mt-1 text-sm text-red-600">{errors.startAt}</p>}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  End Date <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  value={formData.endAt}
-                  min={formData.startAt}
-                  onChange={(e) => setFormData({ ...formData, endAt: e.target.value })}
-                  className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
-                    errors.endAt
-                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                      : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
-                  }`}
-                />
-                {errors.endAt && <p className="mt-1 text-sm text-red-600">{errors.endAt}</p>}
-              </div>
+              {!formData.isRecurring && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    End Date <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.endAt}
+                    min={formData.startAt}
+                    onChange={(e) => setFormData({ ...formData, endAt: e.target.value })}
+                    className={`w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-1 ${
+                      errors.endAt
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+                        : 'border-gray-300 focus:border-[#06251c] focus:ring-[#06251c]'
+                    }`}
+                  />
+                  {errors.endAt && <p className="mt-1 text-sm text-red-600">{errors.endAt}</p>}
+                </div>
+              )}
             </div>
 
             {/* Reason Code */}

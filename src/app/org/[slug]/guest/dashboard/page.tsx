@@ -53,8 +53,18 @@ import {
   type ReferralCode,
   type Referral,
 } from '@/lib/data/referral-store';
+import {
+  getAccessCode,
+  getAccessCodeSettings,
+  formatCodeForDisplay,
+  getAccessCodeStatus,
+  getStatusColor,
+  regenerateAccessCode,
+  type AccessCode,
+  type AccessCodeSettings,
+} from '@/lib/data/access-code-store';
 import Link from 'next/link';
-import { Gift, Award, Crown, Star, TrendingUp, Users, Copy, Share2, CheckCircle } from 'lucide-react';
+import { Gift, Award, Crown, Star, TrendingUp, Users, Copy, Share2, CheckCircle, Key, RefreshCw } from 'lucide-react';
 
 export default function GuestDashboardPage() {
   const params = useParams();
@@ -81,6 +91,10 @@ export default function GuestDashboardPage() {
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [referralCredit, setReferralCredit] = useState<number>(0);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [accessCodes, setAccessCodes] = useState<Map<string, AccessCode>>(new Map());
+  const [accessCodeSettings, setAccessCodeSettingsState] = useState<AccessCodeSettings | null>(null);
+  const [copiedAccessCode, setCopiedAccessCode] = useState<string | null>(null);
+  const [regeneratingCode, setRegeneratingCode] = useState<string | null>(null);
 
   useEffect(() => {
     const org = getOrganizationBySlug(slug);
@@ -151,6 +165,20 @@ export default function GuestDashboardPage() {
       // Get available credit
       const credit = getTotalAvailableCredit(guestSession.email, slug);
       setReferralCredit(credit);
+    }
+
+    // Load access code settings and codes for bookings
+    const accessSettings = getAccessCodeSettings(slug);
+    setAccessCodeSettingsState(accessSettings);
+    if (accessSettings?.enabled && accessSettings?.showInGuestPortal) {
+      const codesMap = new Map<string, AccessCode>();
+      guestBookings.forEach(booking => {
+        const code = getAccessCode(booking.confirmationNumber);
+        if (code) {
+          codesMap.set(booking.confirmationNumber, code);
+        }
+      });
+      setAccessCodes(codesMap);
     }
 
     setIsLoading(false);
@@ -464,6 +492,106 @@ export default function GuestDashboardPage() {
             </div>
           )}
         </section>
+
+        {/* Access Codes Section */}
+        {accessCodeSettings?.enabled && accessCodeSettings?.showInGuestPortal && accessCodes.size > 0 && (
+          <section className="mt-8">
+            <div className="flex items-center gap-2 mb-4">
+              <Key className="h-5 w-5 text-cyan-500" />
+              <h2 className="text-lg font-semibold text-gray-900">Gate Access Codes</h2>
+            </div>
+
+            <div className="rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-blue-50 p-6">
+              <p className="text-sm text-gray-600 mb-4">
+                Your unique access codes for entering the property. Keep these codes secure and do not share them with others.
+              </p>
+
+              <div className="space-y-4">
+                {Array.from(accessCodes.entries()).map(([confirmationNumber, code]) => {
+                  const booking = bookings.find(b => b.confirmationNumber === confirmationNumber);
+                  const status = getAccessCodeStatus(code);
+                  const statusColor = getStatusColor(status);
+
+                  return (
+                    <div key={code.id} className="bg-white rounded-lg border border-gray-200 p-4 shadow-sm">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="text-sm text-gray-500 mb-1">
+                            {booking?.resourceName || 'Booking'} - {confirmationNumber}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <code className="text-2xl font-mono font-bold tracking-wider text-cyan-700 bg-cyan-100 px-4 py-2 rounded-lg">
+                              {formatCodeForDisplay(code.code)}
+                            </code>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(code.code);
+                                setCopiedAccessCode(confirmationNumber);
+                                setTimeout(() => setCopiedAccessCode(null), 2000);
+                              }}
+                              className="p-2 text-gray-400 hover:text-cyan-600 rounded-lg hover:bg-cyan-50 transition-colors"
+                              title="Copy code"
+                            >
+                              {copiedAccessCode === confirmationNumber ? (
+                                <CheckCircle className="h-5 w-5 text-green-500" />
+                              ) : (
+                                <Copy className="h-5 w-5" />
+                              )}
+                            </button>
+                            {accessCodeSettings.regenerationAllowed && status === 'active' && (
+                              <button
+                                onClick={async () => {
+                                  setRegeneratingCode(confirmationNumber);
+                                  try {
+                                    const newCode = regenerateAccessCode(confirmationNumber);
+                                    setAccessCodes(prev => {
+                                      const newMap = new Map(prev);
+                                      newMap.set(confirmationNumber, newCode);
+                                      return newMap;
+                                    });
+                                  } catch (error) {
+                                    console.error('Failed to regenerate code:', error);
+                                  }
+                                  setRegeneratingCode(null);
+                                }}
+                                disabled={regeneratingCode === confirmationNumber}
+                                className="p-2 text-gray-400 hover:text-cyan-600 rounded-lg hover:bg-cyan-50 transition-colors disabled:opacity-50"
+                                title="Generate new code"
+                              >
+                                <RefreshCw className={`h-5 w-5 ${regeneratingCode === confirmationNumber ? 'animate-spin' : ''}`} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${statusColor}`}>
+                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex items-center gap-4 text-xs text-gray-500">
+                        <span>
+                          Valid: {new Date(code.validFrom).toLocaleDateString()} - {new Date(code.validUntil).toLocaleDateString()}
+                        </span>
+                        {code.usageCount > 0 && (
+                          <span className="flex items-center gap-1">
+                            Used {code.usageCount} time{code.usageCount !== 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {accessCodeSettings.policyText && (
+                <div className="mt-4 text-xs text-gray-500 border-t border-gray-200 pt-4">
+                  <p className="font-medium text-gray-600 mb-1">Access Code Policy</p>
+                  <p className="whitespace-pre-line">{accessCodeSettings.policyText}</p>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Loyalty Program Card */}
         {loyaltySettings?.enabled && loyaltyAccount && (

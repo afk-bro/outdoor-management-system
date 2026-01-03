@@ -80,6 +80,11 @@ import {
   Crown,
   TrendingUp,
   Percent,
+  KeyRound,
+  DoorOpen,
+  Hash,
+  Timer,
+  History,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -102,12 +107,29 @@ import {
   type ReferralReward,
   formatReferralReward,
 } from '@/lib/data/referral-store';
+import {
+  getAccessCodeSettings,
+  updateAccessCodeSettings,
+  getAllAccessCodes,
+  getUsageLog,
+  getAccessCodeStats,
+  formatCodeForDisplay,
+  getStatusColor,
+  getAccessCodeStatus,
+  regenerateAccessCode,
+  revokeAccessCode,
+  type AccessCodeSettings,
+  type AccessCode,
+  type AccessCodeUsageLog,
+  type AccessCodeFormat,
+} from '@/lib/data/access-code-store';
 
 // Settings tabs
 const tabs = [
   { id: 'identity', name: 'Identity', icon: Building },
   { id: 'booking', name: 'Booking', icon: Calendar },
   { id: 'check-in', name: 'Check-In', icon: ClipboardCheck },
+  { id: 'access-control', name: 'Access Control', icon: KeyRound },
   { id: 'operations', name: 'Operations', icon: Sparkles },
   { id: 'pets', name: 'Pets', icon: Dog },
   { id: 'vehicles', name: 'Vehicles', icon: Car },
@@ -2036,6 +2058,11 @@ export default function SettingsPage() {
                 </>
               )}
             </div>
+          )}
+
+          {/* Access Control Tab */}
+          {activeTab === 'access-control' && (
+            <AccessControlSettingsTab />
           )}
 
           {/* Operations Tab */}
@@ -11930,6 +11957,627 @@ function ReferralProgramTab() {
         <span className="font-medium">View Referral Program Report</span>
         <ExternalLink className="h-4 w-4" />
       </Link>
+    </div>
+  );
+}
+
+// Access Control Settings Tab Component
+function AccessControlSettingsTab() {
+  const [accessSettings, setAccessSettings] = useState<AccessCodeSettings | null>(null);
+  const [accessCodes, setAccessCodes] = useState<AccessCode[]>([]);
+  const [usageLogs, setUsageLogs] = useState<AccessCodeUsageLog[]>([]);
+  const [stats, setStats] = useState<ReturnType<typeof getAccessCodeStats> | null>(null);
+  const [newGateId, setNewGateId] = useState('');
+  const [showUsageLog, setShowUsageLog] = useState(false);
+
+  useEffect(() => {
+    const settings = getAccessCodeSettings('demo-campground');
+    setAccessSettings(settings);
+    const codes = getAllAccessCodes('demo-campground');
+    setAccessCodes(codes);
+    const logs = getUsageLog('demo-campground');
+    setUsageLogs(logs);
+    const statsData = getAccessCodeStats('demo-campground');
+    setStats(statsData);
+  }, []);
+
+  const handleSave = () => {
+    if (accessSettings) {
+      updateAccessCodeSettings('demo-campground', accessSettings);
+      toast.success('Access control settings saved');
+    }
+  };
+
+  const handleRegenerateCode = (confirmationNumber: string) => {
+    try {
+      const newCode = regenerateAccessCode(confirmationNumber);
+      setAccessCodes(prev => prev.map(c => c.confirmationNumber === confirmationNumber ? newCode : c));
+      toast.success(`New access code generated: ${formatCodeForDisplay(newCode.code)}`);
+    } catch (error) {
+      toast.error('Failed to regenerate code');
+    }
+  };
+
+  const handleRevokeCode = (confirmationNumber: string) => {
+    try {
+      const revoked = revokeAccessCode(confirmationNumber);
+      setAccessCodes(prev => prev.map(c => c.confirmationNumber === confirmationNumber ? revoked : c));
+      toast.success('Access code revoked');
+    } catch (error) {
+      toast.error('Failed to revoke code');
+    }
+  };
+
+  const addGate = () => {
+    if (!newGateId.trim() || !accessSettings) return;
+    const updatedSettings = {
+      ...accessSettings,
+      gateIntegration: {
+        ...accessSettings.gateIntegration,
+        gateIds: [...accessSettings.gateIntegration.gateIds, newGateId.trim()],
+      },
+    };
+    setAccessSettings(updatedSettings);
+    setNewGateId('');
+    toast.success('Gate added');
+  };
+
+  const removeGate = (gateId: string) => {
+    if (!accessSettings) return;
+    const updatedSettings = {
+      ...accessSettings,
+      gateIntegration: {
+        ...accessSettings.gateIntegration,
+        gateIds: accessSettings.gateIntegration.gateIds.filter(g => g !== gateId),
+      },
+    };
+    setAccessSettings(updatedSettings);
+    toast.success('Gate removed');
+  };
+
+  if (!accessSettings) {
+    return <div className="animate-pulse h-96 bg-gray-100 rounded-lg" />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header with Stats */}
+      <div className="bg-gradient-to-r from-cyan-600 to-blue-600 rounded-lg p-6 text-white">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <KeyRound className="h-8 w-8" />
+            <div>
+              <h2 className="text-xl font-bold">Access Control</h2>
+              <p className="text-cyan-100">Manage gate access codes for bookings</p>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 bg-white/20 rounded-lg px-4 py-2">
+            <input
+              type="checkbox"
+              checked={accessSettings.enabled}
+              onChange={(e) => setAccessSettings({ ...accessSettings, enabled: e.target.checked })}
+              className="h-4 w-4 rounded"
+            />
+            <span className="text-sm font-medium">Enable Access Codes</span>
+          </label>
+        </div>
+
+        {stats && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold">{stats.totalCodes}</div>
+              <div className="text-xs text-cyan-100">Total Codes</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold text-green-300">{stats.activeCodes}</div>
+              <div className="text-xs text-cyan-100">Active</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold text-amber-300">{stats.pendingCodes}</div>
+              <div className="text-xs text-cyan-100">Pending</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold">{stats.totalUsageToday}</div>
+              <div className="text-xs text-cyan-100">Uses Today</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {accessSettings.enabled && (
+        <>
+          {/* Code Format Settings */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Hash className="h-5 w-5 text-cyan-600" />
+              Code Format
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Code Type</label>
+                <select
+                  value={accessSettings.codeFormat}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, codeFormat: e.target.value as AccessCodeFormat })}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                >
+                  <option value="numeric">Numeric Only (e.g., 582741)</option>
+                  <option value="alphanumeric">Alphanumeric (e.g., A4B7C2)</option>
+                  <option value="custom">Custom Pattern</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Code Length</label>
+                <select
+                  value={accessSettings.codeLength}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, codeLength: parseInt(e.target.value) })}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                >
+                  <option value={4}>4 digits</option>
+                  <option value={5}>5 digits</option>
+                  <option value={6}>6 digits</option>
+                  <option value={8}>8 digits</option>
+                </select>
+              </div>
+              {accessSettings.codeFormat === 'custom' && (
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Custom Pattern</label>
+                  <input
+                    type="text"
+                    value={accessSettings.customPattern || ''}
+                    onChange={(e) => setAccessSettings({ ...accessSettings, customPattern: e.target.value })}
+                    placeholder="XXX-999 (X = letter, 9 = number)"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Use X for letters, 9 for numbers, other characters are literal</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Validity Settings */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Timer className="h-5 w-5 text-cyan-600" />
+              Validity Period
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Activate Before Check-in</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={Math.abs(accessSettings.validityStartOffset)}
+                    onChange={(e) => setAccessSettings({ ...accessSettings, validityStartOffset: -Math.abs(parseInt(e.target.value) || 0) })}
+                    className="w-20 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                  />
+                  <span className="text-sm text-gray-600">hours before check-in time</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Deactivate After Checkout</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={accessSettings.validityEndOffset}
+                    onChange={(e) => setAccessSettings({ ...accessSettings, validityEndOffset: parseInt(e.target.value) || 0 })}
+                    className="w-20 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                  />
+                  <span className="text-sm text-gray-600">hours after check-out time</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Max Daily Uses</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={accessSettings.maxUsagePerDay || ''}
+                    onChange={(e) => setAccessSettings({ ...accessSettings, maxUsagePerDay: e.target.value ? parseInt(e.target.value) : null })}
+                    placeholder="Unlimited"
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                  />
+                  <span className="text-sm text-gray-600">uses per day (blank = unlimited)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Delivery Settings */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Mail className="h-5 w-5 text-cyan-600" />
+              Code Delivery
+            </h3>
+            <div className="space-y-3">
+              <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.includeInConfirmationEmail}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, includeInConfirmationEmail: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <div>
+                  <div className="text-sm font-medium text-gray-900">Include in Confirmation Email</div>
+                  <div className="text-xs text-gray-500">Send access code with booking confirmation</div>
+                </div>
+              </label>
+              <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.showInGuestPortal}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, showInGuestPortal: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <div>
+                  <div className="text-sm font-medium text-gray-900">Show in Guest Portal</div>
+                  <div className="text-xs text-gray-500">Guests can view their code in the portal</div>
+                </div>
+              </label>
+              <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.requireCheckInActivation}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, requireCheckInActivation: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <div>
+                  <div className="text-sm font-medium text-gray-900">Require Check-In Activation</div>
+                  <div className="text-xs text-gray-500">Code only works after guest completes check-in</div>
+                </div>
+              </label>
+              <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.regenerationAllowed}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, regenerationAllowed: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <div>
+                  <div className="text-sm font-medium text-gray-900">Allow Code Regeneration</div>
+                  <div className="text-xs text-gray-500">Guests can request a new code if needed</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Gate Integration */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <DoorOpen className="h-5 w-5 text-cyan-600" />
+              Gate Integration
+            </h3>
+            <div className="space-y-4">
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.gateIntegration.enabled}
+                  onChange={(e) => setAccessSettings({
+                    ...accessSettings,
+                    gateIntegration: { ...accessSettings.gateIntegration, enabled: e.target.checked }
+                  })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <span className="text-sm font-medium text-gray-900">Enable Gate System Integration</span>
+              </label>
+
+              {accessSettings.gateIntegration.enabled && (
+                <div className="space-y-4 pl-7">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Provider</label>
+                    <select
+                      value={accessSettings.gateIntegration.provider}
+                      onChange={(e) => setAccessSettings({
+                        ...accessSettings,
+                        gateIntegration: { ...accessSettings.gateIntegration, provider: e.target.value as 'manual' | 'api' }
+                      })}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                    >
+                      <option value="manual">Manual Entry (Staff enters codes)</option>
+                      <option value="api">API Integration</option>
+                    </select>
+                  </div>
+
+                  {accessSettings.gateIntegration.provider === 'api' && (
+                    <>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">API Endpoint</label>
+                        <input
+                          type="url"
+                          value={accessSettings.gateIntegration.apiEndpoint || ''}
+                          onChange={(e) => setAccessSettings({
+                            ...accessSettings,
+                            gateIntegration: { ...accessSettings.gateIntegration, apiEndpoint: e.target.value }
+                          })}
+                          placeholder="https://api.gatesystem.com/v1"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">API Key</label>
+                        <input
+                          type="password"
+                          value={accessSettings.gateIntegration.apiKey || ''}
+                          onChange={(e) => setAccessSettings({
+                            ...accessSettings,
+                            gateIntegration: { ...accessSettings.gateIntegration, apiKey: e.target.value }
+                          })}
+                          placeholder="Enter API key"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Gates/Entry Points</label>
+                    <div className="space-y-2">
+                      {accessSettings.gateIntegration.gateIds.map((gateId) => (
+                        <div key={gateId} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                          <div className="flex items-center gap-2">
+                            <DoorOpen className="h-4 w-4 text-gray-400" />
+                            <span className="text-sm text-gray-700">{gateId}</span>
+                          </div>
+                          <button
+                            onClick={() => removeGate(gateId)}
+                            className="p-1 text-gray-400 hover:text-red-600"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newGateId}
+                          onChange={(e) => setNewGateId(e.target.value)}
+                          placeholder="Enter gate ID or name"
+                          className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+                        />
+                        <button
+                          onClick={addGate}
+                          className="px-3 py-2 bg-cyan-600 text-white rounded-lg text-sm hover:bg-cyan-700"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Notifications */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Bell className="h-5 w-5 text-cyan-600" />
+              Notifications
+            </h3>
+            <div className="space-y-3">
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.notifyOnCodeGeneration}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, notifyOnCodeGeneration: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <span className="text-sm text-gray-700">Notify admin when new codes are generated</span>
+              </label>
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={accessSettings.notifyOnCodeUsage}
+                  onChange={(e) => setAccessSettings({ ...accessSettings, notifyOnCodeUsage: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                <span className="text-sm text-gray-700">Notify admin when codes are used (for security)</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Policy Text */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <FileText className="h-5 w-5 text-cyan-600" />
+              Access Code Policy
+            </h3>
+            <textarea
+              value={accessSettings.policyText}
+              onChange={(e) => setAccessSettings({ ...accessSettings, policyText: e.target.value })}
+              rows={6}
+              placeholder="Enter your access code policy text..."
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-cyan-500 focus:ring-cyan-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">This policy will be shown to guests with their access code</p>
+          </div>
+
+          {/* Active Access Codes */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium text-gray-900 flex items-center gap-2">
+                <Key className="h-5 w-5 text-cyan-600" />
+                Active Access Codes
+              </h3>
+              <button
+                onClick={() => setShowUsageLog(!showUsageLog)}
+                className="flex items-center gap-2 text-sm text-cyan-600 hover:text-cyan-700"
+              >
+                <History className="h-4 w-4" />
+                {showUsageLog ? 'Hide Usage Log' : 'View Usage Log'}
+              </button>
+            </div>
+
+            {!showUsageLog ? (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead>
+                    <tr>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Booking</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Valid Period</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Uses</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {accessCodes.map((code) => {
+                      const status = getAccessCodeStatus(code);
+                      return (
+                        <tr key={code.id}>
+                          <td className="px-4 py-3">
+                            <Link href={`/admin/bookings?search=${code.confirmationNumber}`} className="text-sm font-medium text-cyan-600 hover:text-cyan-700">
+                              {code.confirmationNumber}
+                            </Link>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <code className="text-sm font-mono bg-gray-100 px-2 py-1 rounded">
+                                {formatCodeForDisplay(code.code)}
+                              </code>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(code.code);
+                                  toast.success('Code copied to clipboard');
+                                }}
+                                className="text-gray-400 hover:text-gray-600"
+                              >
+                                <Copy className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(status)}`}>
+                              {status.charAt(0).toUpperCase() + status.slice(1)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-600">
+                            <div>{new Date(code.validFrom).toLocaleDateString()}</div>
+                            <div className="text-xs text-gray-400">to {new Date(code.validUntil).toLocaleDateString()}</div>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-600">{code.usageCount}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              {status !== 'revoked' && status !== 'expired' && (
+                                <>
+                                  <button
+                                    onClick={() => handleRegenerateCode(code.confirmationNumber)}
+                                    className="p-1 text-gray-400 hover:text-cyan-600"
+                                    title="Regenerate code"
+                                  >
+                                    <RefreshCw className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleRevokeCode(code.confirmationNumber)}
+                                    className="p-1 text-gray-400 hover:text-red-600"
+                                    title="Revoke code"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {accessCodes.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
+                          No access codes generated yet
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead>
+                    <tr>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Booking</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Gate</th>
+                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {usageLogs.slice().reverse().map((log) => (
+                      <tr key={log.id}>
+                        <td className="px-4 py-3 text-sm text-gray-600">
+                          {new Date(log.usedAt).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link href={`/admin/bookings?search=${log.confirmationNumber}`} className="text-sm font-medium text-cyan-600 hover:text-cyan-700">
+                            {log.confirmationNumber}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3">
+                          <code className="text-sm font-mono bg-gray-100 px-2 py-1 rounded">
+                            {formatCodeForDisplay(log.code)}
+                          </code>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-gray-600">
+                          {log.gateName || log.gateId || 'Unknown'}
+                        </td>
+                        <td className="px-4 py-3">
+                          {log.success ? (
+                            <span className="inline-flex items-center gap-1 text-xs text-green-600">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Success
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs text-red-600">
+                              <X className="h-3 w-3" />
+                              {log.failureReason || 'Failed'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {usageLogs.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-gray-500">
+                          No usage logs yet
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Info Box */}
+      <div className="bg-cyan-50 border border-cyan-200 rounded-lg p-4">
+        <div className="flex items-start gap-3">
+          <Info className="h-5 w-5 text-cyan-600 flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-cyan-700">
+            <p className="font-medium mb-1">How Access Codes Work</p>
+            <ul className="list-disc list-inside space-y-1 text-cyan-600">
+              <li>Unique codes are automatically generated when a booking is confirmed</li>
+              <li>Codes activate before check-in and expire after checkout based on your settings</li>
+              <li>Guests receive their code in the confirmation email and can view it in their portal</li>
+              <li>If code regeneration is enabled, guests can request a new code if they forget theirs</li>
+              <li>All code usage is logged for security and reporting purposes</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Save Button */}
+      <div className="flex justify-end">
+        <button
+          onClick={handleSave}
+          className="flex items-center gap-2 px-6 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors"
+        >
+          <Save className="h-4 w-4" />
+          Save Settings
+        </button>
+      </div>
     </div>
   );
 }
