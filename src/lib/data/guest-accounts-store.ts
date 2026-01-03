@@ -229,3 +229,312 @@ export function getGuestByEmail(email: string, organizationSlug: string): GuestA
     a.organizationSlug === organizationSlug
   ) || null;
 }
+
+// ============================================
+// BLACKLIST MANAGEMENT
+// ============================================
+
+export interface BlacklistEntry {
+  id: string;
+  guestEmail: string;
+  organizationSlug: string | null; // null = all organizations
+  reason: string;
+  createdAt: string;
+  createdBy: string;
+  isActive: boolean;
+}
+
+const BLACKLIST_KEY = 'oms_guest_blacklist';
+
+function getDefaultBlacklist(): BlacklistEntry[] {
+  return [
+    {
+      id: 'blacklist-1',
+      guestEmail: 'banned@example.com',
+      organizationSlug: null,
+      reason: 'Property damage - broke cabin window and refused to pay for repairs',
+      createdAt: '2025-05-10T08:00:00Z',
+      createdBy: 'admin@pinevalley.com',
+      isActive: true,
+    },
+  ];
+}
+
+export function getBlacklistEntries(organizationSlug?: string): BlacklistEntry[] {
+  if (typeof window === 'undefined') return getDefaultBlacklist();
+
+  const stored = localStorage.getItem(BLACKLIST_KEY);
+  let entries: BlacklistEntry[];
+
+  if (!stored) {
+    entries = getDefaultBlacklist();
+    localStorage.setItem(BLACKLIST_KEY, JSON.stringify(entries));
+  } else {
+    try {
+      entries = JSON.parse(stored);
+    } catch {
+      entries = getDefaultBlacklist();
+    }
+  }
+
+  if (organizationSlug) {
+    return entries.filter(e => e.organizationSlug === null || e.organizationSlug === organizationSlug);
+  }
+  return entries;
+}
+
+export function isGuestBlacklisted(email: string, organizationSlug: string): BlacklistEntry | null {
+  const entries = getBlacklistEntries(organizationSlug);
+  return entries.find(e =>
+    e.isActive &&
+    e.guestEmail.toLowerCase() === email.toLowerCase() &&
+    (e.organizationSlug === null || e.organizationSlug === organizationSlug)
+  ) || null;
+}
+
+export function addToBlacklist(
+  guestEmail: string,
+  reason: string,
+  createdBy: string,
+  organizationSlug: string | null
+): BlacklistEntry {
+  const entries = getBlacklistEntries();
+
+  const newEntry: BlacklistEntry = {
+    id: `blacklist-${Date.now()}`,
+    guestEmail: guestEmail.toLowerCase(),
+    organizationSlug,
+    reason,
+    createdAt: new Date().toISOString(),
+    createdBy,
+    isActive: true,
+  };
+
+  entries.push(newEntry);
+  localStorage.setItem(BLACKLIST_KEY, JSON.stringify(entries));
+  return newEntry;
+}
+
+export function removeFromBlacklist(entryId: string): boolean {
+  const entries = getBlacklistEntries();
+  const index = entries.findIndex(e => e.id === entryId);
+
+  if (index === -1) return false;
+
+  entries[index] = { ...entries[index]!, isActive: false };
+  localStorage.setItem(BLACKLIST_KEY, JSON.stringify(entries));
+  return true;
+}
+
+export function reactivateBlacklist(entryId: string): boolean {
+  const entries = getBlacklistEntries();
+  const index = entries.findIndex(e => e.id === entryId);
+
+  if (index === -1) return false;
+
+  entries[index] = { ...entries[index]!, isActive: true };
+  localStorage.setItem(BLACKLIST_KEY, JSON.stringify(entries));
+  return true;
+}
+
+// ============================================
+// VIP GUEST MANAGEMENT
+// ============================================
+
+export interface VIPGuest {
+  id: string;
+  guestEmail: string;
+  organizationSlug: string;
+  notes: string;
+  preferences: string;
+  totalBookings: number;
+  totalSpent: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const VIP_GUESTS_KEY = 'oms_vip_guests';
+
+function getDefaultVIPGuests(): VIPGuest[] {
+  return [
+    {
+      id: 'vip-1',
+      guestEmail: 'returning@example.com',
+      organizationSlug: 'demo-campground',
+      notes: 'Loyal customer since 2020. Prefers cabin with lake view.',
+      preferences: 'Quiet location, early check-in when available, extra towels',
+      totalBookings: 12,
+      totalSpent: 3500,
+      createdAt: '2025-01-15T10:00:00Z',
+      updatedAt: '2025-12-20T14:00:00Z',
+    },
+  ];
+}
+
+export function getVIPGuests(organizationSlug: string): VIPGuest[] {
+  if (typeof window === 'undefined') return getDefaultVIPGuests().filter(v => v.organizationSlug === organizationSlug);
+
+  const stored = localStorage.getItem(VIP_GUESTS_KEY);
+  let vips: VIPGuest[];
+
+  if (!stored) {
+    vips = getDefaultVIPGuests();
+    localStorage.setItem(VIP_GUESTS_KEY, JSON.stringify(vips));
+  } else {
+    try {
+      vips = JSON.parse(stored);
+    } catch {
+      vips = getDefaultVIPGuests();
+    }
+  }
+
+  return vips.filter(v => v.organizationSlug === organizationSlug);
+}
+
+export function isGuestVIP(email: string, organizationSlug: string): VIPGuest | null {
+  const vips = getVIPGuests(organizationSlug);
+  return vips.find(v => v.guestEmail.toLowerCase() === email.toLowerCase()) || null;
+}
+
+export function addVIPGuest(
+  guestEmail: string,
+  organizationSlug: string,
+  notes: string,
+  preferences: string
+): VIPGuest {
+  const stored = localStorage.getItem(VIP_GUESTS_KEY);
+  let vips: VIPGuest[];
+
+  try {
+    vips = stored ? JSON.parse(stored) : getDefaultVIPGuests();
+  } catch {
+    vips = getDefaultVIPGuests();
+  }
+
+  // Check if already VIP
+  const existing = vips.find(v =>
+    v.guestEmail.toLowerCase() === guestEmail.toLowerCase() &&
+    v.organizationSlug === organizationSlug
+  );
+
+  if (existing) {
+    throw new Error('Guest is already a VIP');
+  }
+
+  // Get booking stats
+  const bookings = getBookingsForGuest(guestEmail, organizationSlug);
+  const totalBookings = bookings.length;
+  const totalSpent = bookings.reduce((sum, b) => sum + b.totalAmount, 0);
+
+  const newVIP: VIPGuest = {
+    id: `vip-${Date.now()}`,
+    guestEmail: guestEmail.toLowerCase(),
+    organizationSlug,
+    notes,
+    preferences,
+    totalBookings,
+    totalSpent,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  vips.push(newVIP);
+  localStorage.setItem(VIP_GUESTS_KEY, JSON.stringify(vips));
+  return newVIP;
+}
+
+export function updateVIPGuest(
+  vipId: string,
+  updates: Partial<Pick<VIPGuest, 'notes' | 'preferences'>>
+): VIPGuest | null {
+  const stored = localStorage.getItem(VIP_GUESTS_KEY);
+  let vips: VIPGuest[];
+
+  try {
+    vips = stored ? JSON.parse(stored) : getDefaultVIPGuests();
+  } catch {
+    vips = getDefaultVIPGuests();
+  }
+
+  const index = vips.findIndex(v => v.id === vipId);
+  if (index === -1) return null;
+
+  const existing = vips[index];
+  if (!existing) return null;
+
+  const updated: VIPGuest = {
+    ...existing,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+
+  vips[index] = updated;
+  localStorage.setItem(VIP_GUESTS_KEY, JSON.stringify(vips));
+  return updated;
+}
+
+export function removeVIPStatus(vipId: string): boolean {
+  const stored = localStorage.getItem(VIP_GUESTS_KEY);
+  let vips: VIPGuest[];
+
+  try {
+    vips = stored ? JSON.parse(stored) : getDefaultVIPGuests();
+  } catch {
+    vips = getDefaultVIPGuests();
+  }
+
+  const index = vips.findIndex(v => v.id === vipId);
+  if (index === -1) return false;
+
+  vips.splice(index, 1);
+  localStorage.setItem(VIP_GUESTS_KEY, JSON.stringify(vips));
+  return true;
+}
+
+// ============================================
+// ADMIN GUEST MANAGEMENT
+// ============================================
+
+export interface AdminGuestView {
+  account: GuestAccount;
+  bookings: GuestBooking[];
+  totalBookings: number;
+  totalSpent: number;
+  isVIP: boolean;
+  vipInfo: VIPGuest | null;
+  isBlacklisted: boolean;
+  blacklistInfo: BlacklistEntry | null;
+}
+
+export function getAdminGuestList(organizationSlug: string): AdminGuestView[] {
+  const accounts = getGuestAccounts().filter(a => a.organizationSlug === organizationSlug);
+
+  return accounts.map(account => {
+    const bookings = getBookingsForGuest(account.email, organizationSlug);
+    const vipInfo = isGuestVIP(account.email, organizationSlug);
+    const blacklistInfo = isGuestBlacklisted(account.email, organizationSlug);
+
+    return {
+      account,
+      bookings,
+      totalBookings: bookings.length,
+      totalSpent: bookings.reduce((sum, b) => sum + b.totalAmount, 0),
+      isVIP: vipInfo !== null,
+      vipInfo,
+      isBlacklisted: blacklistInfo !== null,
+      blacklistInfo,
+    };
+  });
+}
+
+export function searchGuests(organizationSlug: string, query: string): AdminGuestView[] {
+  const allGuests = getAdminGuestList(organizationSlug);
+  const lowerQuery = query.toLowerCase();
+
+  return allGuests.filter(g =>
+    g.account.email.toLowerCase().includes(lowerQuery) ||
+    g.account.firstName.toLowerCase().includes(lowerQuery) ||
+    g.account.lastName.toLowerCase().includes(lowerQuery) ||
+    g.account.phone.includes(query)
+  );
+}

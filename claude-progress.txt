@@ -7563,3 +7563,81 @@ Created full admin UI for package management:
 - Resource types from mock-data.ts
 - Demo packages pre-loaded for demo-campground organization
 - Price calculation supports variable night stays with proportional scaling
+
+---
+
+## Session 35 (continued) - Guest Management with Blacklist and VIP
+
+### Implemented Features:
+
+#### 1. Enhanced Guest Accounts Store
+
+Extended the guest-accounts-store.ts with new functionality:
+
+**Blacklist Management:**
+- BlacklistEntry interface with email, reason, scope, timestamps
+- getBlacklistEntries() - list all blacklist entries
+- isGuestBlacklisted() - check if email is blacklisted
+- addToBlacklist() - add guest to blacklist with reason and scope
+- removeFromBlacklist() - deactivate a blacklist entry
+- Support for org-specific or global (all orgs) blacklisting
+
+**VIP Guest Management:**
+- VIPGuest interface with notes, preferences, booking stats
+- getVIPGuests() - list all VIP guests for an org
+- isGuestVIP() - check if email is a VIP
+- addVIPGuest() - mark guest as VIP with notes/preferences
+- updateVIPGuest() - update VIP info
+- removeVIPStatus() - remove VIP designation
+
+**Admin Guest View:**
+- AdminGuestView interface combining account, bookings, VIP, and blacklist info
+- getAdminGuestList() - get all guests with full context
+- searchGuests() - search by name, email, or phone
+
+#### 2. Admin Guests Page (/admin/guests)
+
+Created comprehensive guest management interface:
+
+**Views:**
+- All Guests view with search
+- VIP Guests filter view
+- Blacklisted Guests filter view
+- Click stat cards to switch views
+
+**Guest List Features:**
+- Search by name, email, phone
+- Show guest name, email, phone, booking count, total spent
+- VIP badge with notes displayed inline
+- Blacklist badge with reason displayed inline
+- Last active timestamp
+
+**Actions:**
+- View guest details (modal with full profile)
+- Mark as VIP / Edit VIP info / Remove VIP
+- Add to Blacklist / Remove from Blacklist
+- Blacklist modal with reason and scope selection
+- VIP modal with notes and preferences fields
+
+**Detail Modal:**
+- Full guest profile with avatar
+- Stats: total bookings, total spent, member since
+- VIP information section (if VIP)
+- Blacklist information section (if blacklisted)
+- Booking history list with status badges
+
+### Files Created:
+- src/app/admin/guests/page.tsx - Guest management admin page
+
+### Files Modified:
+- src/lib/data/guest-accounts-store.ts - Added blacklist and VIP functionality
+- src/app/admin/layout.tsx - Added Guests navigation link with Users icon
+- feature_list.json - Marked 2 tests as passing
+
+### Current Status: 129/175 tests passing (73.7%)
+
+### Notes:
+- Blacklist and VIP data persisted to localStorage
+- Demo data includes one blacklisted user and one VIP user
+- Blacklist scope can be org-specific or global
+- VIP preferences auto-populate from previous bookings

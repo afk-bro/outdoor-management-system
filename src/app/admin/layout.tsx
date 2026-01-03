@@ -17,6 +17,7 @@ import {
   ChevronDown,
   LogOut,
   User,
+  Users,
   Menu,
   X,
   Bell,
@@ -61,6 +62,7 @@ const navigation = [
   { name: 'Blocks', href: '/admin/blocks', icon: Square },
   { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
   { name: 'Reviews', href: '/admin/reviews', icon: Star },
+  { name: 'Guests', href: '/admin/guests', icon: Users },
   { name: 'Settings', href: '/admin/settings', icon: Settings, requiresAdmin: true },
   { name: 'Help', href: '/admin/help', icon: HelpCircle },
 ];

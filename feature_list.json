@@ -2413,7 +2413,7 @@
       "Step 10: Verify booking blocked with appropriate message",
       "Step 11: Remove from blacklist and verify booking allowed"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2430,7 +2430,7 @@
       "Step 9: Verify VIP bookings appear in dedicated dashboard widget",
       "Step 10: Run VIP guest report showing booking history"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
