@@ -2976,7 +2976,7 @@
       "Step 9: Cancellation rate by lead time",
       "Step 10: Insights for pricing strategy recommendations"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2993,7 +2993,7 @@
       "Step 9: Forecast accuracy tracking",
       "Step 10: Recommendations for pricing/promotions"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

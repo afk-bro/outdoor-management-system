@@ -97,6 +97,8 @@ const reportTypes = [
     description: 'Project future revenue based on bookings and availability',
     icon: TrendingUp,
     color: '#f59e0b',
+    isLink: true,
+    href: '/admin/reports/forecasting',
   },
   {
     id: 'cancellations',
@@ -196,6 +198,15 @@ const reportTypes = [
     color: '#7c3aed',
     isLink: true,
     href: '/admin/reports/revpar',
+  },
+  {
+    id: 'lead-time',
+    name: 'Lead Time Analysis',
+    description: 'Analyze booking patterns by lead time for pricing strategy insights',
+    icon: Clock,
+    color: '#0ea5e9',
+    isLink: true,
+    href: '/admin/reports/lead-time',
   },
 ];
 
