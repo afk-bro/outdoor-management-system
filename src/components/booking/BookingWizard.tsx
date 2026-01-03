@@ -21,6 +21,18 @@ import { validateStayDuration, validateArrivalDay, validateDepartureDay } from '
 // Session storage key for wizard state
 const WIZARD_STATE_KEY = 'booking_wizard_state';
 
+// Pet information type (imported from pet-store)
+export interface BookingPet {
+  id: string;
+  type: 'dog' | 'cat' | 'bird' | 'other';
+  breed: string;
+  name: string;
+  weight: number;
+  weightUnit: 'lbs' | 'kg';
+  vaccinationVerified: boolean;
+  notes?: string;
+}
+
 export interface BookingState {
   // Step 1: Dates
   checkInDate: string;
@@ -45,6 +57,9 @@ export interface BookingState {
   guestPhone: string;
   guestAddress: string;
   guestNotes: string;
+  // Pet Information
+  hasPets: boolean;
+  pets: BookingPet[];
   // Booking Source (captured from UTM parameters)
   bookingSource: string;
   utmMedium?: string;
@@ -69,6 +84,8 @@ const initialBookingState: BookingState = {
   guestPhone: '',
   guestAddress: '',
   guestNotes: '',
+  hasPets: false,
+  pets: [],
   bookingSource: 'direct',
   utmMedium: undefined,
   utmCampaign: undefined,

@@ -82,6 +82,7 @@ const tabs = [
   { id: 'booking', name: 'Booking', icon: Calendar },
   { id: 'check-in', name: 'Check-In', icon: ClipboardCheck },
   { id: 'operations', name: 'Operations', icon: Sparkles },
+  { id: 'pets', name: 'Pets', icon: Dog },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'languages', name: 'Languages', icon: Languages },
   { id: 'branding', name: 'Branding', icon: Palette },
@@ -1943,6 +1944,11 @@ export default function SettingsPage() {
                 </>
               )}
             </div>
+          )}
+
+          {/* Pets Tab */}
+          {activeTab === 'pets' && (
+            <PetsSettingsTab />
           )}
 
           {/* Labels Tab */}
@@ -6319,6 +6325,395 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Pets Settings Tab Component
+function PetsSettingsTab() {
+  const [petSettings, setPetSettings] = useState({
+    petsEnabled: true,
+    petFeePerNight: 15,
+    petFeeFlat: 50,
+    petFeeType: 'per_pet_per_night' as 'per_night' | 'flat' | 'per_pet_per_night' | 'per_pet_flat',
+    maxPetsAllowed: 2,
+    requireVaccination: true,
+    allowedPetTypes: ['dog', 'cat'] as ('dog' | 'cat' | 'bird' | 'other')[],
+    maxPetWeight: 80 as number | null,
+    petPolicyText: `Pet Policy:
+• Maximum 2 pets per site
+• Dogs must be on leash at all times
+• Please clean up after your pets
+• Pets must have current vaccinations
+• Aggressive breeds require additional approval
+• No pets in common buildings or pool area
+• Pet owners are responsible for any damage`,
+    restrictedBreeds: ['Pit Bull', 'Rottweiler', 'Doberman'] as string[],
+  });
+  const [newBreed, setNewBreed] = useState('');
+  const [hasChanges, setHasChanges] = useState(false);
+
+  // Load settings from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_pet_settings');
+      if (stored) {
+        try {
+          const allSettings = JSON.parse(stored);
+          const orgSettings = allSettings.find((s: { organizationSlug: string }) => s.organizationSlug === 'demo-campground');
+          if (orgSettings) {
+            setPetSettings(prev => ({ ...prev, ...orgSettings }));
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+    }
+  }, []);
+
+  const handleChange = <K extends keyof typeof petSettings>(key: K, value: typeof petSettings[K]) => {
+    setPetSettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const handleSave = () => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_pet_settings');
+      let allSettings = [];
+      try {
+        allSettings = stored ? JSON.parse(stored) : [];
+      } catch {
+        allSettings = [];
+      }
+
+      const orgSlug = 'demo-campground';
+      const existingIndex = allSettings.findIndex((s: { organizationSlug: string }) => s.organizationSlug === orgSlug);
+
+      const updatedSettings = { ...petSettings, organizationSlug: orgSlug };
+
+      if (existingIndex >= 0) {
+        allSettings[existingIndex] = updatedSettings;
+      } else {
+        allSettings.push(updatedSettings);
+      }
+
+      localStorage.setItem('oms_pet_settings', JSON.stringify(allSettings));
+      setHasChanges(false);
+      toast.success('Pet settings saved successfully');
+    }
+  };
+
+  const addRestrictedBreed = () => {
+    if (newBreed.trim() && !petSettings.restrictedBreeds.includes(newBreed.trim())) {
+      handleChange('restrictedBreeds', [...petSettings.restrictedBreeds, newBreed.trim()]);
+      setNewBreed('');
+    }
+  };
+
+  const removeRestrictedBreed = (breed: string) => {
+    handleChange('restrictedBreeds', petSettings.restrictedBreeds.filter(b => b !== breed));
+  };
+
+  const togglePetType = (type: 'dog' | 'cat' | 'bird' | 'other') => {
+    if (petSettings.allowedPetTypes.includes(type)) {
+      handleChange('allowedPetTypes', petSettings.allowedPetTypes.filter(t => t !== type));
+    } else {
+      handleChange('allowedPetTypes', [...petSettings.allowedPetTypes, type]);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Pet Settings</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure pet policies, fees, and restrictions for your property
+          </p>
+        </div>
+        {hasChanges && (
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            Save Changes
+          </button>
+        )}
+      </div>
+
+      {/* Master Toggle */}
+      <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
+            <Dog className="h-5 w-5 text-amber-600" />
+          </div>
+          <div>
+            <h3 className="font-medium text-gray-900">Pet-Friendly Property</h3>
+            <p className="text-sm text-gray-500">Allow guests to bring pets to your property</p>
+          </div>
+        </div>
+        <button
+          onClick={() => handleChange('petsEnabled', !petSettings.petsEnabled)}
+          className={`relative h-6 w-11 rounded-full transition-colors ${
+            petSettings.petsEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+              petSettings.petsEnabled ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
+      {petSettings.petsEnabled && (
+        <>
+          {/* Allowed Pet Types */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-3">Allowed Pet Types</h3>
+            <div className="flex flex-wrap gap-3">
+              {(['dog', 'cat', 'bird', 'other'] as const).map((type) => (
+                <button
+                  key={type}
+                  onClick={() => togglePetType(type)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-colors ${
+                    petSettings.allowedPetTypes.includes(type)
+                      ? 'border-amber-500 bg-amber-50 text-amber-700'
+                      : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {petSettings.allowedPetTypes.includes(type) && (
+                    <Check className="h-4 w-4" />
+                  )}
+                  <span className="capitalize">{type === 'other' ? 'Other Pets' : type + 's'}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Pet Limits */}
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Maximum Pets Per Booking
+              </label>
+              <select
+                value={petSettings.maxPetsAllowed}
+                onChange={(e) => handleChange('maxPetsAllowed', parseInt(e.target.value))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              >
+                {[1, 2, 3, 4, 5].map(num => (
+                  <option key={num} value={num}>{num} pet{num > 1 ? 's' : ''}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Maximum Pet Weight (lbs)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  value={petSettings.maxPetWeight || ''}
+                  onChange={(e) => handleChange('maxPetWeight', e.target.value ? parseInt(e.target.value) : null)}
+                  placeholder="No limit"
+                  className="flex-1 rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                />
+                {petSettings.maxPetWeight && (
+                  <button
+                    onClick={() => handleChange('maxPetWeight', null)}
+                    className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Pet Fee Configuration */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-4">Pet Fee Structure</h3>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Fee Type
+                </label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    { value: 'per_night', label: 'Per Night (Total)', desc: 'One fee per night regardless of pets' },
+                    { value: 'flat', label: 'Flat Fee (Total)', desc: 'One fee for entire stay' },
+                    { value: 'per_pet_per_night', label: 'Per Pet Per Night', desc: 'Fee × pets × nights' },
+                    { value: 'per_pet_flat', label: 'Per Pet Flat', desc: 'Fee × pets for entire stay' },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      onClick={() => handleChange('petFeeType', option.value as typeof petSettings.petFeeType)}
+                      className={`text-left p-3 rounded-lg border transition-colors ${
+                        petSettings.petFeeType === option.value
+                          ? 'border-amber-500 bg-amber-50'
+                          : 'border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      <p className="font-medium text-sm text-gray-900">{option.label}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{option.desc}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Per Night Fee ($)
+                  </label>
+                  <input
+                    type="number"
+                    value={petSettings.petFeePerNight}
+                    onChange={(e) => handleChange('petFeePerNight', parseFloat(e.target.value) || 0)}
+                    min="0"
+                    step="0.01"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Flat Fee ($)
+                  </label>
+                  <input
+                    type="number"
+                    value={petSettings.petFeeFlat}
+                    onChange={(e) => handleChange('petFeeFlat', parseFloat(e.target.value) || 0)}
+                    min="0"
+                    step="0.01"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+              </div>
+
+              {/* Fee Example */}
+              <div className="rounded-lg bg-gray-50 p-3 text-sm">
+                <p className="font-medium text-gray-700 mb-1">Example:</p>
+                <p className="text-gray-600">
+                  {petSettings.petFeeType === 'per_night' && (
+                    <>2 pets for 3 nights = ${petSettings.petFeePerNight} × 3 nights = <strong>${(petSettings.petFeePerNight * 3).toFixed(2)}</strong></>
+                  )}
+                  {petSettings.petFeeType === 'flat' && (
+                    <>2 pets for 3 nights = <strong>${petSettings.petFeeFlat.toFixed(2)}</strong> (flat fee)</>
+                  )}
+                  {petSettings.petFeeType === 'per_pet_per_night' && (
+                    <>2 pets for 3 nights = ${petSettings.petFeePerNight} × 2 pets × 3 nights = <strong>${(petSettings.petFeePerNight * 2 * 3).toFixed(2)}</strong></>
+                  )}
+                  {petSettings.petFeeType === 'per_pet_flat' && (
+                    <>2 pets for 3 nights = ${petSettings.petFeeFlat} × 2 pets = <strong>${(petSettings.petFeeFlat * 2).toFixed(2)}</strong></>
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Vaccination Requirement */}
+          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+            <div>
+              <h3 className="font-medium text-gray-900">Require Vaccination Records</h3>
+              <p className="text-sm text-gray-500">Guests must confirm pets are vaccinated during booking</p>
+            </div>
+            <button
+              onClick={() => handleChange('requireVaccination', !petSettings.requireVaccination)}
+              className={`relative h-6 w-11 rounded-full transition-colors ${
+                petSettings.requireVaccination ? 'bg-[#06251c]' : 'bg-gray-300'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                  petSettings.requireVaccination ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Restricted Breeds */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-2">Restricted Breeds</h3>
+            <p className="text-sm text-gray-500 mb-3">
+              These breeds require additional approval before booking
+            </p>
+
+            <div className="flex flex-wrap gap-2 mb-3">
+              {petSettings.restrictedBreeds.map((breed) => (
+                <span
+                  key={breed}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-red-100 text-red-700 text-sm"
+                >
+                  {breed}
+                  <button
+                    onClick={() => removeRestrictedBreed(breed)}
+                    className="hover:text-red-900"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+              {petSettings.restrictedBreeds.length === 0 && (
+                <span className="text-sm text-gray-500 italic">No restricted breeds</span>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newBreed}
+                onChange={(e) => setNewBreed(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && addRestrictedBreed()}
+                placeholder="Add breed..."
+                className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              />
+              <button
+                onClick={addRestrictedBreed}
+                disabled={!newBreed.trim()}
+                className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+
+          {/* Pet Policy Text */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Pet Policy (Displayed to Guests)
+            </label>
+            <textarea
+              value={petSettings.petPolicyText}
+              onChange={(e) => handleChange('petPolicyText', e.target.value)}
+              rows={8}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              placeholder="Enter your pet policy..."
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              This policy will be shown to guests when they add pets to their booking
+            </p>
+          </div>
+
+          {/* Info Box */}
+          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+            <div className="flex items-start gap-3">
+              <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium mb-1">Pet Information Collection</p>
+                <p>
+                  When pet tracking is enabled, guests will be prompted to add their pet's details during
+                  the booking process. This includes pet type, breed, name, weight, and vaccination status.
+                  Pet information is saved to guest profiles for future bookings.
+                </p>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

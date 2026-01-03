@@ -2498,7 +2498,7 @@
       "Step 9: Admin can filter bookings by 'has pets'",
       "Step 10: Pet info persists in guest profile for future bookings"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

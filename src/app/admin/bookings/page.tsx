@@ -56,6 +56,7 @@ import {
   type InvoiceLineItem,
 } from '@/lib/data/invoice-store';
 import { getActiveBookingSources } from '@/lib/data/booking-sources-store';
+import { getBookingPets, getBookingsWithPets, type BookingPets } from '@/lib/data/pet-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -795,6 +796,7 @@ export default function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [resourceTypeFilter, setResourceTypeFilter] = useState('all');
+  const [hasPetsFilter, setHasPetsFilter] = useState<'all' | 'yes' | 'no'>('all');
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
   const [sortField, _setSortField] = useState<string>('createdAt');
   const [sortDirection, _setSortDirection] = useState<'asc' | 'desc'>('desc');
@@ -1386,6 +1388,16 @@ export default function BookingsPage() {
       result = result.filter((booking) => booking.resourceTypeName === resourceTypeFilter);
     }
 
+    // Has pets filter
+    if (hasPetsFilter !== 'all') {
+      const bookingsWithPets = getBookingsWithPets('demo-campground');
+      if (hasPetsFilter === 'yes') {
+        result = result.filter((booking) => bookingsWithPets.includes(booking.confirmationNumber));
+      } else {
+        result = result.filter((booking) => !bookingsWithPets.includes(booking.confirmationNumber));
+      }
+    }
+
     // Sort
     result.sort((a, b) => {
       let aVal: string | number | Date = a[sortField as keyof typeof a] as string | number | Date;
@@ -1406,7 +1418,7 @@ export default function BookingsPage() {
     });
 
     return result;
-  }, [bookings, searchQuery, statusFilter, resourceTypeFilter, sortField, sortDirection]);
+  }, [bookings, searchQuery, statusFilter, resourceTypeFilter, hasPetsFilter, sortField, sortDirection]);
 
   // Calculate paginated bookings
   const totalFilteredCount = filteredBookings.length;
@@ -1418,7 +1430,7 @@ export default function BookingsPage() {
   // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, resourceTypeFilter]);
+  }, [searchQuery, statusFilter, resourceTypeFilter, hasPetsFilter]);
 
   // Pagination handlers
   const handlePreviousPage = () => {
@@ -1460,9 +1472,10 @@ export default function BookingsPage() {
     setSearchQuery('');
     setStatusFilter('all');
     setResourceTypeFilter('all');
+    setHasPetsFilter('all');
   };
 
-  const hasActiveFilters = searchQuery || statusFilter !== 'all' || resourceTypeFilter !== 'all';
+  const hasActiveFilters = searchQuery || statusFilter !== 'all' || resourceTypeFilter !== 'all' || hasPetsFilter !== 'all';
 
   // Handle bulk status change
   const handleBulkStatusChange = async () => {
@@ -1895,6 +1908,23 @@ export default function BookingsPage() {
                   {option.label}
                 </option>
               ))}
+            </select>
+            <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          </div>
+
+          {/* Has Pets Filter */}
+          <div className="relative">
+            <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+            <select
+              value={hasPetsFilter}
+              onChange={(e) => setHasPetsFilter(e.target.value as 'all' | 'yes' | 'no')}
+              className="appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm text-gray-700 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            >
+              <option value="all">All (Pets)</option>
+              <option value="yes">Has Pets</option>
+              <option value="no">No Pets</option>
             </select>
             <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
@@ -2454,6 +2484,9 @@ export default function BookingsPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Pet Information */}
+              <BookingPetInfo confirmationNumber={selectedBooking.confirmationNumber} />
 
               {/* Resource & Dates */}
               <div className="rounded-lg border border-gray-200 bg-white p-4">
@@ -4381,6 +4414,67 @@ export default function BookingsPage() {
             </div>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+// Pet Information Component for Booking Details
+function BookingPetInfo({ confirmationNumber }: { confirmationNumber: string }) {
+  const [petInfo, setPetInfo] = useState<BookingPets | null>(null);
+
+  useEffect(() => {
+    const pets = getBookingPets(confirmationNumber);
+    setPetInfo(pets);
+  }, [confirmationNumber]);
+
+  // Don't render if no pets
+  if (!petInfo || petInfo.pets.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <svg className="h-4 w-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+        </svg>
+        Pet Information ({petInfo.pets.length} pet{petInfo.pets.length > 1 ? 's' : ''})
+      </h3>
+      <div className="space-y-2">
+        {petInfo.pets.map((pet, index) => (
+          <div key={pet.id || index} className="flex items-center justify-between rounded-lg bg-white p-3 border border-amber-100">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100">
+                <svg className="h-4 w-4 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">{pet.name}</p>
+                <p className="text-xs text-gray-500">
+                  {pet.breed} • {pet.weight} {pet.weightUnit} • {pet.type}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {pet.vaccinationVerified && (
+                <span className="inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 px-2 py-1 rounded-full">
+                  <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                  Vaccinated
+                </span>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      {petInfo.petFeeTotal > 0 && (
+        <div className="mt-3 pt-3 border-t border-amber-200 flex items-center justify-between text-sm">
+          <span className="text-amber-800">Pet Fee</span>
+          <span className="font-medium text-amber-900">${petInfo.petFeeTotal.toFixed(2)}</span>
+        </div>
       )}
     </div>
   );

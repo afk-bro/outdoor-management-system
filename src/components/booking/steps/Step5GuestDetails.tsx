@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus } from 'lucide-react';
+import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus, Dog, Plus, Trash2, PawPrint, FileCheck } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
-import { BookingState } from '../BookingWizard';
+import { BookingState, BookingPet } from '../BookingWizard';
 import { getGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
+import { getPetSettings, getGuestPetProfile, calculatePetFee } from '@/lib/data/pet-store';
 
 interface Step5GuestDetailsProps {
   config: OrganizationConfig;
@@ -316,6 +317,14 @@ export function Step5GuestDetails({
         </p>
       </div>
 
+      {/* Pet Information Section */}
+      <PetSection
+        bookingState={bookingState}
+        updateBookingState={updateBookingState}
+        errors={errors}
+        slug={slug}
+      />
+
       {/* Create Account Section - Only show if not already a returning guest */}
       {!isReturningGuest && (
         <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6">
@@ -468,6 +477,415 @@ export function Step5GuestDetails({
           process your reservation and send booking-related communications.
         </p>
       </div>
+    </div>
+  );
+}
+
+// Pet Section Component
+interface PetSectionProps {
+  bookingState: BookingState;
+  updateBookingState: (updates: Partial<BookingState>) => void;
+  errors: Record<string, string>;
+  slug: string;
+}
+
+function PetSection({ bookingState, updateBookingState, errors, slug }: PetSectionProps) {
+  const petSettings = getPetSettings(slug);
+  const [showPetForm, setShowPetForm] = useState(false);
+  const [editingPetIndex, setEditingPetIndex] = useState<number | null>(null);
+  const [petForm, setPetForm] = useState<Partial<BookingPet>>({
+    type: 'dog',
+    breed: '',
+    name: '',
+    weight: 0,
+    weightUnit: 'lbs',
+    vaccinationVerified: false,
+    notes: '',
+  });
+
+  // Load saved pets from guest profile when email changes
+  useEffect(() => {
+    if (bookingState.guestEmail && bookingState.guestEmail.includes('@') && bookingState.pets.length === 0) {
+      const profile = getGuestPetProfile(bookingState.guestEmail, slug);
+      if (profile && profile.pets.length > 0) {
+        updateBookingState({
+          hasPets: true,
+          pets: profile.pets.map(p => ({
+            ...p,
+            id: `pet-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          })),
+        });
+      }
+    }
+  }, [bookingState.guestEmail, slug, bookingState.pets.length, updateBookingState]);
+
+  // Don't show section if pets are disabled
+  if (!petSettings || !petSettings.petsEnabled) {
+    return null;
+  }
+
+  const numberOfNights = bookingState.checkInDate && bookingState.checkOutDate
+    ? Math.ceil((new Date(bookingState.checkOutDate).getTime() - new Date(bookingState.checkInDate).getTime()) / (1000 * 60 * 60 * 24))
+    : 1;
+
+  const petFee = calculatePetFee(slug, bookingState.pets.length, numberOfNights);
+
+  const handleAddPet = () => {
+    if (!petForm.name || !petForm.breed || !petForm.weight) return;
+
+    const newPet: BookingPet = {
+      id: `pet-${Date.now()}`,
+      type: petForm.type as 'dog' | 'cat' | 'bird' | 'other',
+      breed: petForm.breed || '',
+      name: petForm.name || '',
+      weight: petForm.weight || 0,
+      weightUnit: petForm.weightUnit as 'lbs' | 'kg',
+      vaccinationVerified: petForm.vaccinationVerified || false,
+      notes: petForm.notes,
+    };
+
+    if (editingPetIndex !== null) {
+      // Update existing pet
+      const updatedPets = [...bookingState.pets];
+      updatedPets[editingPetIndex] = newPet;
+      updateBookingState({ pets: updatedPets });
+      setEditingPetIndex(null);
+    } else {
+      // Add new pet
+      updateBookingState({
+        hasPets: true,
+        pets: [...bookingState.pets, newPet],
+      });
+    }
+
+    // Reset form
+    setPetForm({
+      type: 'dog',
+      breed: '',
+      name: '',
+      weight: 0,
+      weightUnit: 'lbs',
+      vaccinationVerified: false,
+      notes: '',
+    });
+    setShowPetForm(false);
+  };
+
+  const handleEditPet = (index: number) => {
+    const pet = bookingState.pets[index];
+    if (pet) {
+      setPetForm(pet);
+      setEditingPetIndex(index);
+      setShowPetForm(true);
+    }
+  };
+
+  const handleRemovePet = (index: number) => {
+    const updatedPets = bookingState.pets.filter((_, i) => i !== index);
+    updateBookingState({
+      hasPets: updatedPets.length > 0,
+      pets: updatedPets,
+    });
+  };
+
+  const canAddMorePets = bookingState.pets.length < petSettings.maxPetsAllowed;
+
+  return (
+    <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-6">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100">
+          <Dog className="h-5 w-5 text-amber-700" />
+        </div>
+        <div>
+          <h3 className="font-medium text-gray-900">Bringing Pets?</h3>
+          <p className="text-sm text-gray-600">
+            We're pet-friendly! Let us know about your furry friends.
+          </p>
+        </div>
+      </div>
+
+      {/* Toggle for bringing pets */}
+      <div className="flex items-center gap-3 mb-4">
+        <input
+          type="checkbox"
+          id="hasPets"
+          checked={bookingState.hasPets}
+          onChange={(e) => {
+            updateBookingState({ hasPets: e.target.checked });
+            if (!e.target.checked) {
+              updateBookingState({ pets: [] });
+            }
+          }}
+          className="h-5 w-5 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+        />
+        <label htmlFor="hasPets" className="text-sm font-medium text-gray-700 cursor-pointer">
+          Yes, I'm bringing pets
+        </label>
+      </div>
+
+      {bookingState.hasPets && (
+        <>
+          {/* Pet Policy */}
+          {petSettings.petPolicyText && (
+            <div className="mb-4 rounded-lg bg-white p-4 border border-amber-100">
+              <h4 className="text-sm font-medium text-gray-900 mb-2 flex items-center gap-2">
+                <PawPrint className="h-4 w-4 text-amber-600" />
+                Pet Policy
+              </h4>
+              <p className="text-xs text-gray-600 whitespace-pre-line">{petSettings.petPolicyText}</p>
+            </div>
+          )}
+
+          {/* Pet Fee Display */}
+          <div className="mb-4 flex items-center justify-between rounded-lg bg-white p-3 border border-amber-100">
+            <span className="text-sm text-gray-700">
+              Pet fee ({petSettings.petFeeType.replace(/_/g, ' ')})
+            </span>
+            <span className="font-medium text-gray-900">
+              ${petFee.toFixed(2)}
+              {bookingState.pets.length > 0 && ` for ${bookingState.pets.length} pet${bookingState.pets.length > 1 ? 's' : ''}`}
+            </span>
+          </div>
+
+          {/* Added Pets List */}
+          {bookingState.pets.length > 0 && (
+            <div className="mb-4 space-y-2">
+              <h4 className="text-sm font-medium text-gray-900">Your Pets</h4>
+              {bookingState.pets.map((pet, index) => (
+                <div
+                  key={pet.id}
+                  className="flex items-center justify-between rounded-lg bg-white p-3 border border-gray-200"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100">
+                      <Dog className="h-4 w-4 text-amber-700" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{pet.name}</p>
+                      <p className="text-xs text-gray-500">
+                        {pet.breed} • {pet.weight} {pet.weightUnit}
+                        {pet.vaccinationVerified && (
+                          <span className="ml-2 inline-flex items-center text-green-600">
+                            <FileCheck className="h-3 w-3 mr-0.5" />
+                            Vaccinated
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEditPet(index)}
+                      className="text-gray-400 hover:text-gray-600 p-1"
+                      aria-label={`Edit ${pet.name}`}
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePet(index)}
+                      className="text-red-400 hover:text-red-600 p-1"
+                      aria-label={`Remove ${pet.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add Pet Form */}
+          {showPetForm ? (
+            <div className="rounded-lg bg-white p-4 border border-gray-200">
+              <h4 className="text-sm font-medium text-gray-900 mb-4">
+                {editingPetIndex !== null ? 'Edit Pet' : 'Add Pet'}
+              </h4>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* Pet Name */}
+                <div>
+                  <label htmlFor="petName" className="block text-sm font-medium text-gray-700 mb-1">
+                    Pet Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="petName"
+                    value={petForm.name || ''}
+                    onChange={(e) => setPetForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Buddy"
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+
+                {/* Pet Type */}
+                <div>
+                  <label htmlFor="petType" className="block text-sm font-medium text-gray-700 mb-1">
+                    Pet Type <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    id="petType"
+                    value={petForm.type || 'dog'}
+                    onChange={(e) => setPetForm(prev => ({ ...prev, type: e.target.value as BookingPet['type'] }))}
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  >
+                    {petSettings.allowedPetTypes.includes('dog') && <option value="dog">Dog</option>}
+                    {petSettings.allowedPetTypes.includes('cat') && <option value="cat">Cat</option>}
+                    {petSettings.allowedPetTypes.includes('bird') && <option value="bird">Bird</option>}
+                    {petSettings.allowedPetTypes.includes('other') && <option value="other">Other</option>}
+                  </select>
+                </div>
+
+                {/* Breed */}
+                <div>
+                  <label htmlFor="petBreed" className="block text-sm font-medium text-gray-700 mb-1">
+                    Breed <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="petBreed"
+                    value={petForm.breed || ''}
+                    onChange={(e) => setPetForm(prev => ({ ...prev, breed: e.target.value }))}
+                    placeholder="Golden Retriever"
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                  {petSettings.restrictedBreeds.length > 0 && (
+                    <p className="mt-1 text-xs text-amber-600">
+                      Note: Some breeds require additional approval
+                    </p>
+                  )}
+                </div>
+
+                {/* Weight */}
+                <div>
+                  <label htmlFor="petWeight" className="block text-sm font-medium text-gray-700 mb-1">
+                    Weight <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      id="petWeight"
+                      value={petForm.weight || ''}
+                      onChange={(e) => setPetForm(prev => ({ ...prev, weight: parseFloat(e.target.value) || 0 }))}
+                      placeholder="50"
+                      min="1"
+                      className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-amber-500 focus:ring-amber-500"
+                    />
+                    <select
+                      value={petForm.weightUnit || 'lbs'}
+                      onChange={(e) => setPetForm(prev => ({ ...prev, weightUnit: e.target.value as 'lbs' | 'kg' }))}
+                      className="rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-amber-500 focus:ring-amber-500"
+                    >
+                      <option value="lbs">lbs</option>
+                      <option value="kg">kg</option>
+                    </select>
+                  </div>
+                  {petSettings.maxPetWeight && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Max weight: {petSettings.maxPetWeight} lbs
+                    </p>
+                  )}
+                </div>
+
+                {/* Vaccination Verified */}
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={petForm.vaccinationVerified || false}
+                      onChange={(e) => setPetForm(prev => ({ ...prev, vaccinationVerified: e.target.checked }))}
+                      className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span className="text-sm text-gray-700">
+                      My pet's vaccinations are current
+                      {petSettings.requireVaccination && <span className="text-red-500 ml-1">*</span>}
+                    </span>
+                  </label>
+                  {petSettings.requireVaccination && (
+                    <p className="mt-1 text-xs text-amber-600 ml-6">
+                      Vaccination records may be requested at check-in
+                    </p>
+                  )}
+                </div>
+
+                {/* Notes */}
+                <div className="sm:col-span-2">
+                  <label htmlFor="petNotes" className="block text-sm font-medium text-gray-700 mb-1">
+                    Additional Notes
+                  </label>
+                  <textarea
+                    id="petNotes"
+                    value={petForm.notes || ''}
+                    onChange={(e) => setPetForm(prev => ({ ...prev, notes: e.target.value }))}
+                    placeholder="Any special needs or behaviors we should know about..."
+                    rows={2}
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+
+              {/* Form Actions */}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPetForm(false);
+                    setEditingPetIndex(null);
+                    setPetForm({
+                      type: 'dog',
+                      breed: '',
+                      name: '',
+                      weight: 0,
+                      weightUnit: 'lbs',
+                      vaccinationVerified: false,
+                      notes: '',
+                    });
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddPet}
+                  disabled={!petForm.name || !petForm.breed || !petForm.weight}
+                  className="px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {editingPetIndex !== null ? 'Update Pet' : 'Add Pet'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            canAddMorePets && (
+              <button
+                type="button"
+                onClick={() => setShowPetForm(true)}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg border-2 border-dashed border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors"
+              >
+                <Plus className="h-5 w-5" />
+                Add a Pet
+              </button>
+            )
+          )}
+
+          {!canAddMorePets && bookingState.pets.length > 0 && (
+            <p className="text-sm text-amber-700 text-center mt-2">
+              Maximum of {petSettings.maxPetsAllowed} pets allowed per booking
+            </p>
+          )}
+
+          {/* Validation Error */}
+          {errors.pets && (
+            <div className="mt-2 flex items-center gap-1 text-sm text-red-600">
+              <AlertCircle className="h-4 w-4" />
+              {errors.pets}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
