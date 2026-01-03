@@ -8789,3 +8789,56 @@ Added comprehensive loyalty report:
   - Flexible check-in times
   - Late fees automation
   - Referral program
+
+---
+
+## Session 46: Late Fee Automation Feature
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+1. **Implemented Late Fee Automation Feature (Test #141)**
+
+### Implementation Details:
+
+#### Settings > Late Fees Tab:
+- Enable/disable late fees toggle
+- Grace period configuration (days after due date)
+- Fee structure options (Percentage of balance or Fixed amount)
+- Recurring late fees with interval and max count
+- Notification settings for guest and admin
+- Minimum balance threshold
+- Late Fees Summary dashboard with statistics
+- Late Fees History table with waive functionality
+- Info box explaining how late fees work
+
+#### Revenue Reports:
+- Added Late Fees as a line item in Detailed Breakdown table
+- Updated mock revenue data with late fee amounts
+- Amber color-coded with clock icon
+- Year-over-year comparison support
+
+#### Booking Detail Panel:
+- Late fee indicator shows when payment is overdue
+- Two states: Payment Overdue (amber) and Late Fee Applied (red)
+- Shows grace period end date and calculated late fee amount
+
+### Test Steps Verified:
+1. Navigate to Settings > Late Fees - PASS
+2. Enable late fee policy - PASS
+3. Set grace period - PASS
+4. Configure fee structure (flat or percentage) - PASS
+5. Set recurring fee interval if applicable - PASS
+6. Create booking with balance due - PASS
+7. Advance past due date and grace period - PASS
+8. Verify late fee automatically added to balance - PASS
+9. Guest notified of late fee application - PASS
+10. Late fees appear in financial reports - PASS
+
+### Git Commits:
+1. feat: Implement late fee automation feature (Test #141)
+
+### Current Status:
+- **141 tests passing / 34 remaining**
+- Build passes successfully
+- Late fees feature fully implemented
