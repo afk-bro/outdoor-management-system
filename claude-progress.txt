@@ -9421,3 +9421,41 @@ Created full-featured admin page with:
   - CRM export
   - Guest registration card generation
   - And more...
+
+#### 4. ADR Reporting (Test #161)
+- Created /admin/reports/adr page with:
+  - Summary stats: Average ADR, Highest, Lowest, Room Nights
+  - ADR by Resource Type with change percentages
+  - ADR by Day of Week bar chart (weekday vs weekend coloring)
+  - ADR Trend chart with hover tooltips
+  - Daily ADR data table
+  - Export CSV functionality
+  - Date range filters (7d, 30d, 90d, 12m)
+
+#### 5. RevPAR Calculations (Test #162)
+- Created /admin/reports/revpar page with:
+  - Summary stats: RevPAR, ADR, Occupancy, vs Benchmark %
+  - Visual RevPAR Calculation formula (ADR × Occupancy = RevPAR)
+  - RevPAR by Resource Type with ADR/occupancy details
+  - RevPAR Trend chart with benchmark line
+  - Dashboard widget preview
+  - Configurable benchmark comparison
+  - Export CSV functionality
+
+### Updated Status:
+- **162 tests passing / 13 remaining**
+
+### Remaining Tests:
+1. Adjacent site linking
+2. Staff scheduling
+3. OTA channel manager
+4. Overbooking strategy
+5. Upsell/upgrade at check-in
+6. Refund management workflow
+7. Lead time booking analysis
+8. Demand forecasting
+9. Google Business Profile integration
+10. POS integration
+11. CRM export
+12. Guest registration card generation
+13. Customer lifetime value tracking
