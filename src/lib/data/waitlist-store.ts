@@ -178,6 +178,27 @@ export function getActiveWaitlistByOrg(organizationSlug: string): WaitlistEntry[
   ).sort((a, b) => a.position - b.position);
 }
 
+// Get waitlist entries for a specific guest by email
+export function getWaitlistByGuestEmail(email: string, organizationSlug?: string): WaitlistEntry[] {
+  const normalizedEmail = email.toLowerCase();
+  return getWaitlistEntries()
+    .filter(entry => {
+      const matches = entry.guestEmail.toLowerCase() === normalizedEmail;
+      if (organizationSlug) {
+        return matches && entry.organizationSlug === organizationSlug;
+      }
+      return matches;
+    })
+    .sort((a, b) => {
+      // Sort by active status first, then by check-in date
+      const aActive = a.status === 'waiting' || a.status === 'notified';
+      const bActive = b.status === 'waiting' || b.status === 'notified';
+      if (aActive && !bActive) return -1;
+      if (!aActive && bActive) return 1;
+      return new Date(a.checkInDate).getTime() - new Date(b.checkInDate).getTime();
+    });
+}
+
 // Reorder waitlist positions after a change
 export function reorderWaitlistPositions(
   organizationSlug: string,

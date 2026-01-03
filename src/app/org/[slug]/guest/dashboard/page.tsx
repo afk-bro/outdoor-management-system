@@ -15,10 +15,13 @@ import {
   Shield,
   Download,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  Bell,
+  ListOrdered
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getGuestSession, clearGuestSession, getBookingsForGuest, GuestBooking } from '@/lib/data/guest-accounts-store';
+import { getWaitlistByGuestEmail, WaitlistEntry } from '@/lib/data/waitlist-store';
 import Link from 'next/link';
 
 export default function GuestDashboardPage() {
@@ -28,6 +31,7 @@ export default function GuestDashboardPage() {
   const [config, setConfig] = useState<OrganizationConfig | null>(null);
   const [session, setSession] = useState<ReturnType<typeof getGuestSession>>(null);
   const [bookings, setBookings] = useState<GuestBooking[]>([]);
+  const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showDeletionModal, setShowDeletionModal] = useState(false);
   const [deletionRequested, setDeletionRequested] = useState(false);
@@ -51,6 +55,11 @@ export default function GuestDashboardPage() {
     // Get guest's bookings
     const guestBookings = getBookingsForGuest(guestSession.email, slug);
     setBookings(guestBookings);
+
+    // Get guest's waitlist entries
+    const guestWaitlist = getWaitlistByGuestEmail(guestSession.email, slug);
+    setWaitlistEntries(guestWaitlist);
+
     setIsLoading(false);
   }, [slug, router]);
 
@@ -308,6 +317,104 @@ export default function GuestDashboardPage() {
             </div>
           )}
         </section>
+
+        {/* Waitlist Status Section */}
+        {waitlistEntries.length > 0 && (
+          <section className="mt-8">
+            <div className="flex items-center gap-2 mb-4">
+              <ListOrdered className="h-5 w-5 text-gray-400" />
+              <h2 className="text-lg font-semibold text-gray-900">Waitlist Status</h2>
+            </div>
+
+            <div className="space-y-4">
+              {waitlistEntries.filter(e => e.status === 'waiting' || e.status === 'notified').map((entry) => (
+                <div
+                  key={entry.id}
+                  className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                >
+                  {/* Prominent Queue Position */}
+                  <div className="flex items-start gap-4">
+                    <div className={`relative flex-shrink-0 flex items-center justify-center w-16 h-16 rounded-xl font-bold text-2xl ${
+                      entry.position === 1
+                        ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-200'
+                        : entry.position <= 3
+                        ? 'bg-gradient-to-br from-blue-400 to-blue-600 text-white'
+                        : 'bg-gray-100 text-gray-900'
+                    }`}>
+                      {entry.position === 1 && (
+                        <span className="absolute -top-1 -right-1 w-5 h-5 bg-green-500 rounded-full border-2 border-white animate-pulse" />
+                      )}
+                      #{entry.position}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-gray-900">{entry.resourceTypeName}</h3>
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                          entry.status === 'notified'
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {entry.status === 'notified' ? (
+                            <>
+                              <Bell className="h-3 w-3 mr-1" />
+                              Notified
+                            </>
+                          ) : (
+                            'Waiting'
+                          )}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-gray-600">
+                        {entry.position === 1
+                          ? 'You\'re next in line! We\'ll notify you as soon as availability opens up.'
+                          : entry.position === 2
+                          ? 'You\'re second in line.'
+                          : entry.position === 3
+                          ? 'You\'re third in line.'
+                          : `You\'re #${entry.position} in the queue.`
+                        }
+                      </p>
+
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                          <Clock className="h-4 w-4 text-gray-400" />
+                          <span>
+                            <span className="font-medium">Dates:</span> {formatDate(entry.checkInDate)} - {formatDate(entry.checkOutDate)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                          <User className="h-4 w-4 text-gray-400" />
+                          <span>
+                            {entry.adults} adult{entry.adults !== 1 ? 's' : ''}
+                            {entry.children > 0 && `, ${entry.children} child${entry.children !== 1 ? 'ren' : ''}`}
+                          </span>
+                        </div>
+                      </div>
+
+                      {entry.status === 'notified' && (
+                        <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 p-3">
+                          <div className="flex items-start gap-2">
+                            <Bell className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                            <div className="text-sm text-amber-800">
+                              <p className="font-medium">Availability Alert!</p>
+                              <p className="mt-1">
+                                Good news! We have an opening for your requested dates. Check your email for booking instructions.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-sm text-gray-500">
+                    <span>Added on {new Date(entry.createdAt).toLocaleDateString()}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Past Bookings */}
         {pastBookings.length > 0 && (

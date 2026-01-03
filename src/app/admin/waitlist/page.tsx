@@ -300,9 +300,23 @@ export default function WaitlistPage() {
                     onClick={() => handleViewDetails(entry)}
                   >
                     <td className="px-4 py-4 whitespace-nowrap">
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 text-sm font-medium text-gray-900 dark:text-white">
-                        {entry.position}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <div className={`relative inline-flex items-center justify-center w-10 h-10 rounded-full font-bold text-lg ${
+                          entry.position === 1
+                            ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-200 dark:shadow-amber-900/30'
+                            : entry.position <= 3
+                            ? 'bg-gradient-to-br from-blue-400 to-blue-600 text-white'
+                            : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
+                        }`}>
+                          {entry.position === 1 && (
+                            <span className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white dark:border-gray-800 animate-pulse" />
+                          )}
+                          #{entry.position}
+                        </div>
+                        {entry.position === 1 && (
+                          <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Next up</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div>
@@ -435,13 +449,39 @@ export default function WaitlistPage() {
 
               {/* Panel Content */}
               <div className="flex-1 overflow-y-auto p-6">
+                {/* Queue Position - Prominent Display */}
+                <div className="mb-6 flex items-center gap-4">
+                  <div className={`relative flex items-center justify-center w-16 h-16 rounded-xl font-bold text-2xl ${
+                    selectedEntry.position === 1
+                      ? 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-lg'
+                      : selectedEntry.position <= 3
+                      ? 'bg-gradient-to-br from-blue-400 to-blue-600 text-white'
+                      : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
+                  }`}>
+                    {selectedEntry.position === 1 && (
+                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-green-500 rounded-full border-2 border-white dark:border-gray-800 animate-pulse" />
+                    )}
+                    #{selectedEntry.position}
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">Queue Position</p>
+                    <p className="font-semibold text-gray-900 dark:text-white">
+                      {selectedEntry.position === 1
+                        ? 'First in line!'
+                        : selectedEntry.position === 2
+                        ? 'Second in line'
+                        : selectedEntry.position === 3
+                        ? 'Third in line'
+                        : `${selectedEntry.position}${selectedEntry.position > 10 && selectedEntry.position < 20 ? 'th' : ['st', 'nd', 'rd'][((selectedEntry.position % 10) - 1)] || 'th'} in line`
+                      }
+                    </p>
+                  </div>
+                </div>
+
                 {/* Status Badge */}
                 <div className="mb-6">
                   <span className={`inline-flex rounded-full px-3 py-1 text-sm font-medium ${statusColors[selectedEntry.status]}`}>
                     {statusLabels[selectedEntry.status]}
-                  </span>
-                  <span className="ml-2 text-sm text-gray-500 dark:text-gray-400">
-                    Position #{selectedEntry.position}
                   </span>
                 </div>
 

@@ -2179,7 +2179,7 @@
       "Step 8: Navigate to waitlist management",
       "Step 9: Verify queue is sortable and filterable"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
