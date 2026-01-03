@@ -33,7 +33,7 @@ interface FormField {
 // Mock booking data type
 interface BookingData {
   confirmationNumber: string;
-  status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled' | 'checked_in_online';
+  status: 'pending' | 'confirmed' | 'hold' | 'tentative' | 'active' | 'completed' | 'cancelled' | 'checked_in_online';
   checkInDate: string;
   checkOutDate: string;
   guestFirstName: string;

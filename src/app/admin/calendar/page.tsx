@@ -55,6 +55,8 @@ import {
 const statusColors: Record<string, { bg: string; text: string; border: string }> = {
   confirmed: { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-300' },
   pending: { bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-300' },
+  hold: { bg: 'bg-purple-100', text: 'text-purple-800', border: 'border-purple-300 border-dashed' },
+  tentative: { bg: 'bg-indigo-100', text: 'text-indigo-800', border: 'border-indigo-300 border-dashed' },
   active: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-300' },
   cancelled: { bg: 'bg-red-100', text: 'text-red-800', border: 'border-red-300' },
   completed: { bg: 'bg-gray-100', text: 'text-gray-800', border: 'border-gray-300' },

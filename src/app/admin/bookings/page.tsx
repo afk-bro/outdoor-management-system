@@ -114,6 +114,7 @@ interface Booking {
   adminNotes?: string;
   payments?: { id: string; date: Date; amount: number; method: string; status: string }[];
   auditHistory?: { action: string; timestamp: Date; user: string; details: string }[];
+  holdExpiresAt?: Date; // When hold/tentative booking expires
 }
 
 // Attachment interface for booking file uploads
@@ -624,6 +625,8 @@ const statusOptions = [
   { value: 'all', label: 'All Statuses' },
   { value: 'pending', label: 'Pending' },
   { value: 'confirmed', label: 'Confirmed' },
+  { value: 'hold', label: 'Hold' },
+  { value: 'tentative', label: 'Tentative' },
   { value: 'active', label: 'Active' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -646,6 +649,8 @@ const paymentStatusColors: Record<string, { bg: string; text: string }> = {
 const bookingStatusColors: Record<string, { bg: string; text: string }> = {
   pending: { bg: 'bg-amber-100', text: 'text-amber-800' },
   confirmed: { bg: 'bg-green-100', text: 'text-green-800' },
+  hold: { bg: 'bg-purple-100', text: 'text-purple-800' },
+  tentative: { bg: 'bg-indigo-100', text: 'text-indigo-800' },
   active: { bg: 'bg-blue-100', text: 'text-blue-800' },
   completed: { bg: 'bg-gray-100', text: 'text-gray-800' },
   cancelled: { bg: 'bg-red-100', text: 'text-red-800' },
@@ -724,6 +729,9 @@ const initialNewBookingState = {
   paymentStatus: 'pending',
   adminNotes: '',
   bookingSource: 'phone', // Default to phone for admin-created bookings
+  status: 'confirmed', // Default status
+  holdExpiresAt: '', // For hold/tentative bookings - ISO date string
+  holdExpirationHours: '24', // Default to 24 hours
 };
 
 export default function BookingsPage() {
@@ -1103,6 +1111,14 @@ export default function BookingsPage() {
     const num = String(bookings.length + 11).padStart(3, '0');
     const confirmationNumber = `BK-${year}-${num}`;
 
+    // Calculate hold expiration if applicable
+    let holdExpiresAt: Date | undefined;
+    if (newBookingForm.status === 'hold' || newBookingForm.status === 'tentative') {
+      const hoursToAdd = parseInt(newBookingForm.holdExpirationHours) || 24;
+      holdExpiresAt = new Date();
+      holdExpiresAt.setHours(holdExpiresAt.getHours() + hoursToAdd);
+    }
+
     // Create new booking
     const newBooking: Booking = {
       id: `b${Date.now()}`,
@@ -1116,7 +1132,7 @@ export default function BookingsPage() {
       resourceTypeName: selectedResource?.typeName || '',
       startDate,
       endDate,
-      status: 'confirmed',
+      status: newBookingForm.status,
       paymentStatus: newBookingForm.paymentStatus,
       totalAmount,
       amountPaid: newBookingForm.paymentStatus === 'pay_on_arrival' ? 0 : totalAmount,
@@ -1125,12 +1141,15 @@ export default function BookingsPage() {
       children: 0,
       createdAt: new Date(),
       adminNotes: newBookingForm.adminNotes || undefined,
+      holdExpiresAt,
       auditHistory: [
         {
           action: 'created',
           timestamp: new Date(),
           user: 'Admin User',
-          details: 'Booking created via admin panel'
+          details: newBookingForm.status === 'hold' || newBookingForm.status === 'tentative'
+            ? `Booking created with ${newBookingForm.status} status - expires ${holdExpiresAt?.toLocaleString()}`
+            : 'Booking created via admin panel'
         }
       ]
     };
@@ -2474,6 +2493,23 @@ export default function BookingsPage() {
                   </span>
                 </div>
                 <p id="booking-detail-description" className="text-sm text-gray-500">Booking Details</p>
+                {/* Hold Expiration Warning */}
+                {(selectedBooking.status === 'hold' || selectedBooking.status === 'tentative') && selectedBooking.holdExpiresAt && (
+                  <div className={`mt-2 flex items-center gap-2 text-xs ${
+                    new Date(selectedBooking.holdExpiresAt) < new Date()
+                      ? 'text-red-600'
+                      : 'text-amber-600'
+                  }`}>
+                    <Clock className="h-3 w-3" />
+                    {new Date(selectedBooking.holdExpiresAt) < new Date() ? (
+                      <span>Hold expired - awaiting release or confirmation</span>
+                    ) : (
+                      <span>
+                        Expires: {new Date(selectedBooking.holdExpiresAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
               <button
                 onClick={() => {
@@ -3397,6 +3433,84 @@ export default function BookingsPage() {
                         </div>
                       </label>
                     </div>
+                  </div>
+
+                  {/* Booking Status */}
+                  <div className="border-t border-gray-200 pt-4">
+                    <h3 className="text-sm font-medium text-gray-900 mb-3">Booking Status</h3>
+                    <div className="space-y-2">
+                      <label className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+                        <input
+                          type="radio"
+                          name="bookingStatus"
+                          value="confirmed"
+                          checked={newBookingForm.status === 'confirmed'}
+                          onChange={(e) => handleNewBookingChange('status', e.target.value)}
+                          className="h-4 w-4 text-[#06251c] focus:ring-[#06251c]"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Confirmed</p>
+                          <p className="text-xs text-gray-500">Standard confirmed booking</p>
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-3 rounded-lg border border-purple-200 p-3 cursor-pointer hover:bg-purple-50">
+                        <input
+                          type="radio"
+                          name="bookingStatus"
+                          value="hold"
+                          checked={newBookingForm.status === 'hold'}
+                          onChange={(e) => handleNewBookingChange('status', e.target.value)}
+                          className="h-4 w-4 text-purple-600 focus:ring-purple-600"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-purple-900">Hold</p>
+                          <p className="text-xs text-purple-700">Temporary hold that blocks the resource and expires automatically</p>
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-3 rounded-lg border border-indigo-200 p-3 cursor-pointer hover:bg-indigo-50">
+                        <input
+                          type="radio"
+                          name="bookingStatus"
+                          value="tentative"
+                          checked={newBookingForm.status === 'tentative'}
+                          onChange={(e) => handleNewBookingChange('status', e.target.value)}
+                          className="h-4 w-4 text-indigo-600 focus:ring-indigo-600"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-indigo-900">Tentative</p>
+                          <p className="text-xs text-indigo-700">Pending confirmation, blocks the resource until confirmed or expires</p>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Hold Expiration Time */}
+                    {(newBookingForm.status === 'hold' || newBookingForm.status === 'tentative') && (
+                      <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200">
+                        <label htmlFor="hold-expiration" className="block text-sm font-medium text-amber-900 mb-2">
+                          <Clock className="inline-block h-4 w-4 mr-1" />
+                          Hold Expiration Time
+                        </label>
+                        <select
+                          id="hold-expiration"
+                          value={newBookingForm.holdExpirationHours}
+                          onChange={(e) => handleNewBookingChange('holdExpirationHours', e.target.value)}
+                          className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        >
+                          <option value="1">1 hour</option>
+                          <option value="2">2 hours</option>
+                          <option value="4">4 hours</option>
+                          <option value="8">8 hours</option>
+                          <option value="12">12 hours</option>
+                          <option value="24">24 hours (Default)</option>
+                          <option value="48">48 hours</option>
+                          <option value="72">72 hours (3 days)</option>
+                          <option value="168">168 hours (7 days)</option>
+                        </select>
+                        <p className="mt-2 text-xs text-amber-700">
+                          The booking will automatically release after this time if not confirmed. The resource will become available again.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Booking Source */}

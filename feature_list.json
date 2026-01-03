@@ -2194,7 +2194,7 @@
       "Step 7: Verify discount amount displayed",
       "Step 8: Verify total updates with animation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -2378,7 +2378,7 @@
       "Step 9: Verify resource becomes available again",
       "Step 10: Check notification sent to admin about expired hold"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

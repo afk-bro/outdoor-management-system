@@ -939,7 +939,8 @@ export function Step6Payment({
               <div className="flex justify-between border-t border-gray-200 pt-3">
                 <span className="font-semibold text-gray-900">Total</span>
                 <span
-                  className="text-xl font-bold"
+                  key={`total-${total.toFixed(2)}`}
+                  className="text-xl font-bold animate-pulse-once"
                   style={{ color: config.primaryColor }}
                 >
                   ${total.toFixed(2)}

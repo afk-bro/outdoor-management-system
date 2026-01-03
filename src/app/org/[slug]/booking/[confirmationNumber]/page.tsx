@@ -38,7 +38,7 @@ import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organ
 // Mock booking data type
 interface BookingData {
   confirmationNumber: string;
-  status: 'pending' | 'confirmed' | 'active' | 'completed' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'hold' | 'tentative' | 'active' | 'completed' | 'cancelled';
   paymentStatus: 'pending' | 'deposit_paid' | 'paid' | 'refunded' | 'pay_on_arrival';
   checkInDate: string;
   checkOutDate: string;
@@ -680,6 +680,8 @@ END:VCALENDAR`;
     const statusStyles: Record<string, { bg: string; text: string; icon: React.ReactNode }> = {
       pending: { bg: 'bg-amber-100', text: 'text-amber-800', icon: <Clock className="h-4 w-4" /> },
       confirmed: { bg: 'bg-green-100', text: 'text-green-800', icon: <CheckCircle className="h-4 w-4" /> },
+      hold: { bg: 'bg-purple-100', text: 'text-purple-800', icon: <Clock className="h-4 w-4" /> },
+      tentative: { bg: 'bg-indigo-100', text: 'text-indigo-800', icon: <Clock className="h-4 w-4" /> },
       active: { bg: 'bg-blue-100', text: 'text-blue-800', icon: <CheckCircle className="h-4 w-4" /> },
       completed: { bg: 'bg-gray-100', text: 'text-gray-800', icon: <CheckCircle className="h-4 w-4" /> },
       cancelled: { bg: 'bg-red-100', text: 'text-red-800', icon: <XCircle className="h-4 w-4" /> },
