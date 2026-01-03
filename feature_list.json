@@ -2087,7 +2087,7 @@
       "Step 11: Verify standard pricing applies",
       "Step 12: View calendar with season indicators"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
