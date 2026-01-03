@@ -9363,3 +9363,61 @@ Created full-featured admin page with:
 - src/app/admin/reports/no-show/page.tsx (new)
 - src/app/admin/reports/page.tsx (No-Show link)
 - feature_list.json (updated test statuses)
+
+---
+
+## Session: January 3, 2026 (Afternoon)
+
+### Tasks Completed:
+
+#### 1. Pre-arrival Communication Sequence (Test #158)
+- Verified existing email sequences functionality at /admin/settings/email-sequences
+- Pre-arrival sequence with 3 touchpoints: 7 days, 3 days, 1 day before
+- Content includes check-in instructions, weather, tips
+- Scheduled Emails tab shows pending/sent emails with open/click tracking
+- Statistics tab shows open rates, click rates, unsubscribe rates
+- Stop on cancellation setting working
+
+#### 2. Anniversary Re-engagement Campaigns (Test #159)
+- Verified Anniversary Campaign in email sequences
+- "Week Before Anniversary" touchpoint with 15% off offer
+- Email tracking for opens and clicks
+- Campaign performance reporting in Statistics tab
+
+#### 3. Booking Modification Request Workflow (Test #160)
+- Created modification-request-store.ts with full CRUD operations
+- Guest portal: Added "Request Modification" section to booking details page
+  - Three modification types: Dates, Resource, Guests
+  - Modal with current vs requested value comparison
+  - Required reason field
+  - Pending request status display
+- Admin panel: Created /admin/modification-requests page
+  - Stats: total, pending, approved, approval rate
+  - Filterable by status and type
+  - Expandable request details with approve/deny actions
+  - Admin notes field
+- Added "Modifications" link to admin sidebar
+
+### Current Status:
+- **160 tests passing / 15 remaining**
+- All features verified via browser automation
+
+### Files Created/Modified:
+- src/lib/data/modification-request-store.ts (new)
+- src/app/admin/modification-requests/page.tsx (new)
+- src/app/org/[slug]/booking/[confirmationNumber]/page.tsx (modification UI)
+- src/app/admin/layout.tsx (sidebar nav)
+- feature_list.json (updated test statuses)
+
+### Next Session TODO:
+- Remaining tests to implement (15 total):
+  - ADR reporting
+  - RevPAR calculations
+  - Lead time booking analysis
+  - Demand forecasting
+  - OTA channel manager
+  - Google Business Profile integration
+  - POS integration
+  - CRM export
+  - Guest registration card generation
+  - And more...
