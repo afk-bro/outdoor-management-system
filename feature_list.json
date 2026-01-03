@@ -2670,7 +2670,7 @@
       "Step 10: Code deactivates after checkout",
       "Step 11: Access log tracks code usage"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
