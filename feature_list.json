@@ -3095,7 +3095,7 @@
       "Step 9: Booking confirmation notes accessibility",
       "Step 10: Accessibility compliance report for audits"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

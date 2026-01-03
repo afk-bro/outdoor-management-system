@@ -1315,18 +1315,41 @@ export function Step3ResourceSelect({
         </div>
       )}
 
+      {/* ADA Accessibility Quick Filter */}
+      <div className="mt-6 p-4 rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-900/20">
+        <label className="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={selectedAmenityFilters.includes('accessible')}
+            onChange={() => toggleAmenityFilter('accessible')}
+            className="h-5 w-5 rounded border-blue-300 text-blue-600 focus:ring-blue-500"
+          />
+          <div className="flex items-center gap-2">
+            <Accessibility className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            <div>
+              <span className="text-sm font-medium text-blue-800 dark:text-blue-200">
+                Show ADA Accessible Resources Only
+              </span>
+              <p className="text-xs text-blue-600 dark:text-blue-400">
+                Filter to show resources with wheelchair accessibility, accessible pathways, and ADA-compliant facilities
+              </p>
+            </div>
+          </div>
+        </label>
+      </div>
+
       {/* Amenity Filter */}
-      <div className="mt-6">
+      <div className="mt-4">
         <button
           type="button"
           onClick={() => setShowAmenityFilter(!showAmenityFilter)}
           className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
         >
           <Filter className="h-4 w-4" />
-          Filter by amenities
-          {selectedAmenityFilters.length > 0 && (
+          Filter by other amenities
+          {selectedAmenityFilters.filter(f => f !== 'accessible').length > 0 && (
             <span className="ml-1 inline-flex items-center justify-center rounded-full bg-[var(--org-primary)] text-white text-xs px-2 py-0.5">
-              {selectedAmenityFilters.length}
+              {selectedAmenityFilters.filter(f => f !== 'accessible').length}
             </span>
           )}
         </button>
@@ -1517,6 +1540,14 @@ export function Step3ResourceSelect({
                     </p>
                   </div>
                 </div>
+
+                {/* ADA Accessible Badge - Prominent display for accessibility */}
+                {resource.amenities?.includes('accessible') && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-sm font-medium border border-blue-200 dark:border-blue-800">
+                    <Accessibility className="h-4 w-4" />
+                    <span>ADA Accessible</span>
+                  </div>
+                )}
 
                 {/* Capacity */}
                 <div className="mt-3 flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
