@@ -25,6 +25,12 @@ import {
   BellOff,
   Sunrise,
   Sunset,
+  Paperclip,
+  Upload,
+  File,
+  Maximize2,
+  Trash2,
+  ChevronDown,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 
@@ -65,6 +71,76 @@ interface FlexTimeRequest {
   requestDate: string;
   processedDate?: string;
   processedBy?: string;
+}
+
+// Attachment interface for booking file uploads
+interface Attachment {
+  id: string;
+  bookingId: string;
+  name: string;
+  type: 'image' | 'pdf' | 'document';
+  size: number;
+  uploadedBy: 'guest' | 'admin';
+  uploadedAt: Date;
+  dataUrl: string;
+}
+
+const ATTACHMENTS_STORAGE_KEY = 'oms-booking-attachments';
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+
+function getAttachmentsByBookingId(bookingId: string): Attachment[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = localStorage.getItem(ATTACHMENTS_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Attachment[];
+      return all
+        .filter((a: Attachment) => a.bookingId === bookingId)
+        .map((a: Attachment) => ({ ...a, uploadedAt: new Date(a.uploadedAt) }));
+    }
+  } catch {
+    // Ignore errors
+  }
+  return [];
+}
+
+function saveAttachment(attachment: Attachment): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(ATTACHMENTS_STORAGE_KEY);
+    const all = stored ? JSON.parse(stored) : [];
+    all.push(attachment);
+    localStorage.setItem(ATTACHMENTS_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore errors
+  }
+}
+
+function deleteAttachmentById(attachmentId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(ATTACHMENTS_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Attachment[];
+      const filtered = all.filter((a: Attachment) => a.id !== attachmentId);
+      localStorage.setItem(ATTACHMENTS_STORAGE_KEY, JSON.stringify(filtered));
+    }
+  } catch {
+    // Ignore errors
+  }
+}
+
+function getFileType(mimeType: string): 'image' | 'pdf' | 'document' {
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType === 'application/pdf') return 'pdf';
+  return 'document';
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 // Mock booking database - in production this would come from Supabase
@@ -153,6 +229,13 @@ export default function GuestPortalPage() {
   const [existingRequests, setExistingRequests] = useState<FlexTimeRequest[]>([]);
   const [requestSubmitted, setRequestSubmitted] = useState<'early-check-in' | 'late-checkout' | null>(null);
 
+  // Attachments state
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [showAttachments, setShowAttachments] = useState(false);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState(false);
+
   useEffect(() => {
     // Load organization
     const organization = getOrganizationBySlug(slug);
@@ -180,8 +263,87 @@ export default function GuestPortalPage() {
       console.error('Failed to load flex time requests');
     }
 
+    // Load attachments for this booking
+    const bookingAttachments = getAttachmentsByBookingId(`booking-${confirmationNumber}`);
+    setAttachments(bookingAttachments);
+
     setLoading(false);
   }, [slug, confirmationNumber]);
+
+  // Handle file upload
+  const handleGuestFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files || files.length === 0 || !booking) return;
+
+    const file = files[0];
+    if (!file) return;
+
+    // Validate file size
+    if (file.size > MAX_FILE_SIZE) {
+      alert(`File too large. Maximum size is ${formatFileSize(MAX_FILE_SIZE)}`);
+      return;
+    }
+
+    // Validate file type
+    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+      alert('Invalid file type. Allowed: JPG, PNG, GIF, PDF, DOC, DOCX');
+      return;
+    }
+
+    setIsUploadingAttachment(true);
+
+    try {
+      // Convert file to base64 data URL
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const newAttachment: Attachment = {
+        id: `att-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        bookingId: `booking-${booking.confirmationNumber}`,
+        name: file.name,
+        type: getFileType(file.type),
+        size: file.size,
+        uploadedBy: 'guest',
+        uploadedAt: new Date(),
+        dataUrl,
+      };
+
+      saveAttachment(newAttachment);
+      setAttachments((prev) => [...prev, newAttachment]);
+      setUploadSuccess(true);
+      setTimeout(() => setUploadSuccess(false), 3000);
+    } catch {
+      alert('Failed to upload file');
+    } finally {
+      setIsUploadingAttachment(false);
+      // Reset input
+      event.target.value = '';
+    }
+  };
+
+  // Handle attachment delete
+  const handleGuestDeleteAttachment = (attachment: Attachment) => {
+    if (attachment.uploadedBy !== 'guest') {
+      alert('You can only delete files you uploaded');
+      return;
+    }
+    deleteAttachmentById(attachment.id);
+    setAttachments((prev) => prev.filter((a) => a.id !== attachment.id));
+  };
+
+  // Handle attachment download
+  const handleGuestDownloadAttachment = (attachment: Attachment) => {
+    const link = document.createElement('a');
+    link.href = attachment.dataUrl;
+    link.download = attachment.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   if (loading) {
     return (
@@ -973,6 +1135,127 @@ END:VCALENDAR`;
           </div>
         )}
 
+        {/* Attachments Section */}
+        <div className="mt-6 bg-white border border-gray-200 rounded-xl overflow-hidden">
+          <button
+            onClick={() => setShowAttachments(!showAttachments)}
+            className="w-full flex items-center justify-between p-4"
+          >
+            <div className="flex items-center gap-2">
+              <Paperclip className="h-5 w-5 text-gray-500" />
+              <span className="font-semibold text-gray-900">Documents & Attachments</span>
+              {attachments.length > 0 && (
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                  {attachments.length}
+                </span>
+              )}
+            </div>
+            <ChevronDown className={`h-5 w-5 text-gray-400 transition-transform ${showAttachments ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showAttachments && (
+            <div className="border-t border-gray-200 p-4 space-y-4">
+              {/* Upload Button */}
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-4 text-sm text-gray-600 hover:border-gray-400 hover:bg-gray-100 transition-colors">
+                <Upload className="h-5 w-5" />
+                {isUploadingAttachment ? 'Uploading...' : 'Upload a File'}
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx"
+                  onChange={handleGuestFileUpload}
+                  disabled={isUploadingAttachment}
+                />
+              </label>
+              <p className="text-xs text-gray-500 text-center">
+                Max {formatFileSize(MAX_FILE_SIZE)} • JPG, PNG, GIF, PDF, DOC, DOCX
+              </p>
+
+              {/* Upload Success Message */}
+              {uploadSuccess && (
+                <div className="flex items-center gap-2 rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-700">
+                  <CheckCircle className="h-4 w-4" />
+                  File uploaded successfully!
+                </div>
+              )}
+
+              {/* Attachments List */}
+              {attachments.length === 0 ? (
+                <p className="text-center text-sm text-gray-500 py-2">
+                  No documents attached yet. Upload files like ID, vehicle registration, or other documents required for your stay.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {attachments.map((attachment) => (
+                    <div
+                      key={attachment.id}
+                      className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3"
+                    >
+                      {/* File Icon/Thumbnail */}
+                      <div className="flex-shrink-0">
+                        {attachment.type === 'image' ? (
+                          <div className="h-12 w-12 rounded overflow-hidden bg-gray-200">
+                            <img
+                              src={attachment.dataUrl}
+                              alt={attachment.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                        ) : attachment.type === 'pdf' ? (
+                          <div className="flex h-12 w-12 items-center justify-center rounded bg-red-100">
+                            <FileText className="h-6 w-6 text-red-600" />
+                          </div>
+                        ) : (
+                          <div className="flex h-12 w-12 items-center justify-center rounded bg-blue-100">
+                            <File className="h-6 w-6 text-blue-600" />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* File Info */}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-900 truncate">{attachment.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {formatFileSize(attachment.size)} • {attachment.uploadedBy === 'guest' ? 'Uploaded by you' : 'From staff'}
+                        </p>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-1">
+                        {attachment.type === 'image' && (
+                          <button
+                            onClick={() => setPreviewAttachment(attachment)}
+                            className="rounded p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-600"
+                            title="Preview"
+                          >
+                            <Maximize2 className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleGuestDownloadAttachment(attachment)}
+                          className="rounded p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-600"
+                          title="Download"
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
+                        {attachment.uploadedBy === 'guest' && (
+                          <button
+                            onClick={() => handleGuestDeleteAttachment(attachment)}
+                            className="rounded p-2 text-gray-400 hover:bg-red-100 hover:text-red-600"
+                            title="Delete"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Contact Support */}
         <div className="mt-6 bg-gray-100 rounded-xl p-6">
           <h2 className="font-semibold text-gray-900 mb-2">Need Help?</h2>
@@ -1219,6 +1502,66 @@ END:VCALENDAR`;
                   {submittingRequest ? 'Submitting...' : 'Submit Request'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Attachment Preview Modal */}
+      {previewAttachment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+          <div className="relative bg-white rounded-xl shadow-xl overflow-hidden mx-4" style={{ maxWidth: '56rem', maxHeight: '90vh' }}>
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <h2 className="text-lg font-semibold text-gray-900 truncate">
+                {previewAttachment.name}
+              </h2>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleGuestDownloadAttachment(previewAttachment)}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  title="Download"
+                >
+                  <Download className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={() => setPreviewAttachment(null)}
+                  className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                  aria-label="Close preview"
+                >
+                  <XCircle className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Preview Content */}
+            <div className="p-4 flex items-center justify-center bg-gray-50" style={{ maxHeight: 'calc(90vh - 80px)', overflow: 'auto' }}>
+              {previewAttachment.type === 'image' ? (
+                <img
+                  src={previewAttachment.dataUrl}
+                  alt={previewAttachment.name}
+                  className="max-w-full max-h-[70vh] object-contain"
+                />
+              ) : previewAttachment.type === 'pdf' ? (
+                <iframe
+                  src={previewAttachment.dataUrl}
+                  title={previewAttachment.name}
+                  className="w-full"
+                  style={{ height: '70vh' }}
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-4 py-12">
+                  <File className="h-16 w-16 text-gray-400" />
+                  <p className="text-gray-500">Preview not available for this file type</p>
+                  <button
+                    onClick={() => handleGuestDownloadAttachment(previewAttachment)}
+                    className="rounded-lg px-4 py-2 text-sm font-medium text-white"
+                    style={{ backgroundColor: config.primaryColor }}
+                  >
+                    Download File
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

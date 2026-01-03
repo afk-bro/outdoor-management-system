@@ -1968,7 +1968,7 @@
       "Step 13: Verify guest can upload attachments",
       "Step 14: Verify file size limits enforced"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

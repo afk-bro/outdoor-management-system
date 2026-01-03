@@ -6559,3 +6559,66 @@ Created new page at `/admin/flex-time/page.tsx`:
 - Wide widgets span full width with `lg:col-span-2`
 - Drag handlers use widget `id` for state management
 - Fixed TypeScript errors: variable shadowing, null checks, unused variables
+
+---
+
+## Session 27 (continued): Booking File Attachments - COMPLETE
+
+### Completed Test #111: Booking file attachments and document management
+
+#### 1. Attachment Interface and Storage
+- Created `Attachment` interface with id, bookingId, name, type, size, uploadedBy, uploadedAt, dataUrl
+- Added `ATTACHMENTS_STORAGE_KEY` for localStorage persistence
+- Set `MAX_FILE_SIZE` to 5MB
+- Defined `ALLOWED_FILE_TYPES` array (JPEG, PNG, GIF, PDF, DOC, DOCX)
+
+#### 2. Helper Functions
+- `getAttachmentsByBookingId()`: Retrieve attachments from localStorage
+- `saveAttachment()`: Store new attachment in localStorage
+- `deleteAttachmentById()`: Remove attachment from localStorage
+- `getFileType()`: Determine file type from MIME type
+- `formatFileSize()`: Human-readable file size formatting
+
+#### 3. Admin Booking Detail Attachments Section
+- Collapsible "Attachments" section with badge count
+- Upload button with drag-over hint
+- File type and size limit display
+- Attachment list with thumbnails for images
+- PDF and document icons for non-image files
+- Preview button for images (opens modal)
+- Download button for all files
+- Delete button with confirmation
+
+#### 4. Admin Attachment Preview Modal
+- Full-screen modal with dark backdrop (z-60/z-70)
+- Header with filename and download button
+- Image preview with max-width/max-height constraints
+- PDF preview using iframe
+- Fallback for unsupported file types
+
+#### 5. Guest Portal Attachments Section
+- "Documents & Attachments" collapsible section
+- Guest can upload files (JPG, PNG, GIF, PDF, DOC, DOCX)
+- File size validation (5MB limit)
+- Upload success message (auto-dismiss after 3 seconds)
+- Attachment list with thumbnails and icons
+- Preview and download buttons
+- Delete button (only for guest-uploaded files)
+
+#### 6. Guest Portal Preview Modal
+- Same functionality as admin preview
+- Styled with organization primary color
+
+### Files Modified:
+- src/app/admin/bookings/page.tsx (admin attachments)
+- src/app/org/[slug]/booking/[confirmationNumber]/page.tsx (guest attachments)
+- feature_list.json (marked test #111 as passing)
+
+### Current Status: 110/175 tests passing (~63%)
+
+### Technical Implementation:
+- Files stored as base64 data URLs in localStorage
+- Shared storage key allows admin and guest to see same files
+- bookingId format: `booking-{confirmationNumber}` for guest portal
+- Guests can only delete their own uploads (uploadedBy === 'guest')
+- Admin can delete any attachment
