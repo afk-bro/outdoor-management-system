@@ -27,6 +27,7 @@ import {
   Star,
   Package,
   Wrench,
+  PackageSearch,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { OrgSettingsProvider } from '@/lib/context/org-settings';
@@ -56,6 +57,7 @@ const navigation = [
   { name: 'Flex Time', href: '/admin/flex-time', icon: Clock },
   { name: 'Housekeeping', href: '/admin/housekeeping', icon: Sparkles },
   { name: 'Maintenance', href: '/admin/maintenance', icon: Wrench },
+  { name: 'Lost & Found', href: '/admin/lost-found', icon: PackageSearch },
   { name: 'Resources', href: '/admin/resources', icon: Map },
   { name: 'Property Map', href: '/admin/map', icon: MapPin },
   { name: 'Extras', href: '/admin/extras', icon: Package },

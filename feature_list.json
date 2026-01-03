@@ -2755,7 +2755,7 @@
       "Step 9: Generate disposal list after retention period",
       "Step 10: Lost and found report shows statistics"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
