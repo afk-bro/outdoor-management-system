@@ -153,6 +153,14 @@ const initialSettings = {
   depositFixedAmount: 100,
   balanceDueDays: 7,
 
+  // Occupancy Limits
+  enforceOccupancyLimits: true,
+  additionalGuestFeeEnabled: false,
+  additionalGuestFee: 15,
+  baseOccupancyIncluded: 4,
+  allowOccupancyOverride: true,
+  occupancyOverrideReason: true,
+
   // Early Check-in / Late Checkout
   earlyCheckInEnabled: true,
   earlyCheckInFee: 25,
@@ -1394,6 +1402,145 @@ export default function SettingsPage() {
                         }`}
                       />
                     </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Occupancy Limits Section */}
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 mt-6">
+                <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                  <Users className="h-4 w-4 text-orange-500" />
+                  Occupancy Limits
+                </h3>
+
+                <div className="space-y-4">
+                  {/* Enforce Occupancy Limits */}
+                  <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
+                    <div>
+                      <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Enforce Occupancy Limits</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        Prevent bookings that exceed resource capacity
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.enforceOccupancyLimits}
+                      onClick={() => handleChange('enforceOccupancyLimits', !settings.enforceOccupancyLimits)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.enforceOccupancyLimits ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.enforceOccupancyLimits ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.enforceOccupancyLimits && (
+                    <>
+                      {/* Additional Guest Fee */}
+                      <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Charge Additional Guest Fee</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Charge extra for guests beyond the base occupancy
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.additionalGuestFeeEnabled}
+                          onClick={() => handleChange('additionalGuestFeeEnabled', !settings.additionalGuestFeeEnabled)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.additionalGuestFeeEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.additionalGuestFeeEnabled ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      {settings.additionalGuestFeeEnabled && (
+                        <div className="grid gap-4 sm:grid-cols-2 pl-4 border-l-2 border-orange-200 dark:border-orange-800">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                              Base Guests Included
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              max="20"
+                              value={settings.baseOccupancyIncluded}
+                              onChange={(e) => handleChange('baseOccupancyIncluded', parseInt(e.target.value) || 1)}
+                              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            />
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                              Guests included in base price
+                            </p>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                              Additional Guest Fee ($)
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={settings.additionalGuestFee}
+                                onChange={(e) => handleChange('additionalGuestFee', parseFloat(e.target.value) || 0)}
+                                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white pl-8 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                              />
+                            </div>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                              Per additional guest per night
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Allow Override */}
+                      <div className="flex items-center justify-between pt-2">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Allow Admin Override</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Let admins book beyond capacity with a reason
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.allowOccupancyOverride}
+                          onClick={() => handleChange('allowOccupancyOverride', !settings.allowOccupancyOverride)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.allowOccupancyOverride ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.allowOccupancyOverride ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Info Box */}
+                  <div className="mt-4 rounded-lg bg-orange-50 border border-orange-200 p-3">
+                    <p className="text-sm text-orange-800">
+                      <span className="font-medium">How it works:</span> When a guest enters a party size that exceeds the resource capacity,
+                      {settings.enforceOccupancyLimits
+                        ? ' they will see a warning and resources with insufficient capacity will be hidden.'
+                        : ' they can still proceed but will see a notice about the capacity limit.'}
+                    </p>
                   </div>
                 </div>
               </div>

@@ -1,8 +1,32 @@
 'use client';
 
-import { Check, Tent, Anchor, Trees, AlertCircle, ChevronDown } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Check, Tent, Anchor, Trees, AlertCircle, ChevronDown, Users } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
+
+// Helper to get occupancy settings from localStorage
+function getOccupancySettings() {
+  if (typeof window === 'undefined') {
+    return { enforceOccupancyLimits: true, additionalGuestFeeEnabled: false, additionalGuestFee: 15, baseOccupancyIncluded: 4 };
+  }
+
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        enforceOccupancyLimits: parsed.enforceOccupancyLimits ?? true,
+        additionalGuestFeeEnabled: parsed.additionalGuestFeeEnabled ?? false,
+        additionalGuestFee: parsed.additionalGuestFee ?? 15,
+        baseOccupancyIncluded: parsed.baseOccupancyIncluded ?? 4,
+      };
+    }
+  } catch {
+    // Ignore errors
+  }
+  return { enforceOccupancyLimits: true, additionalGuestFeeEnabled: false, additionalGuestFee: 15, baseOccupancyIncluded: 4 };
+}
 
 // Dynamic field schema types
 interface FieldOption {
@@ -280,6 +304,13 @@ export function Step2ResourceType({
   updateBookingState,
   errors,
 }: Step2ResourceTypeProps) {
+  const [occupancySettings, setOccupancySettings] = useState(getOccupancySettings);
+
+  // Load occupancy settings on mount
+  useEffect(() => {
+    setOccupancySettings(getOccupancySettings());
+  }, []);
+
   const getIcon = (iconName: string) => {
     switch (iconName) {
       case 'tent':
@@ -290,6 +321,9 @@ export function Step2ResourceType({
         return <Trees className="h-8 w-8" />;
     }
   };
+
+  // Calculate total party size
+  const partySize = bookingState.adults + bookingState.children;
 
   // Get selected resource type
   const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
@@ -349,27 +383,50 @@ export function Step2ResourceType({
         </div>
       )}
 
+      {/* Occupancy Warning - shown if any resource types are filtered out */}
+      {occupancySettings.enforceOccupancyLimits && mockResourceTypes.some(t => t.capacity < partySize) && (
+        <div className="mt-6 flex items-start gap-3 rounded-lg border border-orange-200 bg-orange-50 p-4">
+          <Users className="h-5 w-5 text-orange-500 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-orange-800">
+              Some {config.labels.resourcePlural.toLowerCase()} unavailable
+            </p>
+            <p className="mt-1 text-sm text-orange-700">
+              Your party of {partySize} {config.labels.guestPlural.toLowerCase()} exceeds the capacity of some {config.labels.resourcePlural.toLowerCase()}.
+              Consider a group booking or selecting a larger {config.labels.resourceSingular.toLowerCase()}.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Resource Type Cards */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {mockResourceTypes.map((type) => {
           const isSelected = bookingState.resourceTypeId === type.id;
           const totalPrice = type.basePrice * nights;
           const isFullyBooked = 'isFullyBooked' in type && type.isFullyBooked;
+          const exceedsCapacity = partySize > type.capacity;
+          const isDisabled = occupancySettings.enforceOccupancyLimits && exceedsCapacity;
 
+          // If enforcing limits and exceeds capacity, render a disabled card
           return (
             <button
               key={type.id}
               type="button"
-              onClick={() => handleTypeSelect(type.id)}
-              className={`relative flex flex-col rounded-xl border-2 p-6 text-left transition-all hover:shadow-md ${
-                isSelected
-                  ? 'border-[var(--org-primary)] bg-[var(--org-primary)]/5'
-                  : 'border-gray-200 bg-white hover:border-gray-300'
+              onClick={() => !isDisabled && handleTypeSelect(type.id)}
+              disabled={isDisabled}
+              className={`relative flex flex-col rounded-xl border-2 p-6 text-left transition-all ${
+                isDisabled
+                  ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
+                  : isSelected
+                  ? 'border-[var(--org-primary)] bg-[var(--org-primary)]/5 hover:shadow-md'
+                  : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-md'
               }`}
               aria-pressed={isSelected}
+              aria-disabled={isDisabled}
             >
               {/* Selected Indicator */}
-              {isSelected && (
+              {isSelected && !isDisabled && (
                 <div
                   className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full text-white"
                   style={{ backgroundColor: config.primaryColor }}
@@ -379,9 +436,17 @@ export function Step2ResourceType({
               )}
 
               {/* Fully Booked Badge */}
-              {isFullyBooked && (
+              {isFullyBooked && !exceedsCapacity && (
                 <div className="absolute -left-2 -top-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white">
                   Fully Booked
+                </div>
+              )}
+
+              {/* Exceeds Capacity Badge */}
+              {exceedsCapacity && (
+                <div className="absolute -left-2 -top-2 rounded-full bg-red-500 px-2 py-0.5 text-xs font-medium text-white flex items-center gap-1">
+                  <Users className="h-3 w-3" />
+                  Capacity: {type.capacity}
                 </div>
               )}
 
@@ -389,26 +454,28 @@ export function Step2ResourceType({
               <div
                 className="mb-4 inline-flex rounded-lg p-3"
                 style={{
-                  backgroundColor: isSelected ? `${config.primaryColor}20` : '#f3f4f6',
-                  color: isSelected ? config.primaryColor : '#6b7280',
+                  backgroundColor: isDisabled ? '#e5e7eb' : isSelected ? `${config.primaryColor}20` : '#f3f4f6',
+                  color: isDisabled ? '#9ca3af' : isSelected ? config.primaryColor : '#6b7280',
                 }}
               >
                 {getIcon(type.icon)}
               </div>
 
               {/* Name */}
-              <h3 className="font-serif text-lg font-semibold text-gray-900">
+              <h3 className={`font-serif text-lg font-semibold ${isDisabled ? 'text-gray-400' : 'text-gray-900'}`}>
                 {type.name}
               </h3>
 
               {/* Description */}
-              <p className="mt-1 flex-1 text-sm text-gray-500">
+              <p className={`mt-1 flex-1 text-sm ${isDisabled ? 'text-gray-400' : 'text-gray-500'}`}>
                 {type.description}
               </p>
 
               {/* Capacity */}
-              <p className="mt-3 text-xs text-gray-400">
-                Up to {type.capacity} {config.labels.guestPlural.toLowerCase()}
+              <p className={`mt-3 text-xs ${exceedsCapacity ? 'text-red-500 font-medium' : 'text-gray-400'}`}>
+                <Users className="inline h-3 w-3 mr-1" />
+                Max {type.capacity} {config.labels.guestPlural.toLowerCase()}
+                {exceedsCapacity && ` (need ${partySize})`}
               </p>
 
               {/* Price */}

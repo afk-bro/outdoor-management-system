@@ -2687,7 +2687,7 @@
       "Step 9: Occupancy info visible on booking detail",
       "Step 10: Check-in validates against registered guests"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
