@@ -3502,6 +3502,24 @@ export default function SettingsPage() {
           {/* Integrations Tab */}
           {activeTab === 'integrations' && (
             <div className="space-y-6">
+              {/* Additional Integrations Links */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Link
+                  href="/admin/settings/integrations/weather"
+                  className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#06251c] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-[#c8a75a] dark:hover:bg-gray-700"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                    <CloudSnow className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-white">Weather Alerts</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Monitor weather & notify guests
+                    </p>
+                  </div>
+                </Link>
+              </div>
+
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Calendar Integrations</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">

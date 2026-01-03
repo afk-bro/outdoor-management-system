@@ -2806,7 +2806,7 @@
       "Step 9: Admin dashboard shows active weather alerts",
       "Step 10: Weather alert history logged"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
