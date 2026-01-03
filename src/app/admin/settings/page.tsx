@@ -85,6 +85,7 @@ import {
   Hash,
   Timer,
   History,
+  Gauge,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -123,6 +124,24 @@ import {
   type AccessCodeUsageLog,
   type AccessCodeFormat,
 } from '@/lib/data/access-code-store';
+import {
+  getUtilitySettings,
+  saveUtilitySettings,
+  getUtilityTypes,
+  saveUtilityType,
+  deleteUtilityType,
+  getMeters,
+  saveMeter,
+  deleteMeter,
+  getUtilityCharges,
+  getUtilityStats,
+  getUtilityTypeColor,
+  type UtilitySettings,
+  type UtilityTypeConfig,
+  type UtilityType,
+  type Meter,
+  type UtilityCharge,
+} from '@/lib/data/utility-meter-store';
 
 // Settings tabs
 const tabs = [
@@ -147,6 +166,7 @@ const tabs = [
   { id: 'taxes', name: 'Tax Configuration', icon: FileText },
   { id: 'late-fees', name: 'Late Fees', icon: AlertCircle },
   { id: 'deposits', name: 'Security Deposits', icon: ShieldAlert },
+  { id: 'utilities', name: 'Utilities', icon: Zap },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
   { id: 'booking-sources', name: 'Booking Sources', icon: Target, isLink: true, href: '/admin/settings/booking-sources' },
@@ -5427,6 +5447,11 @@ export default function SettingsPage() {
           {/* Security Deposits Tab */}
           {activeTab === 'deposits' && (
             <SecurityDepositsSettingsTab />
+          )}
+
+          {/* Utilities Tab */}
+          {activeTab === 'utilities' && (
+            <UtilitiesSettingsTab />
           )}
 
           {/* Reviews Tab */}
@@ -12578,6 +12603,801 @@ function AccessControlSettingsTab() {
           Save Settings
         </button>
       </div>
+    </div>
+  );
+}
+
+// Utilities Settings Tab Component
+function UtilitiesSettingsTab() {
+  const [utilitySettings, setUtilitySettings] = useState<UtilitySettings | null>(null);
+  const [utilityTypes, setUtilityTypes] = useState<UtilityTypeConfig[]>([]);
+  const [meters, setMeters] = useState<Meter[]>([]);
+  const [charges, setCharges] = useState<UtilityCharge[]>([]);
+  const [stats, setStats] = useState<ReturnType<typeof getUtilityStats> | null>(null);
+  const [editingType, setEditingType] = useState<UtilityTypeConfig | null>(null);
+  const [editingMeter, setEditingMeter] = useState<Meter | null>(null);
+  const [showChargeHistory, setShowChargeHistory] = useState(false);
+
+  useEffect(() => {
+    const settings = getUtilitySettings('pine-valley-resort');
+    setUtilitySettings(settings);
+    const types = getUtilityTypes('pine-valley-resort');
+    setUtilityTypes(types);
+    const meterList = getMeters('pine-valley-resort');
+    setMeters(meterList);
+    const chargeList = getUtilityCharges('pine-valley-resort');
+    setCharges(chargeList);
+    const statsData = getUtilityStats('pine-valley-resort');
+    setStats(statsData);
+  }, []);
+
+  const handleSaveSettings = () => {
+    if (utilitySettings) {
+      saveUtilitySettings(utilitySettings);
+      toast.success('Utility settings saved');
+    }
+  };
+
+  const handleSaveUtilityType = (type: UtilityTypeConfig) => {
+    saveUtilityType(type);
+    setUtilityTypes(getUtilityTypes('pine-valley-resort'));
+    setEditingType(null);
+    toast.success(`Utility type "${type.name}" saved`);
+  };
+
+  const handleDeleteUtilityType = (id: string) => {
+    const type = utilityTypes.find(t => t.id === id);
+    if (type && confirm(`Delete utility type "${type.name}"? This cannot be undone.`)) {
+      deleteUtilityType(id);
+      setUtilityTypes(getUtilityTypes('pine-valley-resort'));
+      toast.success('Utility type deleted');
+    }
+  };
+
+  const handleSaveMeter = (meter: Meter) => {
+    saveMeter(meter);
+    setMeters(getMeters('pine-valley-resort'));
+    setEditingMeter(null);
+    toast.success(`Meter "${meter.meterNumber}" saved`);
+  };
+
+  const handleDeleteMeter = (id: string) => {
+    const meter = meters.find(m => m.id === id);
+    if (meter && confirm(`Delete meter "${meter.meterNumber}"? This cannot be undone.`)) {
+      deleteMeter(id);
+      setMeters(getMeters('pine-valley-resort'));
+      toast.success('Meter deleted');
+    }
+  };
+
+  if (!utilitySettings) {
+    return <div className="animate-pulse h-96 bg-gray-100 rounded-lg" />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header with Stats */}
+      <div className="bg-gradient-to-r from-amber-500 to-orange-500 rounded-lg p-6 text-white">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <Zap className="h-8 w-8" />
+            <div>
+              <h2 className="text-xl font-bold">Utility Metering & Billing</h2>
+              <p className="text-amber-100">Track and bill guests for metered utilities</p>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 bg-white/20 rounded-lg px-4 py-2">
+            <input
+              type="checkbox"
+              checked={utilitySettings.utilityBillingEnabled}
+              onChange={(e) => setUtilitySettings({ ...utilitySettings, utilityBillingEnabled: e.target.checked })}
+              className="h-4 w-4 rounded"
+            />
+            <span className="text-sm font-medium">Enable Utility Billing</span>
+          </label>
+        </div>
+
+        {stats && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold">{utilityTypes.filter(t => t.isActive).length}</div>
+              <div className="text-xs text-amber-100">Active Utility Types</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold">{meters.filter(m => m.isActive).length}</div>
+              <div className="text-xs text-amber-100">Active Meters</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold">{stats.totalCharges}</div>
+              <div className="text-xs text-amber-100">Total Charges</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3">
+              <div className="text-2xl font-bold text-green-300">${stats.totalRevenue.toFixed(2)}</div>
+              <div className="text-xs text-amber-100">Total Revenue</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {utilitySettings.utilityBillingEnabled && (
+        <>
+          {/* General Settings */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Sliders className="h-5 w-5 text-amber-600" />
+              Billing Settings
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={utilitySettings.autoAddChargesToBooking}
+                  onChange={(e) => setUtilitySettings({ ...utilitySettings, autoAddChargesToBooking: e.target.checked })}
+                  className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-sm text-gray-700">Auto-add charges to booking at checkout</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={utilitySettings.requireMeterPhotos}
+                  onChange={(e) => setUtilitySettings({ ...utilitySettings, requireMeterPhotos: e.target.checked })}
+                  className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-sm text-gray-700">Require meter photos for readings</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={utilitySettings.showUtilityEstimateInBooking}
+                  onChange={(e) => setUtilitySettings({ ...utilitySettings, showUtilityEstimateInBooking: e.target.checked })}
+                  className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-sm text-gray-700">Show utility estimate in booking wizard</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={utilitySettings.averageUsageDisplay}
+                  onChange={(e) => setUtilitySettings({ ...utilitySettings, averageUsageDisplay: e.target.checked })}
+                  className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-sm text-gray-700">Display average usage statistics</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Rounding Mode</label>
+                <select
+                  value={utilitySettings.roundingMode}
+                  onChange={(e) => setUtilitySettings({ ...utilitySettings, roundingMode: e.target.value as 'nearest' | 'up' | 'down' })}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                >
+                  <option value="nearest">Round to nearest</option>
+                  <option value="up">Always round up</option>
+                  <option value="down">Always round down</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Decimal Places</label>
+                <select
+                  value={utilitySettings.chargeDecimalPlaces}
+                  onChange={(e) => setUtilitySettings({ ...utilitySettings, chargeDecimalPlaces: parseInt(e.target.value) })}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                >
+                  <option value={0}>0 (whole dollars)</option>
+                  <option value={2}>2 (cents)</option>
+                  <option value={3}>3 (mils)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Utility Types */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium text-gray-900 flex items-center gap-2">
+                <Gauge className="h-5 w-5 text-amber-600" />
+                Utility Types
+              </h3>
+              <button
+                onClick={() => setEditingType({
+                  id: `util-type-${Date.now()}`,
+                  organizationSlug: 'pine-valley-resort',
+                  type: 'electric',
+                  name: '',
+                  unit: 'kWh',
+                  unitLabel: 'Kilowatt Hours',
+                  ratePerUnit: 0,
+                  isActive: true,
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                })}
+                className="flex items-center gap-1 px-3 py-1.5 text-sm bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-100"
+              >
+                <Plus className="h-4 w-4" />
+                Add Utility Type
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {utilityTypes.map((type) => (
+                <div
+                  key={type.id}
+                  className={`flex items-center justify-between p-4 rounded-lg border ${
+                    type.isActive ? 'border-gray-200 bg-gray-50' : 'border-gray-100 bg-gray-100 opacity-60'
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div
+                      className="w-10 h-10 rounded-lg flex items-center justify-center"
+                      style={{ backgroundColor: getUtilityTypeColor(type.type) + '20', color: getUtilityTypeColor(type.type) }}
+                    >
+                      {type.type === 'electric' && <Zap className="h-5 w-5" />}
+                      {type.type === 'water' && <Droplets className="h-5 w-5" />}
+                      {type.type === 'propane' && <Flame className="h-5 w-5" />}
+                      {type.type === 'sewer' && <Waves className="h-5 w-5" />}
+                      {type.type === 'gas' && <Flame className="h-5 w-5" />}
+                      {type.type === 'other' && <Gauge className="h-5 w-5" />}
+                    </div>
+                    <div>
+                      <div className="font-medium text-gray-900">{type.name}</div>
+                      <div className="text-sm text-gray-500">
+                        ${type.ratePerUnit.toFixed(4)}/{type.unit}
+                        {type.includedUnits && ` • ${type.includedUnits} ${type.unit} included`}
+                        {type.minimumCharge && ` • $${type.minimumCharge.toFixed(2)} min`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setEditingType(type)}
+                      className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteUtilityType(type.id)}
+                      className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Meters */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium text-gray-900 flex items-center gap-2">
+                <Activity className="h-5 w-5 text-amber-600" />
+                Meters Assigned to Resources
+              </h3>
+              <button
+                onClick={() => setEditingMeter({
+                  id: `meter-${Date.now()}`,
+                  organizationSlug: 'pine-valley-resort',
+                  resourceId: '',
+                  resourceName: '',
+                  resourceCode: '',
+                  utilityTypeId: utilityTypes[0]?.id || '',
+                  utilityTypeName: utilityTypes[0]?.name || '',
+                  meterNumber: '',
+                  multiplier: 1,
+                  isActive: true,
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                })}
+                className="flex items-center gap-1 px-3 py-1.5 text-sm bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-100"
+              >
+                <Plus className="h-4 w-4" />
+                Add Meter
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="text-left text-xs text-gray-500 uppercase tracking-wider border-b">
+                    <th className="pb-3 font-medium">Resource</th>
+                    <th className="pb-3 font-medium">Utility</th>
+                    <th className="pb-3 font-medium">Meter #</th>
+                    <th className="pb-3 font-medium">Location</th>
+                    <th className="pb-3 font-medium">Last Reading</th>
+                    <th className="pb-3 font-medium">Status</th>
+                    <th className="pb-3 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {meters.map((meter) => (
+                    <tr key={meter.id} className={!meter.isActive ? 'opacity-50' : ''}>
+                      <td className="py-3">
+                        <div className="font-medium text-gray-900">{meter.resourceName}</div>
+                        <div className="text-xs text-gray-500">{meter.resourceCode}</div>
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full"
+                          style={{
+                            backgroundColor: getUtilityTypeColor(utilityTypes.find(t => t.id === meter.utilityTypeId)?.type || 'other') + '20',
+                            color: getUtilityTypeColor(utilityTypes.find(t => t.id === meter.utilityTypeId)?.type || 'other'),
+                          }}
+                        >
+                          {meter.utilityTypeName}
+                        </span>
+                      </td>
+                      <td className="py-3 font-mono text-sm">{meter.meterNumber}</td>
+                      <td className="py-3 text-sm text-gray-600">{meter.meterLocation || '-'}</td>
+                      <td className="py-3">
+                        <div className="text-sm">{meter.lastReadingValue?.toLocaleString() || '-'}</div>
+                        <div className="text-xs text-gray-500">
+                          {meter.lastReadingDate ? new Date(meter.lastReadingDate).toLocaleDateString() : '-'}
+                        </div>
+                      </td>
+                      <td className="py-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${
+                          meter.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {meter.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setEditingMeter(meter)}
+                            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded"
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteMeter(meter.id)}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {meters.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-sm text-gray-500">
+                        No meters configured. Add meters to start tracking utility usage.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Recent Charges */}
+          <div className="bg-white rounded-lg border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium text-gray-900 flex items-center gap-2">
+                <FileText className="h-5 w-5 text-amber-600" />
+                Recent Utility Charges
+              </h3>
+              <button
+                onClick={() => setShowChargeHistory(!showChargeHistory)}
+                className="text-sm text-amber-600 hover:text-amber-700"
+              >
+                {showChargeHistory ? 'Hide History' : 'Show All History'}
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="text-left text-xs text-gray-500 uppercase tracking-wider border-b">
+                    <th className="pb-3 font-medium">Booking</th>
+                    <th className="pb-3 font-medium">Utility</th>
+                    <th className="pb-3 font-medium">Usage</th>
+                    <th className="pb-3 font-medium">Billable</th>
+                    <th className="pb-3 font-medium">Charge</th>
+                    <th className="pb-3 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {charges.slice(0, showChargeHistory ? charges.length : 5).map((charge) => (
+                    <tr key={charge.id}>
+                      <td className="py-3">
+                        <div className="font-medium text-gray-900">{charge.confirmationNumber}</div>
+                        <div className="text-xs text-gray-500">
+                          {new Date(charge.createdAt).toLocaleDateString()}
+                        </div>
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full"
+                          style={{
+                            backgroundColor: getUtilityTypeColor(utilityTypes.find(t => t.id === charge.utilityTypeId)?.type || 'other') + '20',
+                            color: getUtilityTypeColor(utilityTypes.find(t => t.id === charge.utilityTypeId)?.type || 'other'),
+                          }}
+                        >
+                          {charge.utilityTypeName}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <div className="text-sm">{charge.usage.toLocaleString()} {charge.unit}</div>
+                        <div className="text-xs text-gray-500">
+                          {charge.checkInReading.toLocaleString()} → {charge.checkOutReading.toLocaleString()}
+                        </div>
+                      </td>
+                      <td className="py-3 text-sm">
+                        {charge.billableUnits.toLocaleString()} {charge.unit}
+                        {charge.includedUnits && (
+                          <div className="text-xs text-gray-500">({charge.includedUnits} included)</div>
+                        )}
+                      </td>
+                      <td className="py-3 font-medium text-green-600">${charge.totalCharge.toFixed(2)}</td>
+                      <td className="py-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${
+                          charge.status === 'paid' ? 'bg-green-100 text-green-700' :
+                          charge.status === 'added_to_booking' ? 'bg-blue-100 text-blue-700' :
+                          charge.status === 'waived' ? 'bg-gray-100 text-gray-600' :
+                          'bg-amber-100 text-amber-700'
+                        }`}>
+                          {charge.status === 'added_to_booking' ? 'Added to Booking' :
+                           charge.status.charAt(0).toUpperCase() + charge.status.slice(1)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {charges.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-sm text-gray-500">
+                        No utility charges recorded yet
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Average Usage Stats */}
+          {stats && Object.keys(stats.averageUsageByType).length > 0 && (
+            <div className="bg-white rounded-lg border border-gray-200 p-6">
+              <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-amber-600" />
+                Average Usage by Utility Type
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {Object.entries(stats.averageUsageByType).map(([typeName, data]) => {
+                  const type = utilityTypes.find(t => t.name === typeName);
+                  return (
+                    <div
+                      key={typeName}
+                      className="p-4 rounded-lg border border-gray-100 bg-gray-50"
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <div
+                          className="w-8 h-8 rounded-lg flex items-center justify-center"
+                          style={{
+                            backgroundColor: getUtilityTypeColor(type?.type || 'other') + '20',
+                            color: getUtilityTypeColor(type?.type || 'other'),
+                          }}
+                        >
+                          {type?.type === 'electric' && <Zap className="h-4 w-4" />}
+                          {type?.type === 'water' && <Droplets className="h-4 w-4" />}
+                          {type?.type === 'propane' && <Flame className="h-4 w-4" />}
+                          {(!type?.type || type?.type === 'other') && <Gauge className="h-4 w-4" />}
+                        </div>
+                        <span className="font-medium text-gray-900">{typeName}</span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-500">Avg Usage:</span>
+                          <span className="font-medium">{data.avgUsage.toFixed(1)} {type?.unit || 'units'}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-500">Avg Charge:</span>
+                          <span className="font-medium text-green-600">${data.avgCharge.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-500">Readings:</span>
+                          <span className="font-medium">{data.count}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Info Box */}
+      <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+        <div className="flex items-start gap-3">
+          <Info className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-amber-700">
+            <p className="font-medium mb-1">How Utility Metering Works</p>
+            <ul className="list-disc list-inside space-y-1 text-amber-600">
+              <li>Configure utility types with rates per unit (e.g., $0.15/kWh for electric)</li>
+              <li>Assign meters to resources that have metered utilities</li>
+              <li>Record meter readings at check-in and checkout</li>
+              <li>System calculates usage and charges automatically</li>
+              <li>Charges can be auto-added to the booking or require manual approval</li>
+              <li>Usage reports help track consumption patterns and revenue</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Save Button */}
+      <div className="flex justify-end">
+        <button
+          onClick={handleSaveSettings}
+          className="flex items-center gap-2 px-6 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
+        >
+          <Save className="h-4 w-4" />
+          Save Settings
+        </button>
+      </div>
+
+      {/* Edit Utility Type Modal */}
+      {editingType && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {editingType.createdAt === editingType.updatedAt ? 'Add Utility Type' : 'Edit Utility Type'}
+              </h3>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Utility Type</label>
+                <select
+                  value={editingType.type}
+                  onChange={(e) => setEditingType({ ...editingType, type: e.target.value as UtilityType })}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                >
+                  <option value="electric">Electric</option>
+                  <option value="water">Water</option>
+                  <option value="propane">Propane</option>
+                  <option value="sewer">Sewer</option>
+                  <option value="gas">Natural Gas</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Display Name</label>
+                <input
+                  type="text"
+                  value={editingType.name}
+                  onChange={(e) => setEditingType({ ...editingType, name: e.target.value })}
+                  placeholder="e.g., Electric, Water"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Unit Symbol</label>
+                  <input
+                    type="text"
+                    value={editingType.unit}
+                    onChange={(e) => setEditingType({ ...editingType, unit: e.target.value })}
+                    placeholder="e.g., kWh, gal"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Unit Label</label>
+                  <input
+                    type="text"
+                    value={editingType.unitLabel}
+                    onChange={(e) => setEditingType({ ...editingType, unitLabel: e.target.value })}
+                    placeholder="e.g., Kilowatt Hours"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Rate Per Unit ($)</label>
+                <input
+                  type="number"
+                  step="0.0001"
+                  value={editingType.ratePerUnit}
+                  onChange={(e) => setEditingType({ ...editingType, ratePerUnit: parseFloat(e.target.value) || 0 })}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Included Units (Free)</label>
+                  <input
+                    type="number"
+                    value={editingType.includedUnits || ''}
+                    onChange={(e) => setEditingType({ ...editingType, includedUnits: e.target.value ? parseInt(e.target.value) : undefined })}
+                    placeholder="0"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Minimum Charge ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editingType.minimumCharge || ''}
+                    onChange={(e) => setEditingType({ ...editingType, minimumCharge: e.target.value ? parseFloat(e.target.value) : undefined })}
+                    placeholder="0.00"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Description (Optional)</label>
+                <textarea
+                  value={editingType.description || ''}
+                  onChange={(e) => setEditingType({ ...editingType, description: e.target.value })}
+                  rows={2}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                />
+              </div>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={editingType.isActive}
+                  onChange={(e) => setEditingType({ ...editingType, isActive: e.target.checked })}
+                  className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-sm text-gray-700">Active</span>
+              </label>
+            </div>
+            <div className="p-6 border-t bg-gray-50 flex justify-end gap-3">
+              <button
+                onClick={() => setEditingType(null)}
+                className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleSaveUtilityType(editingType)}
+                disabled={!editingType.name || !editingType.unit}
+                className="px-4 py-2 text-sm bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50"
+              >
+                Save Utility Type
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Meter Modal */}
+      {editingMeter && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {editingMeter.createdAt === editingMeter.updatedAt ? 'Add Meter' : 'Edit Meter'}
+              </h3>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Resource</label>
+                <select
+                  value={editingMeter.resourceId}
+                  onChange={(e) => {
+                    const resources: Record<string, { name: string; code: string }> = {
+                      'rv-1': { name: 'RV Site #1', code: 'RV-01' },
+                      'rv-2': { name: 'RV Site #2', code: 'RV-02' },
+                      'rv-3': { name: 'RV Site #3', code: 'RV-03' },
+                      'cabin-1': { name: 'Cabin A', code: 'CAB-A' },
+                      'cabin-2': { name: 'Cabin B', code: 'CAB-B' },
+                    };
+                    const selected = resources[e.target.value] || { name: '', code: '' };
+                    setEditingMeter({
+                      ...editingMeter,
+                      resourceId: e.target.value,
+                      resourceName: selected.name,
+                      resourceCode: selected.code,
+                    });
+                  }}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                >
+                  <option value="">Select a resource...</option>
+                  <option value="rv-1">RV Site #1 (RV-01)</option>
+                  <option value="rv-2">RV Site #2 (RV-02)</option>
+                  <option value="rv-3">RV Site #3 (RV-03)</option>
+                  <option value="cabin-1">Cabin A (CAB-A)</option>
+                  <option value="cabin-2">Cabin B (CAB-B)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Utility Type</label>
+                <select
+                  value={editingMeter.utilityTypeId}
+                  onChange={(e) => {
+                    const type = utilityTypes.find(t => t.id === e.target.value);
+                    setEditingMeter({
+                      ...editingMeter,
+                      utilityTypeId: e.target.value,
+                      utilityTypeName: type?.name || '',
+                    });
+                  }}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                >
+                  <option value="">Select a utility type...</option>
+                  {utilityTypes.filter(t => t.isActive).map((type) => (
+                    <option key={type.id} value={type.id}>{type.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Meter Number</label>
+                <input
+                  type="text"
+                  value={editingMeter.meterNumber}
+                  onChange={(e) => setEditingMeter({ ...editingMeter, meterNumber: e.target.value })}
+                  placeholder="e.g., EL-001"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Meter Location (Optional)</label>
+                <input
+                  type="text"
+                  value={editingMeter.meterLocation || ''}
+                  onChange={(e) => setEditingMeter({ ...editingMeter, meterLocation: e.target.value })}
+                  placeholder="e.g., Pedestal A, Utility Box"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Multiplier</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={editingMeter.multiplier}
+                    onChange={(e) => setEditingMeter({ ...editingMeter, multiplier: parseFloat(e.target.value) || 1 })}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Usually 1. Some meters require multiplication.</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Install Date</label>
+                  <input
+                    type="date"
+                    value={editingMeter.installDate || ''}
+                    onChange={(e) => setEditingMeter({ ...editingMeter, installDate: e.target.value })}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-amber-500 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={editingMeter.isActive}
+                  onChange={(e) => setEditingMeter({ ...editingMeter, isActive: e.target.checked })}
+                  className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-sm text-gray-700">Active</span>
+              </label>
+            </div>
+            <div className="p-6 border-t bg-gray-50 flex justify-end gap-3">
+              <button
+                onClick={() => setEditingMeter(null)}
+                className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleSaveMeter(editingMeter)}
+                disabled={!editingMeter.resourceId || !editingMeter.utilityTypeId || !editingMeter.meterNumber}
+                className="px-4 py-2 text-sm bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50"
+              >
+                Save Meter
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

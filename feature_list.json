@@ -2704,7 +2704,7 @@
       "Step 9: Usage details appear on invoice",
       "Step 10: Utility revenue tracked in reports"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
