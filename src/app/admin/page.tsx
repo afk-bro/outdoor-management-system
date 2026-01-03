@@ -30,6 +30,9 @@ import {
   CalendarDays,
   Tag,
   Percent,
+  Star,
+  TrendingUp,
+  TrendingDown,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -47,6 +50,16 @@ import {
   type GapNight,
   type PromotedGap,
 } from '@/lib/data/mock-data';
+import {
+  getSurveyResponses,
+  calculateNPS,
+  getNPSBreakdown,
+  getAverageRating,
+  getResponseRate,
+  getRecentResponses,
+  getNPSCategory,
+  type SurveyResponse,
+} from '@/lib/data/survey-store';
 
 // Helper function to generate organization-specific stats
 function generateOrgStats(orgId: string) {
@@ -152,6 +165,7 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'gap-nights', name: 'Gap Nights', visible: true, size: 'normal', order: 4 },
   { id: 'forecast', name: '7-Day Forecast', visible: true, size: 'wide', order: 5 },
   { id: 'recent-activity', name: 'Recent Activity', visible: true, size: 'normal', order: 6 },
+  { id: 'nps-score', name: 'NPS Score', visible: true, size: 'normal', order: 7 },
 ];
 
 // LocalStorage key for dashboard layout
@@ -1007,6 +1021,19 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
+        {/* NPS Score Widget */}
+        {getWidget('nps-score')?.visible && (
+          <NPSScoreWidget
+            isCustomizing={isCustomizing}
+            draggedWidget={draggedWidget}
+            onDragStart={() => handleDragStart('nps-score')}
+            onDragOver={(e: React.DragEvent) => handleDragOver(e, 'nps-score')}
+            onDrop={(e: React.DragEvent) => handleDrop(e, 'nps-score')}
+            onDragEnd={handleDragEnd}
+            orgId={currentOrg.id}
+          />
+        )}
       </div>
 
       {/* Search Modal */}
@@ -1372,6 +1399,145 @@ export default function AdminDashboard() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// NPS Score Widget Component
+function NPSScoreWidget({
+  isCustomizing,
+  draggedWidget,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  orgId,
+}: {
+  isCustomizing: boolean;
+  draggedWidget: string | null;
+  onDragStart: () => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDrop: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+  orgId: string;
+}) {
+  const [surveyData, setSurveyData] = useState<{
+    npsScore: number;
+    avgRating: number;
+    responseRate: number;
+    breakdown: { promoters: number; passives: number; detractors: number; total: number };
+    recentResponses: SurveyResponse[];
+  }>({
+    npsScore: 0,
+    avgRating: 0,
+    responseRate: 0,
+    breakdown: { promoters: 0, passives: 0, detractors: 0, total: 0 },
+    recentResponses: [],
+  });
+
+  useEffect(() => {
+    const responses = getSurveyResponses(orgId);
+    setSurveyData({
+      npsScore: calculateNPS(responses),
+      avgRating: getAverageRating(responses),
+      responseRate: getResponseRate(responses),
+      breakdown: getNPSBreakdown(responses),
+      recentResponses: getRecentResponses(responses, 3),
+    });
+  }, [orgId]);
+
+  return (
+    <div
+      draggable={isCustomizing}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+      className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+        isCustomizing
+          ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+          : 'border-gray-200 dark:border-gray-700'
+      } ${draggedWidget === 'nps-score' ? 'opacity-50' : ''}`}
+    >
+      {isCustomizing && (
+        <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+          <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+            <GripVertical className="h-4 w-4" />
+            <span className="text-xs font-medium">Drag to reorder</span>
+          </div>
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-gray-900 dark:text-white">NPS Score</h3>
+        <Link
+          href="/admin/surveys"
+          className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
+        >
+          View all
+        </Link>
+      </div>
+
+      <div className="mt-4">
+        {/* NPS Score */}
+        <div className="flex items-center gap-3 mb-4">
+          <div className="flex items-center justify-center w-16 h-16 rounded-full bg-purple-100 dark:bg-purple-900/30">
+            <span className={`text-2xl font-bold ${
+              surveyData.npsScore >= 50 ? 'text-green-600' :
+              surveyData.npsScore >= 0 ? 'text-amber-600' : 'text-red-600'
+            }`}>
+              {surveyData.npsScore >= 0 ? '+' : ''}{surveyData.npsScore}
+            </span>
+          </div>
+          <div>
+            <div className="flex items-center gap-1 mb-1">
+              <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
+              <span className="font-medium text-gray-900 dark:text-white">{surveyData.avgRating.toFixed(1)}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">avg rating</span>
+            </div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              {surveyData.responseRate}% response rate ({surveyData.breakdown.total} responses)
+            </div>
+          </div>
+        </div>
+
+        {/* Breakdown */}
+        <div className="flex gap-2 text-xs mb-4">
+          <span className="px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded">
+            {surveyData.breakdown.promoters} Promoters
+          </span>
+          <span className="px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded">
+            {surveyData.breakdown.passives} Passives
+          </span>
+          <span className="px-2 py-1 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 rounded">
+            {surveyData.breakdown.detractors} Detractors
+          </span>
+        </div>
+
+        {/* Recent Feedback */}
+        {surveyData.recentResponses.length > 0 && (
+          <div className="space-y-2 border-t border-gray-100 dark:border-gray-700 pt-3">
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Recent Feedback</p>
+            {surveyData.recentResponses.slice(0, 2).map((response) => {
+              const npsCategory = response.npsScore !== null ? getNPSCategory(response.npsScore) : null;
+              return (
+                <div key={response.id} className="flex items-center gap-2">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                    npsCategory?.bgColor || 'bg-gray-100'
+                  } ${npsCategory?.color || 'text-gray-600'}`}>
+                    {response.npsScore ?? '-'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-gray-900 dark:text-gray-100 truncate">{response.guestName}</p>
+                    {response.comments && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">&quot;{response.comments}&quot;</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

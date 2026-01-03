@@ -142,6 +142,13 @@ import {
   type Meter,
   type UtilityCharge,
 } from '@/lib/data/utility-meter-store';
+import {
+  getSurveySettings,
+  updateSurveySettings,
+  type SurveySettings,
+  type SurveyQuestion,
+  type QuestionType,
+} from '@/lib/data/survey-store';
 
 // Settings tabs
 const tabs = [
@@ -181,6 +188,7 @@ const tabs = [
   { id: 'loyalty', name: 'Loyalty Program', icon: Gift },
   { id: 'referral', name: 'Referral Program', icon: Users },
   { id: 'seasons', name: 'Seasons', icon: Sun },
+  { id: 'surveys', name: 'Surveys', icon: Star },
 ];
 
 // Mock organization settings
@@ -7667,8 +7675,517 @@ export default function SettingsPage() {
               )}
             </div>
           )}
+
+          {/* Surveys Tab */}
+          {activeTab === 'surveys' && (
+            <SurveysSettingsTab />
+          )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Surveys Settings Tab Component
+function SurveysSettingsTab() {
+  const [surveySettings, setSurveySettings] = useState<SurveySettings | null>(null);
+  const [hasChanges, setHasChanges] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState<SurveyQuestion | null>(null);
+  const [showQuestionModal, setShowQuestionModal] = useState(false);
+
+  useEffect(() => {
+    const settings = getSurveySettings('demo-campground');
+    setSurveySettings(settings);
+  }, []);
+
+  if (!surveySettings) {
+    return <div className="animate-pulse">Loading...</div>;
+  }
+
+  const handleChange = <K extends keyof SurveySettings>(key: K, value: SurveySettings[K]) => {
+    setSurveySettings(prev => prev ? { ...prev, [key]: value } : prev);
+    setHasChanges(true);
+  };
+
+  const handleSave = () => {
+    if (surveySettings) {
+      updateSurveySettings('demo-campground', surveySettings);
+      setHasChanges(false);
+      toast.success('Survey settings saved');
+    }
+  };
+
+  const handleAddQuestion = () => {
+    const newQuestion: SurveyQuestion = {
+      id: `q-${Date.now()}`,
+      type: 'rating',
+      question: '',
+      description: '',
+      required: false,
+      options: [],
+      minLabel: '',
+      maxLabel: '',
+      order: surveySettings.questions.length + 1,
+      isActive: true,
+    };
+    setEditingQuestion(newQuestion);
+    setShowQuestionModal(true);
+  };
+
+  const handleSaveQuestion = (question: SurveyQuestion) => {
+    const existing = surveySettings.questions.find(q => q.id === question.id);
+    let newQuestions: SurveyQuestion[];
+    if (existing) {
+      newQuestions = surveySettings.questions.map(q => q.id === question.id ? question : q);
+    } else {
+      newQuestions = [...surveySettings.questions, question];
+    }
+    handleChange('questions', newQuestions);
+    setShowQuestionModal(false);
+    setEditingQuestion(null);
+  };
+
+  const handleDeleteQuestion = (questionId: string) => {
+    if (confirm('Delete this question?')) {
+      const newQuestions = surveySettings.questions.filter(q => q.id !== questionId);
+      handleChange('questions', newQuestions);
+      toast.success('Question deleted');
+    }
+  };
+
+  const questionTypeLabels: Record<QuestionType, string> = {
+    rating: 'Rating (1-5 Stars)',
+    nps: 'NPS (0-10 Scale)',
+    text: 'Text Response',
+    multiple_choice: 'Multiple Choice',
+    yes_no: 'Yes/No',
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Post-Stay Surveys</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Configure guest feedback collection and NPS tracking</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={surveySettings.enabled}
+              onChange={(e) => handleChange('enabled', e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+            />
+            <span className="text-sm text-gray-700 dark:text-gray-300">Enable Surveys</span>
+          </label>
+          {hasChanges && (
+            <button
+              onClick={handleSave}
+              className="flex items-center gap-2 px-4 py-2 bg-[#06251c] text-white rounded-lg hover:bg-[#06251c]/90"
+            >
+              <Save className="h-4 w-4" />
+              Save Changes
+            </button>
+          )}
+        </div>
+      </div>
+
+      {surveySettings.enabled && (
+        <div className="space-y-6">
+          {/* Send Timing */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">Send Timing</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Send Survey After Checkout
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="168"
+                    value={surveySettings.sendDelay}
+                    onChange={(e) => handleChange('sendDelay', parseInt(e.target.value) || 24)}
+                    className="w-24 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                  />
+                  <span className="text-sm text-gray-500 dark:text-gray-400">hours</span>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Typically 24-48 hours works best
+                </p>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 mb-2">
+                  <input
+                    type="checkbox"
+                    checked={surveySettings.reminderEnabled}
+                    onChange={(e) => handleChange('reminderEnabled', e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                  />
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Send Reminder</span>
+                </label>
+                {surveySettings.reminderEnabled && (
+                  <div className="flex items-center gap-2 ml-6">
+                    <input
+                      type="number"
+                      min="24"
+                      max="168"
+                      value={surveySettings.reminderDelay}
+                      onChange={(e) => handleChange('reminderDelay', parseInt(e.target.value) || 72)}
+                      className="w-24 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    />
+                    <span className="text-sm text-gray-500 dark:text-gray-400">hours after initial</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Email Content */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">Email Content</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Email Subject
+                </label>
+                <input
+                  type="text"
+                  value={surveySettings.emailSubject}
+                  onChange={(e) => handleChange('emailSubject', e.target.value)}
+                  placeholder="How was your stay at {{organizationName}}?"
+                  className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Use {'{{organizationName}}'} for your organization name
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Email Introduction
+                </label>
+                <textarea
+                  rows={3}
+                  value={surveySettings.emailIntro}
+                  onChange={(e) => handleChange('emailIntro', e.target.value)}
+                  className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Thank You Message
+                </label>
+                <textarea
+                  rows={2}
+                  value={surveySettings.thankYouMessage}
+                  onChange={(e) => handleChange('thankYouMessage', e.target.value)}
+                  className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Incentive */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">Survey Incentive</h3>
+            <label className="flex items-center gap-2 mb-4">
+              <input
+                type="checkbox"
+                checked={surveySettings.incentiveEnabled}
+                onChange={(e) => handleChange('incentiveEnabled', e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+              />
+              <span className="text-sm text-gray-700 dark:text-gray-300">Offer incentive for completing survey</span>
+            </label>
+            {surveySettings.incentiveEnabled && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 ml-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Incentive Type
+                  </label>
+                  <select
+                    value={surveySettings.incentiveType}
+                    onChange={(e) => handleChange('incentiveType', e.target.value as 'discount' | 'points' | 'none')}
+                    className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                  >
+                    <option value="discount">Discount</option>
+                    <option value="points">Loyalty Points</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Value
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {surveySettings.incentiveType === 'discount' && <span className="text-gray-500">$</span>}
+                    <input
+                      type="number"
+                      min="0"
+                      value={surveySettings.incentiveValue}
+                      onChange={(e) => handleChange('incentiveValue', parseInt(e.target.value) || 0)}
+                      className="w-24 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    />
+                    {surveySettings.incentiveType === 'points' && <span className="text-gray-500">points</span>}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Description
+                  </label>
+                  <input
+                    type="text"
+                    value={surveySettings.incentiveDescription}
+                    onChange={(e) => handleChange('incentiveDescription', e.target.value)}
+                    placeholder="e.g., $10 off your next stay"
+                    className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Questions */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Survey Questions</h3>
+              <button
+                onClick={handleAddQuestion}
+                className="flex items-center gap-2 px-3 py-1.5 text-sm bg-[#06251c] text-white rounded-lg hover:bg-[#06251c]/90"
+              >
+                <Plus className="h-4 w-4" />
+                Add Question
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {surveySettings.questions
+                .sort((a, b) => a.order - b.order)
+                .map((question) => (
+                  <div
+                    key={question.id}
+                    className={`flex items-center gap-3 p-3 border rounded-lg ${
+                      question.isActive
+                        ? 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50'
+                        : 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 opacity-60'
+                    }`}
+                  >
+                    <div className="cursor-move text-gray-400">
+                      <GripVertical className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                          {question.question || 'Untitled Question'}
+                        </span>
+                        {question.required && (
+                          <span className="text-xs text-red-500">Required</span>
+                        )}
+                        {question.type === 'nps' && (
+                          <span className="text-xs bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded">
+                            NPS
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        {questionTypeLabels[question.type]}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1">
+                        <input
+                          type="checkbox"
+                          checked={question.isActive}
+                          onChange={(e) => {
+                            const newQuestions = surveySettings.questions.map(q =>
+                              q.id === question.id ? { ...q, isActive: e.target.checked } : q
+                            );
+                            handleChange('questions', newQuestions);
+                          }}
+                          className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                        />
+                        <span className="text-xs text-gray-500 dark:text-gray-400">Active</span>
+                      </label>
+                      <button
+                        onClick={() => {
+                          setEditingQuestion(question);
+                          setShowQuestionModal(true);
+                        }}
+                        className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteQuestion(question.id)}
+                        className="p-1 text-red-400 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+
+          {/* Info Box */}
+          <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+            <div className="flex gap-3">
+              <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800 dark:text-blue-300">
+                <p className="font-medium mb-1">Post-Stay Surveys & NPS Tracking</p>
+                <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                  <li>• Surveys are automatically sent after guests check out</li>
+                  <li>• NPS (Net Promoter Score) is calculated from 0-10 scale questions</li>
+                  <li>• View responses and analytics in the Surveys section under Reports</li>
+                  <li>• Responses are linked to bookings and guest profiles</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Question Edit Modal */}
+      {showQuestionModal && editingQuestion && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg w-full max-w-lg p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                {editingQuestion.order > surveySettings.questions.length ? 'Add Question' : 'Edit Question'}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowQuestionModal(false);
+                  setEditingQuestion(null);
+                }}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Question Type
+                </label>
+                <select
+                  value={editingQuestion.type}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, type: e.target.value as QuestionType })}
+                  className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                >
+                  <option value="rating">Rating (1-5 Stars)</option>
+                  <option value="nps">NPS (0-10 Scale)</option>
+                  <option value="text">Text Response</option>
+                  <option value="multiple_choice">Multiple Choice</option>
+                  <option value="yes_no">Yes/No</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Question Text
+                </label>
+                <input
+                  type="text"
+                  value={editingQuestion.question}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, question: e.target.value })}
+                  placeholder="Enter your question..."
+                  className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Description (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editingQuestion.description || ''}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, description: e.target.value })}
+                  placeholder="Help text shown below the question"
+                  className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                />
+              </div>
+
+              {(editingQuestion.type === 'rating' || editingQuestion.type === 'nps') && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Min Label
+                    </label>
+                    <input
+                      type="text"
+                      value={editingQuestion.minLabel || ''}
+                      onChange={(e) => setEditingQuestion({ ...editingQuestion, minLabel: e.target.value })}
+                      placeholder="e.g., Poor"
+                      className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Max Label
+                    </label>
+                    <input
+                      type="text"
+                      value={editingQuestion.maxLabel || ''}
+                      onChange={(e) => setEditingQuestion({ ...editingQuestion, maxLabel: e.target.value })}
+                      placeholder="e.g., Excellent"
+                      className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {editingQuestion.type === 'multiple_choice' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Options (one per line)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={(editingQuestion.options || []).join('\n')}
+                    onChange={(e) => setEditingQuestion({ ...editingQuestion, options: e.target.value.split('\n').filter(Boolean) })}
+                    placeholder="Option 1&#10;Option 2&#10;Option 3"
+                    className="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                  />
+                </div>
+              )}
+
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={editingQuestion.required}
+                  onChange={(e) => setEditingQuestion({ ...editingQuestion, required: e.target.checked })}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <span className="text-sm text-gray-700 dark:text-gray-300">Required question</span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => {
+                  setShowQuestionModal(false);
+                  setEditingQuestion(null);
+                }}
+                className="px-4 py-2 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleSaveQuestion(editingQuestion)}
+                disabled={!editingQuestion.question}
+                className="px-4 py-2 bg-[#06251c] text-white rounded-lg hover:bg-[#06251c]/90 disabled:opacity-50"
+              >
+                Save Question
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

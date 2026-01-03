@@ -31,6 +31,7 @@ import {
   Moon,
   AlertTriangle,
   Waves,
+  Radio,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { OrgSettingsProvider } from '@/lib/context/org-settings';
@@ -72,6 +73,7 @@ const navigation = [
   { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
   { name: 'Reviews', href: '/admin/reviews', icon: Star },
   { name: 'Surveys', href: '/admin/surveys', icon: Star },
+  { name: 'Emergency', href: '/admin/communications/emergency', icon: Radio },
   { name: 'Guests', href: '/admin/guests', icon: Users },
   { name: 'Settings', href: '/admin/settings', icon: Settings, requiresAdmin: true },
   { name: 'Help', href: '/admin/help', icon: HelpCircle },

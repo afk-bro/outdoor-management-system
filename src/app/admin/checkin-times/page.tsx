@@ -3,23 +3,18 @@
 import { useState, useEffect } from 'react';
 import {
   Clock,
-  Calendar,
   Check,
   X,
-  AlertCircle,
   Search,
-  Filter,
   Settings,
   Sun,
   Moon,
   DollarSign,
-  Users,
   TrendingUp,
   ArrowUpRight,
   ArrowDownLeft,
   Plus,
   Trash2,
-  Edit2,
   Save,
   Info,
 } from 'lucide-react';
