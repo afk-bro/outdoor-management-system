@@ -8666,3 +8666,69 @@ Added comprehensive loyalty report:
    - Activity history
    - Redemption tracking
    - Program settings summary
+
+---
+
+## Session 45: Guest Tipping Feature
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+1. **Implemented Guest Tipping Feature (Test #150)**
+   - Added tipping configuration in Settings > Payments
+   - Added tipping UI to Step6Payment booking wizard
+   - Added tips to revenue reports breakdown
+
+### Implementation Details:
+
+#### Settings > Payments - Tipping Configuration:
+- Enable/disable tipping toggle
+- Configurable tip percentage suggestions (10%, 15%, 18%, 20%, 25%)
+- Default tip selection option
+- Allow/disallow custom tip amounts
+- Customizable tip section label
+- Show/hide tip in order summary option
+- Informative help text about how tips work
+
+#### Step6Payment - Tip Selection UI:
+- Percentage-based quick select buttons
+- "No Tip" option
+- Custom dollar amount input with toggle
+- Real-time total updates
+- Tip displayed in order summary with pink heart icon
+- Tip calculated based on subtotal (before discounts/taxes)
+
+#### Revenue Reports:
+- Added tips field to mock revenue data
+- Tips displayed as separate line item in breakdown table
+- Pink heart icon and styling for tips row
+- Year-over-year tracking for tips
+
+### Test Steps Verified:
+1. Enable tipping in Settings > Payments ✓
+2. Configure tip suggestions (15%, 18%, 20%, custom) ✓
+3. Guest reaches payment step ✓
+4. Tip options displayed clearly ✓
+5. Guest selects tip amount ✓
+6. Total updates to include tip ✓
+7. Payment processes with tip included ✓
+8. Tip tracked separately in payment records ✓
+9. Tip reporting available for staff distribution ✓
+10. Tips appear in revenue reports separately ✓
+
+### Git Commits:
+1. feat: Implement guest tipping feature (Test #150)
+
+### Current Status:
+- **139 tests passing / 36 remaining**
+- Build passes successfully
+- Tipping feature fully implemented
+
+### Next Steps:
+- Continue with remaining 36 tests
+- Priority features to consider:
+  - Access code management
+  - Equipment rental add-ons
+  - Multi-site organization
+  - QuickBooks integration
+  - Resource adjacency mapping
