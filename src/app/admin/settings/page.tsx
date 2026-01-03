@@ -160,6 +160,7 @@ const tabs = [
   { id: 'pets', name: 'Pets', icon: Dog },
   { id: 'vehicles', name: 'Vehicles', icon: Car },
   { id: 'emergency-contacts', name: 'Emergency Contacts', icon: HeartPulse },
+  { id: 'safety', name: 'Safety Compliance', icon: Shield, isLink: true, href: '/admin/settings/safety' },
   { id: 'guest-preferences', name: 'Guest Preferences', icon: Sliders },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'languages', name: 'Languages', icon: Languages },
