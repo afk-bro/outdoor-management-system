@@ -35,7 +35,16 @@ import {
   type PreferencesSettings,
   type GuestPreference,
 } from '@/lib/data/guest-preferences-store';
+import {
+  getLoyaltyAccount,
+  getLoyaltySettings,
+  getTierById,
+  type LoyaltyAccount,
+  type LoyaltyProgramSettings,
+  type LoyaltyTier,
+} from '@/lib/data/loyalty-program-store';
 import Link from 'next/link';
+import { Gift, Award, Crown, Star, TrendingUp } from 'lucide-react';
 
 export default function GuestDashboardPage() {
   const params = useParams();
@@ -54,6 +63,9 @@ export default function GuestDashboardPage() {
   const [isEditingPreferences, setIsEditingPreferences] = useState(false);
   const [editablePreferences, setEditablePreferences] = useState<Record<string, boolean>>({});
   const [savingPreferences, setSavingPreferences] = useState(false);
+  const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccount | null>(null);
+  const [loyaltySettings, setLoyaltySettingsState] = useState<LoyaltyProgramSettings | null>(null);
+  const [currentTier, setCurrentTier] = useState<LoyaltyTier | null>(null);
 
   useEffect(() => {
     const org = getOrganizationBySlug(slug);
@@ -91,6 +103,18 @@ export default function GuestDashboardPage() {
           prefMap[p.optionId] = !!p.value;
         });
         setEditablePreferences(prefMap);
+      }
+    }
+
+    // Get loyalty program data
+    const loyaltySettingsData = getLoyaltySettings(slug);
+    setLoyaltySettingsState(loyaltySettingsData);
+    if (loyaltySettingsData?.enabled) {
+      const account = getLoyaltyAccount(guestSession.email, slug);
+      if (account) {
+        setLoyaltyAccount(account);
+        const tier = getTierById(slug, account.currentTierId);
+        setCurrentTier(tier);
       }
     }
 
@@ -405,6 +429,159 @@ export default function GuestDashboardPage() {
             </div>
           )}
         </section>
+
+        {/* Loyalty Program Card */}
+        {loyaltySettings?.enabled && loyaltyAccount && (
+          <section className="mt-8">
+            <div className="flex items-center gap-2 mb-4">
+              <Gift className="h-5 w-5 text-gray-400" />
+              <h2 className="text-lg font-semibold text-gray-900">Loyalty Rewards</h2>
+            </div>
+
+            <div
+              className="rounded-xl border-2 overflow-hidden"
+              style={{ borderColor: currentTier?.color || config.primaryColor }}
+            >
+              {/* Tier Header */}
+              <div
+                className="px-6 py-4 text-white"
+                style={{ background: `linear-gradient(135deg, ${currentTier?.color || config.primaryColor}, ${config.primaryColor})` }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
+                      {currentTier?.icon === 'Crown' ? <Crown className="h-6 w-6" /> :
+                       currentTier?.icon === 'Award' ? <Award className="h-6 w-6" /> :
+                       <Star className="h-6 w-6" />}
+                    </div>
+                    <div>
+                      <p className="text-sm text-white/80">Current Tier</p>
+                      <p className="text-xl font-bold">{currentTier?.name || 'Member'}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-white/80">Points Balance</p>
+                    <p className="text-3xl font-bold">{loyaltyAccount.currentPoints.toLocaleString()}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Points Info */}
+              <div className="bg-white p-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-gray-900">
+                      {loyaltyAccount.lifetimePoints.toLocaleString()}
+                    </p>
+                    <p className="text-sm text-gray-500">Lifetime Points</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-gray-900">
+                      ${(loyaltyAccount.currentPoints / loyaltySettings.redemptionRate).toFixed(2)}
+                    </p>
+                    <p className="text-sm text-gray-500">Reward Value</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-gray-900">
+                      {loyaltySettings.pointsPerDollar}x
+                    </p>
+                    <p className="text-sm text-gray-500">Points per $1</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold" style={{ color: currentTier?.color || config.primaryColor }}>
+                      {currentTier?.pointsMultiplier || 1}x
+                    </p>
+                    <p className="text-sm text-gray-500">Tier Bonus</p>
+                  </div>
+                </div>
+
+                {/* Tier Progress */}
+                {currentTier && loyaltySettings.tierSystem.length > 1 && (() => {
+                  const currentTierIndex = loyaltySettings.tierSystem.findIndex(t => t.id === currentTier.id);
+                  const nextTier = loyaltySettings.tierSystem[currentTierIndex + 1];
+                  if (!nextTier) return null;
+
+                  const pointsToNextTier = nextTier.minPoints - loyaltyAccount.lifetimePoints;
+                  const progress = Math.min(100, ((loyaltyAccount.lifetimePoints - currentTier.minPoints) / (nextTier.minPoints - currentTier.minPoints)) * 100);
+
+                  return (
+                    <div className="mt-6 pt-4 border-t border-gray-100">
+                      <div className="flex items-center justify-between text-sm mb-2">
+                        <span className="font-medium text-gray-700">Progress to {nextTier.name}</span>
+                        <span className="text-gray-500">{pointsToNextTier.toLocaleString()} points to go</span>
+                      </div>
+                      <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${progress}%`,
+                            backgroundColor: nextTier.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Tier Perks */}
+                {currentTier && currentTier.perks.length > 0 && (
+                  <div className="mt-6 pt-4 border-t border-gray-100">
+                    <p className="text-sm font-medium text-gray-700 mb-2">Your Tier Benefits</p>
+                    <div className="flex flex-wrap gap-2">
+                      {currentTier.perks.map((perk, i) => (
+                        <span
+                          key={i}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700"
+                        >
+                          <TrendingUp className="h-3 w-3" />
+                          {perk}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Recent Activity */}
+                {loyaltyAccount.pointsHistory.length > 0 && (
+                  <div className="mt-6 pt-4 border-t border-gray-100">
+                    <p className="text-sm font-medium text-gray-700 mb-3">Recent Activity</p>
+                    <div className="space-y-2">
+                      {loyaltyAccount.pointsHistory.slice(-5).reverse().map((tx) => (
+                        <div key={tx.id} className="flex items-center justify-between text-sm">
+                          <span className="text-gray-600">{tx.description}</span>
+                          <span className={`font-medium ${tx.points > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {tx.points > 0 ? '+' : ''}{tx.points.toLocaleString()} pts
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Redeem CTA */}
+                {loyaltyAccount.currentPoints >= loyaltySettings.minimumRedemption && (
+                  <div className="mt-6 pt-4 border-t border-gray-100">
+                    <div className="flex items-center justify-between bg-gradient-to-r from-amber-50 to-orange-50 rounded-lg p-4">
+                      <div>
+                        <p className="font-medium text-amber-900">Ready to redeem!</p>
+                        <p className="text-sm text-amber-700">
+                          You have enough points for a ${(loyaltyAccount.currentPoints / loyaltySettings.redemptionRate).toFixed(2)} discount
+                        </p>
+                      </div>
+                      <Link
+                        href={`/org/${slug}/book`}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
+                        style={{ backgroundColor: config.primaryColor }}
+                      >
+                        Book & Redeem
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Waitlist Status Section */}
         {waitlistEntries.length > 0 && (

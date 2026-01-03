@@ -75,10 +75,23 @@ import {
   HeartPulse,
   Heart,
   Sliders,
+  Gift,
+  Award,
+  Crown,
+  TrendingUp,
+  Percent,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
 import { useUserRole } from '@/lib/hooks/useUserRole';
+import {
+  getLoyaltySettings,
+  saveLoyaltySettings,
+  getLoyaltyStats,
+  type LoyaltyProgramSettings,
+  type BonusPromotion,
+  type LoyaltyTier,
+} from '@/lib/data/loyalty-program-store';
 
 // Settings tabs
 const tabs = [
@@ -112,6 +125,7 @@ const tabs = [
   { id: 'privacy', name: 'Privacy', icon: Shield },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
   { id: 'gift-cards', name: 'Gift Cards', icon: CreditCard },
+  { id: 'loyalty', name: 'Loyalty Program', icon: Gift },
   { id: 'seasons', name: 'Seasons', icon: Sun },
 ];
 
@@ -1996,6 +2010,11 @@ export default function SettingsPage() {
           {/* Guest Preferences Tab */}
           {activeTab === 'guest-preferences' && (
             <GuestPreferencesSettingsTab />
+          )}
+
+          {/* Loyalty Program Tab */}
+          {activeTab === 'loyalty' && (
+            <LoyaltyProgramTab />
           )}
 
           {/* Labels Tab */}
@@ -9655,6 +9674,941 @@ function GuestPreferencesSettingsTab() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// Loyalty Program Settings Tab Component
+function LoyaltyProgramTab() {
+  const [loyaltySettings, setLoyaltySettings] = useState<LoyaltyProgramSettings | null>(null);
+  const [stats, setStats] = useState<ReturnType<typeof getLoyaltyStats> | null>(null);
+  const [showAddPromotion, setShowAddPromotion] = useState(false);
+  const [showAddTier, setShowAddTier] = useState(false);
+  const [editingPromotion, setEditingPromotion] = useState<BonusPromotion | null>(null);
+  const [editingTier, setEditingTier] = useState<LoyaltyTier | null>(null);
+
+  useEffect(() => {
+    const settings = getLoyaltySettings('demo-campground');
+    setLoyaltySettings(settings);
+    const statsData = getLoyaltyStats('demo-campground');
+    setStats(statsData);
+  }, []);
+
+  const handleSave = () => {
+    if (loyaltySettings) {
+      saveLoyaltySettings('demo-campground', loyaltySettings);
+      toast.success('Loyalty program settings saved');
+    }
+  };
+
+  const updateSettings = (updates: Partial<LoyaltyProgramSettings>) => {
+    if (loyaltySettings) {
+      setLoyaltySettings({ ...loyaltySettings, ...updates });
+    }
+  };
+
+  const addPromotion = (promo: Omit<BonusPromotion, 'id'>) => {
+    if (loyaltySettings) {
+      const newPromo: BonusPromotion = {
+        ...promo,
+        id: `bonus-${Date.now()}`,
+      };
+      updateSettings({
+        bonusPromotions: [...loyaltySettings.bonusPromotions, newPromo],
+      });
+      setShowAddPromotion(false);
+    }
+  };
+
+  const updatePromotion = (promo: BonusPromotion) => {
+    if (loyaltySettings) {
+      updateSettings({
+        bonusPromotions: loyaltySettings.bonusPromotions.map(p =>
+          p.id === promo.id ? promo : p
+        ),
+      });
+      setEditingPromotion(null);
+    }
+  };
+
+  const deletePromotion = (id: string) => {
+    if (loyaltySettings) {
+      updateSettings({
+        bonusPromotions: loyaltySettings.bonusPromotions.filter(p => p.id !== id),
+      });
+    }
+  };
+
+  const addTier = (tier: Omit<LoyaltyTier, 'id'>) => {
+    if (loyaltySettings) {
+      const newTier: LoyaltyTier = {
+        ...tier,
+        id: `tier-${Date.now()}`,
+      };
+      const updatedTiers = [...loyaltySettings.tierSystem, newTier].sort(
+        (a, b) => a.minPoints - b.minPoints
+      );
+      updateSettings({ tierSystem: updatedTiers });
+      setShowAddTier(false);
+    }
+  };
+
+  const updateTier = (tier: LoyaltyTier) => {
+    if (loyaltySettings) {
+      const updatedTiers = loyaltySettings.tierSystem
+        .map(t => (t.id === tier.id ? tier : t))
+        .sort((a, b) => a.minPoints - b.minPoints);
+      updateSettings({ tierSystem: updatedTiers });
+      setEditingTier(null);
+    }
+  };
+
+  const deleteTier = (id: string) => {
+    if (loyaltySettings) {
+      updateSettings({
+        tierSystem: loyaltySettings.tierSystem.filter(t => t.id !== id),
+      });
+    }
+  };
+
+  if (!loyaltySettings) {
+    return <div className="p-4">Loading...</div>;
+  }
+
+  return (
+    <>
+      {/* Header with Stats */}
+      <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl p-4 text-white">
+          <div className="flex items-center gap-2 mb-1">
+            <Users className="h-5 w-5" />
+            <span className="text-sm font-medium opacity-90">Total Members</span>
+          </div>
+          <div className="text-2xl font-bold">{stats?.totalMembers || 0}</div>
+        </div>
+        <div className="bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl p-4 text-white">
+          <div className="flex items-center gap-2 mb-1">
+            <TrendingUp className="h-5 w-5" />
+            <span className="text-sm font-medium opacity-90">Points Awarded</span>
+          </div>
+          <div className="text-2xl font-bold">{(stats?.totalPointsAwarded || 0).toLocaleString()}</div>
+        </div>
+        <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-xl p-4 text-white">
+          <div className="flex items-center gap-2 mb-1">
+            <Gift className="h-5 w-5" />
+            <span className="text-sm font-medium opacity-90">Points Redeemed</span>
+          </div>
+          <div className="text-2xl font-bold">{(stats?.totalPointsRedeemed || 0).toLocaleString()}</div>
+        </div>
+        <div className="bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl p-4 text-white">
+          <div className="flex items-center gap-2 mb-1">
+            <Percent className="h-5 w-5" />
+            <span className="text-sm font-medium opacity-90">Redemption Rate</span>
+          </div>
+          <div className="text-2xl font-bold">{(stats?.redemptionRate || 0).toFixed(1)}%</div>
+        </div>
+      </div>
+
+      {/* Enable/Disable Toggle */}
+      <div className="rounded-lg border border-gray-200 p-4 mb-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-medium text-gray-900">Enable Loyalty Program</h3>
+            <p className="text-sm text-gray-500">
+              Award points to guests for bookings and allow redemption for discounts
+            </p>
+          </div>
+          <button
+            onClick={() => updateSettings({ enabled: !loyaltySettings.enabled })}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+              loyaltySettings.enabled ? 'bg-green-600' : 'bg-gray-200'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                loyaltySettings.enabled ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {loyaltySettings.enabled && (
+        <>
+          {/* Points Configuration */}
+          <div className="rounded-lg border border-gray-200 p-4 mb-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Star className="h-5 w-5 text-amber-500" />
+              Points Configuration
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Points per Dollar Spent
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={loyaltySettings.pointsPerDollar}
+                    onChange={(e) => updateSettings({ pointsPerDollar: parseInt(e.target.value) || 10 })}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points per $1</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Redemption Rate
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000"
+                    value={loyaltySettings.redemptionRate}
+                    onChange={(e) => updateSettings({ redemptionRate: parseInt(e.target.value) || 100 })}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points = $1 discount</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Minimum Redemption
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={loyaltySettings.minimumRedemption}
+                    onChange={(e) => updateSettings({ minimumRedemption: parseInt(e.target.value) || 0 })}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points (${(loyaltySettings.minimumRedemption / loyaltySettings.redemptionRate).toFixed(2)} value)</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Maximum Redemption per Transaction
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={loyaltySettings.maximumRedemption || ''}
+                    onChange={(e) => updateSettings({ maximumRedemption: e.target.value ? parseInt(e.target.value) : null })}
+                    placeholder="No limit"
+                    className="w-32 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points (leave empty for no limit)</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Points Expiration
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={loyaltySettings.pointsExpirationMonths || ''}
+                    onChange={(e) => updateSettings({ pointsExpirationMonths: e.target.value ? parseInt(e.target.value) : null })}
+                    placeholder="Never"
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">months (leave empty for never)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bonus Points */}
+          <div className="rounded-lg border border-gray-200 p-4 mb-6">
+            <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-purple-500" />
+              Bonus Points
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Welcome Bonus
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={loyaltySettings.welcomeBonus}
+                    onChange={(e) => updateSettings({ welcomeBonus: parseInt(e.target.value) || 0 })}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points for new members</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Birthday Bonus
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={loyaltySettings.birthdayBonus}
+                    onChange={(e) => updateSettings({ birthdayBonus: parseInt(e.target.value) || 0 })}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points on birthday</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Review Bonus
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    value={loyaltySettings.reviewBonus}
+                    onChange={(e) => updateSettings({ reviewBonus: parseInt(e.target.value) || 0 })}
+                    className="w-24 rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+                  />
+                  <span className="text-sm text-gray-500">points per review</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bonus Promotions */}
+          <div className="rounded-lg border border-gray-200 p-4 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium text-gray-900 flex items-center gap-2">
+                <Zap className="h-5 w-5 text-yellow-500" />
+                Bonus Promotions
+              </h3>
+              <button
+                onClick={() => setShowAddPromotion(true)}
+                className="flex items-center gap-2 rounded-lg bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 transition-colors"
+              >
+                <Plus className="h-4 w-4" />
+                Add Promotion
+              </button>
+            </div>
+
+            {loyaltySettings.bonusPromotions.length === 0 ? (
+              <p className="text-sm text-gray-500 text-center py-4">
+                No bonus promotions configured. Add promotions to offer multiplied points.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {loyaltySettings.bonusPromotions.map((promo) => (
+                  <div
+                    key={promo.id}
+                    className={`rounded-lg border p-3 ${promo.isActive ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-gray-900">{promo.name}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                            promo.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'
+                          }`}>
+                            {promo.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">
+                            {promo.multiplier}x Points
+                          </span>
+                        </div>
+                        <div className="text-sm text-gray-500 mt-1">
+                          {promo.daysOfWeek
+                            ? `Days: ${promo.daysOfWeek.map(d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}`
+                            : 'All days'}
+                          {promo.startDate && ` | ${promo.startDate} - ${promo.endDate || 'ongoing'}`}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setEditingPromotion(promo)}
+                          className="p-1.5 text-gray-400 hover:text-gray-600"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => deletePromotion(promo.id)}
+                          className="p-1.5 text-gray-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Tier System */}
+          <div className="rounded-lg border border-gray-200 p-4 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium text-gray-900 flex items-center gap-2">
+                <Crown className="h-5 w-5 text-amber-500" />
+                Loyalty Tiers
+              </h3>
+              <button
+                onClick={() => setShowAddTier(true)}
+                className="flex items-center gap-2 rounded-lg bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 transition-colors"
+              >
+                <Plus className="h-4 w-4" />
+                Add Tier
+              </button>
+            </div>
+
+            {loyaltySettings.tierSystem.length === 0 ? (
+              <p className="text-sm text-gray-500 text-center py-4">
+                No tiers configured. Add tiers to reward loyal guests.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {loyaltySettings.tierSystem.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className="rounded-lg border-2 p-4"
+                    style={{ borderColor: tier.color }}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="w-8 h-8 rounded-full flex items-center justify-center"
+                          style={{ backgroundColor: tier.color + '20', color: tier.color }}
+                        >
+                          {tier.icon === 'Crown' ? <Crown className="h-4 w-4" /> :
+                           tier.icon === 'Award' ? <Award className="h-4 w-4" /> :
+                           tier.icon === 'Mountain' ? <Mountain className="h-4 w-4" /> :
+                           <Star className="h-4 w-4" />}
+                        </div>
+                        <span className="font-semibold text-gray-900">{tier.name}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setEditingTier(tier)}
+                          className="p-1 text-gray-400 hover:text-gray-600"
+                        >
+                          <Edit2 className="h-3 w-3" />
+                        </button>
+                        <button
+                          onClick={() => deleteTier(tier.id)}
+                          className="p-1 text-gray-400 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="text-sm text-gray-500 mb-2">
+                      {tier.minPoints.toLocaleString()}+ lifetime points
+                    </div>
+                    <div className="text-sm font-medium mb-2" style={{ color: tier.color }}>
+                      {tier.pointsMultiplier}x Points Earning
+                    </div>
+                    <ul className="text-xs text-gray-600 space-y-1">
+                      {tier.perks.slice(0, 3).map((perk, i) => (
+                        <li key={i} className="flex items-start gap-1">
+                          <Check className="h-3 w-3 text-green-500 flex-shrink-0 mt-0.5" />
+                          {perk}
+                        </li>
+                      ))}
+                      {tier.perks.length > 3 && (
+                        <li className="text-gray-400">+{tier.perks.length - 3} more perks</li>
+                      )}
+                    </ul>
+                    {stats?.membersByTier[tier.name] !== undefined && (
+                      <div className="mt-3 pt-2 border-t border-gray-100 text-xs text-gray-500">
+                        {stats.membersByTier[tier.name]} members
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Top Earners */}
+          {stats && stats.topEarners.length > 0 && (
+            <div className="rounded-lg border border-gray-200 p-4 mb-6">
+              <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+                <Award className="h-5 w-5 text-amber-500" />
+                Top Loyalty Members
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="min-w-full">
+                  <thead>
+                    <tr className="text-left text-sm text-gray-500">
+                      <th className="pb-2">Rank</th>
+                      <th className="pb-2">Member</th>
+                      <th className="pb-2">Tier</th>
+                      <th className="pb-2 text-right">Lifetime Points</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-sm">
+                    {stats.topEarners.slice(0, 5).map((earner, i) => (
+                      <tr key={earner.email} className="border-t border-gray-100">
+                        <td className="py-2">
+                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-medium ${
+                            i === 0 ? 'bg-amber-100 text-amber-700' :
+                            i === 1 ? 'bg-gray-200 text-gray-700' :
+                            i === 2 ? 'bg-orange-100 text-orange-700' :
+                            'bg-gray-100 text-gray-600'
+                          }`}>
+                            {i + 1}
+                          </span>
+                        </td>
+                        <td className="py-2 font-medium text-gray-900">{earner.email}</td>
+                        <td className="py-2">{earner.tier}</td>
+                        <td className="py-2 text-right font-medium">{earner.points.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Info Box */}
+          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4 mb-6">
+            <div className="flex items-start gap-3">
+              <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium">How Loyalty Points Work</p>
+                <ul className="mt-2 space-y-1 list-disc list-inside text-blue-700">
+                  <li>Guests earn points on every paid booking based on the total amount</li>
+                  <li>Points can be redeemed for discounts during checkout</li>
+                  <li>Tier status is based on lifetime points earned (not current balance)</li>
+                  <li>Higher tiers earn bonus points on every transaction</li>
+                  <li>Bonus promotions can offer multiplied points during special periods</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Links */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-gray-900">Loyalty Program Report</h3>
+                <p className="text-sm text-gray-500">
+                  View detailed analytics and member activity
+                </p>
+              </div>
+              <Link
+                href="/admin/reports?type=loyalty"
+                className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <ExternalLink className="h-4 w-4" />
+                View Report
+              </Link>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Save Button */}
+      <div className="mt-6 flex justify-end">
+        <button
+          onClick={handleSave}
+          className="flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-green-700 transition-colors"
+        >
+          <Save className="h-4 w-4" />
+          Save Changes
+        </button>
+      </div>
+
+      {/* Add Promotion Modal */}
+      {showAddPromotion && (
+        <PromotionModal
+          onClose={() => setShowAddPromotion(false)}
+          onSave={addPromotion}
+        />
+      )}
+
+      {/* Edit Promotion Modal */}
+      {editingPromotion && (
+        <PromotionModal
+          promotion={editingPromotion}
+          onClose={() => setEditingPromotion(null)}
+          onSave={updatePromotion}
+        />
+      )}
+
+      {/* Add Tier Modal */}
+      {showAddTier && (
+        <TierModal
+          onClose={() => setShowAddTier(false)}
+          onSave={addTier}
+        />
+      )}
+
+      {/* Edit Tier Modal */}
+      {editingTier && (
+        <TierModal
+          tier={editingTier}
+          onClose={() => setEditingTier(null)}
+          onSave={updateTier}
+        />
+      )}
+    </>
+  );
+}
+
+// Promotion Modal Component
+function PromotionModal({
+  promotion,
+  onClose,
+  onSave,
+}: {
+  promotion?: BonusPromotion;
+  onClose: () => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onSave: (promo: any) => void;
+}) {
+  const [name, setName] = useState(promotion?.name || '');
+  const [multiplier, setMultiplier] = useState(promotion?.multiplier || 2);
+  const [daysOfWeek, setDaysOfWeek] = useState<number[] | null>(promotion?.daysOfWeek || null);
+  const [startDate, setStartDate] = useState(promotion?.startDate || '');
+  const [endDate, setEndDate] = useState(promotion?.endDate || '');
+  const [isActive, setIsActive] = useState(promotion?.isActive ?? true);
+
+  const handleSave = () => {
+    const promoData = {
+      ...(promotion ? { id: promotion.id } : {}),
+      name,
+      multiplier,
+      daysOfWeek,
+      startDate: startDate || null,
+      endDate: endDate || null,
+      applicableResourceTypes: null,
+      isActive,
+    };
+    onSave(promoData as BonusPromotion);
+  };
+
+  const toggleDay = (day: number) => {
+    if (daysOfWeek === null) {
+      setDaysOfWeek([day]);
+    } else if (daysOfWeek.includes(day)) {
+      const newDays = daysOfWeek.filter(d => d !== day);
+      setDaysOfWeek(newDays.length === 0 ? null : newDays);
+    } else {
+      setDaysOfWeek([...daysOfWeek, day].sort());
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-900">
+            {promotion ? 'Edit Promotion' : 'Add Bonus Promotion'}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Summer Double Points"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Points Multiplier: {multiplier}x
+            </label>
+            <input
+              type="range"
+              min="1.5"
+              max="5"
+              step="0.5"
+              value={multiplier}
+              onChange={(e) => setMultiplier(parseFloat(e.target.value))}
+              className="w-full"
+            />
+            <div className="flex justify-between text-xs text-gray-500">
+              <span>1.5x</span>
+              <span>5x</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Days of Week (leave empty for all days)
+            </label>
+            <div className="flex gap-1">
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
+                <button
+                  key={i}
+                  onClick={() => toggleDay(i)}
+                  className={`w-9 h-9 rounded-lg text-sm font-medium transition-colors ${
+                    daysOfWeek?.includes(i)
+                      ? 'bg-green-600 text-white'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {day}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-gray-700">Active</span>
+            <button
+              onClick={() => setIsActive(!isActive)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                isActive ? 'bg-green-600' : 'bg-gray-200'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  isActive ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-6">
+          <button
+            onClick={onClose}
+            className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!name}
+            className="flex-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:bg-gray-300"
+          >
+            {promotion ? 'Update' : 'Add'} Promotion
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Tier Modal Component
+function TierModal({
+  tier,
+  onClose,
+  onSave,
+}: {
+  tier?: LoyaltyTier;
+  onClose: () => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onSave: (tier: any) => void;
+}) {
+  const [name, setName] = useState(tier?.name || '');
+  const [minPoints, setMinPoints] = useState(tier?.minPoints || 0);
+  const [pointsMultiplier, setPointsMultiplier] = useState(tier?.pointsMultiplier || 1);
+  const [perks, setPerks] = useState<string[]>(tier?.perks || ['']);
+  const [color, setColor] = useState(tier?.color || '#6366f1');
+  const [icon, setIcon] = useState(tier?.icon || 'Star');
+
+  const handleSave = () => {
+    const tierData = {
+      ...(tier ? { id: tier.id } : {}),
+      name,
+      minPoints,
+      pointsMultiplier,
+      perks: perks.filter(p => p.trim()),
+      color,
+      icon,
+    };
+    onSave(tierData as LoyaltyTier);
+  };
+
+  const addPerk = () => {
+    setPerks([...perks, '']);
+  };
+
+  const updatePerk = (index: number, value: string) => {
+    const newPerks = [...perks];
+    newPerks[index] = value;
+    setPerks(newPerks);
+  };
+
+  const removePerk = (index: number) => {
+    setPerks(perks.filter((_, i) => i !== index));
+  };
+
+  const colors = ['#CD7F32', '#C0C0C0', '#FFD700', '#E5E4E2', '#6366f1', '#22c55e', '#ef4444'];
+  const icons = ['Star', 'Compass', 'Mountain', 'Award', 'Crown'];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-900">
+            {tier ? 'Edit Tier' : 'Add Loyalty Tier'}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Tier Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Gold Member"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Minimum Lifetime Points
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={minPoints}
+              onChange={(e) => setMinPoints(parseInt(e.target.value) || 0)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-green-500 focus:ring-green-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Points Multiplier: {pointsMultiplier}x
+            </label>
+            <input
+              type="range"
+              min="1"
+              max="3"
+              step="0.25"
+              value={pointsMultiplier}
+              onChange={(e) => setPointsMultiplier(parseFloat(e.target.value))}
+              className="w-full"
+            />
+            <div className="flex justify-between text-xs text-gray-500">
+              <span>1x (base)</span>
+              <span>3x</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Color</label>
+            <div className="flex gap-2">
+              {colors.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setColor(c)}
+                  className={`w-8 h-8 rounded-full border-2 ${color === c ? 'border-gray-900' : 'border-transparent'}`}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Icon</label>
+            <div className="flex gap-2">
+              {icons.map((i) => (
+                <button
+                  key={i}
+                  onClick={() => setIcon(i)}
+                  className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    icon === i ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  {i === 'Crown' ? <Crown className="h-5 w-5" /> :
+                   i === 'Award' ? <Award className="h-5 w-5" /> :
+                   i === 'Mountain' ? <Mountain className="h-5 w-5" /> :
+                   i === 'Compass' ? <Gift className="h-5 w-5" /> :
+                   <Star className="h-5 w-5" />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Perks</label>
+            <div className="space-y-2">
+              {perks.map((perk, i) => (
+                <div key={i} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={perk}
+                    onChange={(e) => updatePerk(i, e.target.value)}
+                    placeholder="e.g., Free early check-in"
+                    className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:ring-green-500"
+                  />
+                  <button
+                    onClick={() => removePerk(i)}
+                    className="p-2 text-gray-400 hover:text-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={addPerk}
+                className="flex items-center gap-1 text-sm text-green-600 hover:text-green-700"
+              >
+                <Plus className="h-4 w-4" />
+                Add Perk
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-6">
+          <button
+            onClick={onClose}
+            className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={!name}
+            className="flex-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:bg-gray-300"
+          >
+            {tier ? 'Update' : 'Add'} Tier
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
