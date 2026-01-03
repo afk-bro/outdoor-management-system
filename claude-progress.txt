@@ -6684,3 +6684,73 @@ Added webhook settings to initialSettings:
 - Test webhook generates mock successful delivery
 - Retry button simulates successful retry with incremented count
 - Logs capped at 100 entries
+
+---
+
+## Session 28: Test #113 - Custom Report Builder
+
+### Test Description:
+Custom report builder with saved report definitions
+
+### Implementation Summary:
+
+#### 1. New Custom Reports Page
+- Created /admin/reports/custom/page.tsx
+- Full report builder with complete feature set
+
+#### 2. Report Builder Features
+- Report name and description inputs
+- Data source selection (bookings, resources, payments, guests)
+- Dynamic field selection based on data source
+- Each data source has specific available fields:
+  - Bookings: confirmationNumber, guestName, guestEmail, resourceName, resourceType, dates, status, payment info
+  - Resources: name, type, status, maxGuests, basePrice
+  - Payments: transactionId, amount, type, status, dates
+  - Guests: name, email, total bookings, revenue, last visit
+
+#### 3. Filters System
+- Add/remove/update filters
+- Field selection dropdown
+- Operator dropdown (equals, contains, greater, less)
+- Value input
+- Filters saved with report definition
+
+#### 4. Grouping and Sorting
+- Group By dropdown with available fields
+- Sort By dropdown with available fields
+- Sort order toggle (asc/desc)
+
+#### 5. Schedule Settings
+- Enable/disable schedule toggle
+- Frequency selection (daily, weekly, monthly)
+- Email recipient input
+- Day of week/month selection
+
+#### 6. Preview Functionality
+- Preview button generates sample data
+- Table display with selected fields as columns
+- Joins booking data with resources for names
+- Applies filters and shows filtered count
+
+#### 7. Report Management
+- Save report with all settings
+- Edit existing saved reports
+- Delete reports with confirmation
+- Run saved reports (applies to preview)
+- Export to CSV functionality
+- Copy to new report feature
+
+### Files Modified:
+- src/app/admin/reports/custom/page.tsx (new file)
+- feature_list.json (marked test #113 as passing)
+
+### Current Status: 112/175 tests passing (~64%)
+
+### TypeScript Fixes Applied:
+- Removed unused imports (Clock, Calendar, Filter, Settings, ChevronDown, ChevronRight, Copy, Mail)
+- Fixed MockBooking property access (guestName instead of guestFirstName/guestLastName)
+- Fixed resource name lookup via join (booking.resourceId -> resource.name)
+- Fixed MockResource property (typeName instead of resourceTypeName)
+- Added default values for optional properties (capacity, basePrice, status)
+- Created typed FilterOperator type for type-safe filter updates
+- Cast operator value in select onChange handler
