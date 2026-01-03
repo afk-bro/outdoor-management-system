@@ -179,6 +179,24 @@ const reportTypes = [
     isLink: true,
     href: '/admin/reports/no-show',
   },
+  {
+    id: 'adr',
+    name: 'ADR Report',
+    description: 'Average Daily Rate analysis with trends by resource type and day of week',
+    icon: DollarSign,
+    color: '#059669',
+    isLink: true,
+    href: '/admin/reports/adr',
+  },
+  {
+    id: 'revpar',
+    name: 'RevPAR Report',
+    description: 'Revenue Per Available Room calculations with benchmark comparisons',
+    icon: TrendingUp,
+    color: '#7c3aed',
+    isLink: true,
+    href: '/admin/reports/revpar',
+  },
 ];
 
 // Mock occupancy data for current year

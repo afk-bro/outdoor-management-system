@@ -2942,7 +2942,7 @@
       "Step 9: ADR by day of week analysis",
       "Step 10: Export ADR report data"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2959,7 +2959,7 @@
       "Step 9: Dashboard widget shows current RevPAR",
       "Step 10: RevPAR factored into dynamic pricing"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
