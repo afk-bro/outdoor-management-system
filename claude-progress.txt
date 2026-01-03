@@ -8378,3 +8378,149 @@ Implemented comprehensive tax configuration system allowing multiple tax jurisdi
 4. Refund approval workflow
 5. Tip collection
 
+---
+
+## Session 43: Loyalty Points Program
+
+### Date: January 2, 2026
+
+### Summary:
+Implemented the loyalty points program feature (Test #138) with full settings management and guest portal integration.
+
+### Completed Tasks:
+
+#### 1. Loyalty Program Store (`src/lib/data/loyalty-program-store.ts`)
+Created comprehensive loyalty program data management:
+- LoyaltyProgramSettings interface with:
+  - Points per dollar and redemption rate configuration
+  - Minimum/maximum redemption limits
+  - Points expiration settings
+  - Welcome, birthday, and review bonus points
+  - Bonus promotions array with multipliers
+  - Tier system with perks and benefits
+- LoyaltyAccount for guest accounts:
+  - Current and lifetime points tracking
+  - Current tier reference
+  - Full points history with transaction types
+- BonusPromotion interface:
+  - Name and multiplier (1.5x - 5x)
+  - Day of week targeting
+  - Date range targeting
+  - Resource type filtering
+  - Active/inactive toggle
+- LoyaltyTier interface:
+  - Name and minimum points threshold
+  - Points earning multiplier
+  - Perks list
+  - Color and icon customization
+- Core functions:
+  - getLoyaltySettings / saveLoyaltySettings
+  - getLoyaltyAccount / createLoyaltyAccount
+  - awardPoints / redeemPoints
+  - calculatePointsEarned (with bonus logic)
+  - getLoyaltyStats for reporting
+  - canRedeemPoints validation
+
+#### 2. Loyalty Program Settings Tab (`src/app/admin/settings/page.tsx`)
+Added "Loyalty Program" tab to Settings with:
+- Stats dashboard header showing:
+  - Total Members
+  - Points Awarded
+  - Points Redeemed
+  - Redemption Rate
+- Enable/disable loyalty program toggle
+- Points Configuration section:
+  - Points per dollar spent
+  - Redemption rate (points = $1)
+  - Minimum redemption threshold
+  - Maximum redemption per transaction
+  - Points expiration in months
+- Bonus Points section:
+  - Welcome bonus for new members
+  - Birthday bonus points
+  - Review submission bonus
+- Bonus Promotions management:
+  - Add/edit/delete promotions
+  - Multiplier slider (1.5x - 5x)
+  - Day of week selection
+  - Date range targeting
+  - Active/inactive toggle
+  - Modal for adding/editing
+- Loyalty Tiers management:
+  - Tier cards with color-coded borders
+  - Tier icons (Crown, Award, Star, etc.)
+  - Minimum points threshold
+  - Points multiplier bonus
+  - Perks list per tier
+  - Member count per tier
+  - Modal for adding/editing tiers
+- Top Loyalty Members leaderboard
+- Info box with program explanation
+- Link to Loyalty Program Report
+
+#### 3. Guest Portal Loyalty Card (`src/app/org/[slug]/guest/dashboard/page.tsx`)
+Added loyalty rewards section to guest portal:
+- Tier header with gradient background:
+  - Tier icon and name
+  - Current points balance
+- Points info grid:
+  - Lifetime points
+  - Reward value ($ equivalent)
+  - Points earning rate
+  - Tier bonus multiplier
+- Tier progress bar:
+  - Visual progress to next tier
+  - Points remaining display
+- Tier benefits section:
+  - List of current tier perks
+- Recent activity feed:
+  - Last 5 transactions
+  - Positive/negative color coding
+- Redeem CTA:
+  - Shows when eligible for redemption
+  - "Book & Redeem" button to wizard
+
+### Build Status:
+- All builds pass successfully
+- No TypeScript errors
+
+### Files Created:
+1. src/lib/data/loyalty-program-store.ts (~600 lines)
+
+### Files Modified:
+1. src/app/admin/settings/page.tsx (+950 lines for LoyaltyProgramTab, PromotionModal, TierModal)
+2. src/app/org/[slug]/guest/dashboard/page.tsx (+170 lines for loyalty card)
+
+### Test Coverage:
+- Test #138 "Loyalty points program awards and redeems points for bookings" - PARTIALLY COMPLETE
+  1. Navigate to Settings > Loyalty Program ✓
+  2. Enable loyalty program and set points-per-dollar rate ✓
+  3. Configure redemption values (e.g., 1000 points = $10) ✓
+  4. Set bonus point promotions (e.g., 2x points weekdays) ✓
+  5. Guest completes paid booking - (integration pending)
+  6. Verify points awarded and visible in guest portal ✓ (UI ready)
+  7. Guest starts new booking and applies points - (wizard integration pending)
+  8. Verify discount calculated and applied to total - (pending)
+  9. Points balance updated after redemption ✓ (logic ready)
+  10. Run loyalty program report showing engagement - (pending)
+
+### Note:
+The loyalty program settings and guest portal display are complete. The test is NOT marked as passing yet because:
+- Points redemption in booking wizard needs implementation
+- Loyalty program report needs creation
+- End-to-end verification with browser automation needed
+
+### Git Commits:
+1. feat: Implement loyalty points program (Test #138)
+
+### Current Status:
+- 137 tests passing / 38 remaining
+- Build passes successfully
+- Loyalty program foundation complete, needs wizard + report integration
+
+### Next Priority Tasks:
+1. Add points redemption to booking wizard payment step
+2. Create loyalty program report
+3. Mark Test #138 as passing after verification
+4. Continue with remaining tests (referral tracking, late fees, etc.)
+
