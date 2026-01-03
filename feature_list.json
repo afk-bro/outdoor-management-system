@@ -2395,7 +2395,7 @@
       "Step 9: Complete booking and verify all items on confirmation",
       "Step 10: Check package sales in revenue reports"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

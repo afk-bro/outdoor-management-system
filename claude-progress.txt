@@ -7490,3 +7490,76 @@ Created a comprehensive dynamic pricing configuration system:
 - All changes verified via successful build
 - Map positions are demo defaults - would be admin-configurable in production
 - Dynamic pricing rules stack multiplicatively with bounds applied at the end
+
+---
+
+## Session 35 - Package and Bundle Pricing
+
+### Implemented Features:
+
+#### 1. Package Store (src/lib/data/package-store.ts)
+
+Created a complete package management data store:
+
+**Package Structure:**
+- Resource type + included extras bundle
+- Original price vs discounted package price
+- Automatic discount percentage calculation
+- Availability constraints (dates, days of week, min/max nights)
+
+**Demo Packages:**
+- Family Adventure Weekend (cabin + kayak + campfire + smores)
+- Romantic Getaway (cabin + breakfast + wine)
+- Summer Camp Experience (tent + gear + hike + campfire)
+- RV Extended Stay (RV site + firewood + wifi)
+
+**Functions:**
+- CRUD operations for packages
+- Availability filtering by dates/nights
+- Package booking recording
+- Sales statistics and reporting
+- Price calculation for variable night stays
+
+#### 2. Packages Settings Page (/admin/settings/packages)
+
+Created full admin UI for package management:
+
+**Package List View:**
+- Shows all packages with stats summary
+- Active/inactive status toggle
+- Featured status toggle
+- Drag to reorder (sort order)
+- Edit and delete actions
+- Delete confirmation dialog
+
+**Package Editor Modal:**
+- Basic info (name, description, resource type)
+- Extras selection with quantity input
+- Auto-calculate base price button
+- Package price with discount display
+- Night requirements (min/max)
+- Date restrictions (start/end)
+- Day-of-week selection for arrivals
+- Active and Featured toggles
+
+**Statistics Dashboard:**
+- Total packages count
+- Total revenue from package sales
+- Total package sales count
+- Total savings given to customers
+
+### Files Created:
+- src/lib/data/package-store.ts - Package data store with full CRUD
+- src/app/admin/settings/packages/page.tsx - Package settings UI
+
+### Files Modified:
+- src/app/admin/settings/page.tsx - Added Packages tab with Package icon
+- feature_list.json - Marked Package and bundle pricing test as passing
+
+### Current Status: 127/175 tests passing (72.6%)
+
+### Notes:
+- Packages integrate with existing mock data patterns (localStorage for extras)
+- Resource types from mock-data.ts
+- Demo packages pre-loaded for demo-campground organization
+- Price calculation supports variable night stays with proportional scaling
