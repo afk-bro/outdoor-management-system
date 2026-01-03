@@ -484,3 +484,212 @@ export function setBookingPaymentIntent(bookingId: string, paymentIntentId: stri
   booking.stripePaymentIntentId = paymentIntentId;
   return booking;
 }
+
+// Gap Night Types and Functions
+export interface GapNight {
+  id: string;
+  organizationId: string;
+  resourceId: string;
+  resourceName: string;
+  resourceType: string;
+  gapStartDate: Date;
+  gapEndDate: Date;
+  gapNights: number; // Number of nights in the gap
+  beforeBookingId?: string;
+  afterBookingId?: string;
+  basePrice: number;
+  suggestedDiscount: number; // Suggested discount percentage
+}
+
+export interface PromotedGap {
+  id: string;
+  gapId: string;
+  organizationId: string;
+  resourceId: string;
+  startDate: Date;
+  endDate: Date;
+  discountPercent: number;
+  discountedPrice: number;
+  originalPrice: number;
+  createdAt: Date;
+  isActive: boolean;
+}
+
+// Store for promoted gaps
+let promotedGaps: PromotedGap[] = [];
+
+// Detect gap nights between bookings for a resource
+export function detectGapsForResource(
+  resourceId: string,
+  organizationId: string,
+  lookAheadDays: number = 60
+): GapNight[] {
+  const resource = getResourceById(resourceId, organizationId);
+  if (!resource) return [];
+
+  const bookings = getBookingsByOrganization(organizationId)
+    .filter(b => b.resourceId === resourceId && b.status !== 'cancelled')
+    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+
+  const blocks = getBlocksByOrganization(organizationId)
+    .filter(bl => bl.resourceId === resourceId)
+    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+
+  const gaps: GapNight[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const lookAheadEnd = new Date(today);
+  lookAheadEnd.setDate(lookAheadEnd.getDate() + lookAheadDays);
+
+  // Combine bookings and blocks into "occupied" periods
+  const occupiedPeriods = [
+    ...bookings.map(b => ({ start: new Date(b.startDate), end: new Date(b.endDate), type: 'booking', id: b.id })),
+    ...blocks.map(bl => ({ start: new Date(bl.startDate), end: new Date(bl.endDate), type: 'block', id: bl.id })),
+  ].sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  // Filter periods to only those within look-ahead window
+  const relevantPeriods = occupiedPeriods.filter(p =>
+    p.end >= today && p.start <= lookAheadEnd
+  );
+
+  // Find gaps between consecutive periods
+  for (let i = 0; i < relevantPeriods.length - 1; i++) {
+    const currentPeriod = relevantPeriods[i];
+    const nextPeriod = relevantPeriods[i + 1];
+    if (!currentPeriod || !nextPeriod) continue;
+
+    const gapStart = new Date(currentPeriod.end);
+    const gapEnd = new Date(nextPeriod.start);
+
+    // Calculate gap nights
+    const gapNights = Math.floor((gapEnd.getTime() - gapStart.getTime()) / (1000 * 60 * 60 * 24));
+
+    // Only consider gaps of 1-2 nights (fillable gaps)
+    if (gapNights >= 1 && gapNights <= 2 && gapStart >= today) {
+      // Suggest discount based on gap size (1 night = 20%, 2 nights = 15%)
+      const suggestedDiscount = gapNights === 1 ? 20 : 15;
+
+      gaps.push({
+        id: `gap-${resourceId}-${gapStart.getTime()}`,
+        organizationId,
+        resourceId,
+        resourceName: resource.name,
+        resourceType: resource.typeName,
+        gapStartDate: gapStart,
+        gapEndDate: gapEnd,
+        gapNights,
+        beforeBookingId: currentPeriod.type === 'booking' ? currentPeriod.id : undefined,
+        afterBookingId: nextPeriod.type === 'booking' ? nextPeriod.id : undefined,
+        basePrice: resource.basePrice || 0,
+        suggestedDiscount,
+      });
+    }
+  }
+
+  return gaps;
+}
+
+// Get all gaps for an organization
+export function getGapsForOrganization(organizationId: string, lookAheadDays: number = 60): GapNight[] {
+  const resources = getResourcesByOrganization(organizationId);
+  const allGaps: GapNight[] = [];
+
+  for (const resource of resources) {
+    const resourceGaps = detectGapsForResource(resource.id, organizationId, lookAheadDays);
+    allGaps.push(...resourceGaps);
+  }
+
+  // Sort by date
+  return allGaps.sort((a, b) => new Date(a.gapStartDate).getTime() - new Date(b.gapStartDate).getTime());
+}
+
+// Promote a gap with a discount
+export function promoteGap(gap: GapNight, discountPercent: number): PromotedGap {
+  const originalPrice = gap.basePrice * gap.gapNights;
+  const discountedPrice = originalPrice * (1 - discountPercent / 100);
+
+  const promoted: PromotedGap = {
+    id: `promo-${gap.id}`,
+    gapId: gap.id,
+    organizationId: gap.organizationId,
+    resourceId: gap.resourceId,
+    startDate: gap.gapStartDate,
+    endDate: gap.gapEndDate,
+    discountPercent,
+    discountedPrice: Math.round(discountedPrice * 100) / 100,
+    originalPrice,
+    createdAt: new Date(),
+    isActive: true,
+  };
+
+  promotedGaps.push(promoted);
+  return promoted;
+}
+
+// Get promoted gaps for an organization
+export function getPromotedGaps(organizationId: string): PromotedGap[] {
+  return promotedGaps.filter(pg => pg.organizationId === organizationId && pg.isActive);
+}
+
+// Get promoted gaps for public display (only active, not yet booked)
+export function getActivePromotedGaps(organizationId: string): PromotedGap[] {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  return promotedGaps.filter(pg =>
+    pg.organizationId === organizationId &&
+    pg.isActive &&
+    new Date(pg.startDate) >= now
+  );
+}
+
+// Deactivate a promoted gap (when booked or manually removed)
+export function deactivatePromotedGap(promotedGapId: string): boolean {
+  const idx = promotedGaps.findIndex(pg => pg.id === promotedGapId);
+  if (idx !== -1 && promotedGaps[idx]) {
+    promotedGaps[idx].isActive = false;
+    return true;
+  }
+  return false;
+}
+
+// Remove promoted gap by gap ID (when gap is filled by a booking)
+export function removePromotedGapByGapId(gapId: string): boolean {
+  const idx = promotedGaps.findIndex(pg => pg.gapId === gapId);
+  if (idx !== -1 && promotedGaps[idx]) {
+    promotedGaps[idx].isActive = false;
+    return true;
+  }
+  return false;
+}
+
+// Get gap fill statistics
+export interface GapFillStats {
+  totalGaps: number;
+  promotedGaps: number;
+  filledGaps: number;
+  fillRate: number;
+  potentialRevenue: number;
+  capturedRevenue: number;
+}
+
+export function getGapFillStats(organizationId: string): GapFillStats {
+  const allGaps = getGapsForOrganization(organizationId);
+  const promoted = getPromotedGaps(organizationId);
+  const inactive = promotedGaps.filter(pg => pg.organizationId === organizationId && !pg.isActive);
+
+  const potentialRevenue = allGaps.reduce((sum, g) => sum + (g.basePrice * g.gapNights), 0);
+  const capturedRevenue = inactive.reduce((sum, g) => sum + g.discountedPrice, 0);
+
+  return {
+    totalGaps: allGaps.length,
+    promotedGaps: promoted.length,
+    filledGaps: inactive.length,
+    fillRate: inactive.length > 0 && (promoted.length + inactive.length) > 0
+      ? Math.round((inactive.length / (promoted.length + inactive.length)) * 100)
+      : 0,
+    potentialRevenue,
+    capturedRevenue,
+  };
+}

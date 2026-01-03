@@ -26,6 +26,10 @@ import {
   Check,
   Maximize2,
   Minimize2,
+  Zap,
+  CalendarDays,
+  Tag,
+  Percent,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -36,6 +40,12 @@ import {
   getResourceTypesByOrganization,
   getBookingsByOrganization,
   getBlocksByOrganization,
+  getGapsForOrganization,
+  getPromotedGaps,
+  promoteGap,
+  getGapFillStats,
+  type GapNight,
+  type PromotedGap,
 } from '@/lib/data/mock-data';
 
 // Helper function to generate organization-specific stats
@@ -139,8 +149,9 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'occupancy', name: 'Current Occupancy', visible: true, size: 'normal', order: 1 },
   { id: 'revenue', name: 'Revenue', visible: true, size: 'normal', order: 2 },
   { id: 'pending-actions', name: 'Pending Actions', visible: true, size: 'normal', order: 3 },
-  { id: 'forecast', name: '7-Day Forecast', visible: true, size: 'wide', order: 4 },
-  { id: 'recent-activity', name: 'Recent Activity', visible: true, size: 'normal', order: 5 },
+  { id: 'gap-nights', name: 'Gap Nights', visible: true, size: 'normal', order: 4 },
+  { id: 'forecast', name: '7-Day Forecast', visible: true, size: 'wide', order: 5 },
+  { id: 'recent-activity', name: 'Recent Activity', visible: true, size: 'normal', order: 6 },
 ];
 
 // LocalStorage key for dashboard layout
@@ -232,6 +243,25 @@ export default function AdminDashboard() {
       code: r.name.replace(/\s+/g, '').toUpperCase().slice(0, 4),
     }));
   }, [currentOrg.id]);
+
+  // Gap nights data
+  const gapNights = useMemo(() => getGapsForOrganization(currentOrg.id), [currentOrg.id]);
+  const promotedGapsData = useMemo(() => getPromotedGaps(currentOrg.id), [currentOrg.id]);
+  const gapStats = useMemo(() => getGapFillStats(currentOrg.id), [currentOrg.id]);
+
+  // Gap nights modal state
+  const [showGapsModal, setShowGapsModal] = useState(false);
+  const [selectedGap, setSelectedGap] = useState<GapNight | null>(null);
+  const [promoteDiscount, setPromoteDiscount] = useState(20);
+  const [promotedGapsList, setPromotedGapsList] = useState<PromotedGap[]>(promotedGapsData);
+
+  // Handle promoting a gap
+  const handlePromoteGap = (gap: GapNight) => {
+    const promoted = promoteGap(gap, promoteDiscount);
+    setPromotedGapsList([...promotedGapsList, promoted]);
+    setSelectedGap(null);
+    setPromoteDiscount(gap.suggestedDiscount);
+  };
 
   // Search handler
   const handleSearch = (query: string) => {
@@ -791,6 +821,86 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
+        {/* Gap Nights Widget */}
+        {getWidget('gap-nights')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('gap-nights')}
+            onDragOver={(e) => handleDragOver(e, 'gap-nights')}
+            onDrop={(e) => handleDrop(e, 'gap-nights')}
+            onDragEnd={handleDragEnd}
+            className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'gap-nights' ? 'opacity-50' : ''} ${
+              getWidget('gap-nights')?.size === 'wide' ? 'sm:col-span-2' : ''
+            }`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
+                </div>
+                <button
+                  onClick={() => toggleWidgetSize('gap-nights')}
+                  className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                  title={getWidget('gap-nights')?.size === 'wide' ? 'Shrink widget' : 'Expand widget'}
+                >
+                  {getWidget('gap-nights')?.size === 'wide' ? (
+                    <Minimize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  )}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Gap Nights</h3>
+              <Zap className="h-5 w-5 text-orange-500" />
+            </div>
+            <div className="mt-4">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {gapNights.length}
+                </span>
+                <span className="text-sm text-gray-500 dark:text-gray-400">fillable gaps</span>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {promotedGapsList.length} promoted • {gapStats.fillRate}% fill rate
+              </p>
+              {gapNights.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  {gapNights.slice(0, 3).map((gap) => (
+                    <div
+                      key={gap.id}
+                      className="flex items-center justify-between rounded-lg bg-orange-50 p-2 text-sm dark:bg-orange-900/20"
+                    >
+                      <div className="flex items-center gap-2">
+                        <CalendarDays className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                        <span className="text-gray-700 dark:text-gray-300">
+                          {gap.resourceName}
+                        </span>
+                      </div>
+                      <span className="text-xs text-orange-600 dark:text-orange-400 font-medium">
+                        {gap.gapNights} night{gap.gapNights !== 1 ? 's' : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button
+                onClick={() => setShowGapsModal(true)}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-orange-100 p-2 text-sm font-medium text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:hover:bg-orange-900/50"
+              >
+                <Tag className="h-4 w-4" />
+                View All Gap Opportunities
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Lower Section */}
@@ -984,6 +1094,279 @@ export default function AdminDashboard() {
               <div id="search-instructions" className="flex items-center justify-between border-t border-gray-200 px-4 py-2 text-xs text-gray-400 dark:border-gray-700">
                 <span>Press ESC to close</span>
                 <span>⌘K to search</span>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Gap Opportunities Modal */}
+      {showGapsModal && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 z-[9998] bg-black/50"
+            onClick={() => {
+              setShowGapsModal(false);
+              setSelectedGap(null);
+            }}
+            aria-hidden="true"
+          />
+          {/* Modal */}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gaps-modal-title"
+            className="fixed z-[9999] inset-4 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-full md:max-w-3xl bg-white dark:bg-gray-800 rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+              <div>
+                <h2 id="gaps-modal-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Gap Night Opportunities
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {gapNights.length} fillable gaps found • Promote gaps to attract bookings
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowGapsModal(false);
+                  setSelectedGap(null);
+                }}
+                className="rounded p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              {selectedGap ? (
+                /* Promote Gap Form */
+                <div className="space-y-6">
+                  <button
+                    onClick={() => setSelectedGap(null)}
+                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                  >
+                    <ChevronRight className="h-4 w-4 rotate-180" />
+                    Back to all gaps
+                  </button>
+
+                  <div className="rounded-xl border border-orange-200 bg-orange-50 p-6 dark:border-orange-800 dark:bg-orange-900/20">
+                    <h3 className="font-medium text-gray-900 dark:text-white">
+                      Promote Gap: {selectedGap.resourceName}
+                    </h3>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Dates</p>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">
+                          {new Date(selectedGap.gapStartDate).toLocaleDateString()} - {new Date(selectedGap.gapEndDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Duration</p>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">
+                          {selectedGap.gapNights} night{selectedGap.gapNights !== 1 ? 's' : ''}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Base Price</p>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">
+                          ${selectedGap.basePrice}/night (${selectedGap.basePrice * selectedGap.gapNights} total)
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Resource Type</p>
+                        <p className="text-sm font-medium text-gray-900 dark:text-white">
+                          {selectedGap.resourceType}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <label htmlFor="discount-percent" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Discount Percentage
+                      </label>
+                      <div className="mt-1 flex items-center gap-4">
+                        <input
+                          type="range"
+                          id="discount-percent"
+                          min="5"
+                          max="50"
+                          step="5"
+                          value={promoteDiscount}
+                          onChange={(e) => setPromoteDiscount(Number(e.target.value))}
+                          className="flex-1"
+                        />
+                        <span className="w-16 text-right font-medium text-gray-900 dark:text-white">
+                          {promoteDiscount}%
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Suggested discount: {selectedGap.suggestedDiscount}%
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600 dark:text-gray-400">Original Price:</span>
+                        <span className="text-sm line-through text-gray-400">
+                          ${selectedGap.basePrice * selectedGap.gapNights}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-sm font-medium text-gray-900 dark:text-white">Discounted Price:</span>
+                        <span className="text-lg font-bold text-green-600 dark:text-green-400">
+                          ${Math.round(selectedGap.basePrice * selectedGap.gapNights * (1 - promoteDiscount / 100) * 100) / 100}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">Savings:</span>
+                        <span className="text-xs font-medium text-orange-600 dark:text-orange-400">
+                          ${Math.round(selectedGap.basePrice * selectedGap.gapNights * (promoteDiscount / 100) * 100) / 100}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setSelectedGap(null)}
+                      className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => handlePromoteGap(selectedGap)}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-700"
+                    >
+                      <Tag className="h-4 w-4" />
+                      Create Special Offer
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Gap List */
+                <div className="space-y-4">
+                  {/* Stats Summary */}
+                  <div className="grid gap-4 sm:grid-cols-4">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                      <p className="text-2xl font-bold text-gray-900 dark:text-white">{gapStats.totalGaps}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Total Gaps</p>
+                    </div>
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                      <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{gapStats.promotedGaps}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Promoted</p>
+                    </div>
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                      <p className="text-2xl font-bold text-green-600 dark:text-green-400">{gapStats.filledGaps}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Filled</p>
+                    </div>
+                    <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                      <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">${gapStats.potentialRevenue}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Potential Revenue</p>
+                    </div>
+                  </div>
+
+                  {/* Gap List */}
+                  {gapNights.length === 0 ? (
+                    <div className="py-12 text-center">
+                      <CalendarDays className="mx-auto h-12 w-12 text-gray-300 dark:text-gray-600" />
+                      <h3 className="mt-4 text-sm font-medium text-gray-900 dark:text-white">No gap nights found</h3>
+                      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        All your resources are fully booked with no fillable gaps.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">All Gap Opportunities</h3>
+                      {gapNights.map((gap) => {
+                        const isPromoted = promotedGapsList.some(pg => pg.gapId === gap.id);
+                        return (
+                          <div
+                            key={gap.id}
+                            className={`rounded-lg border p-4 ${
+                              isPromoted
+                                ? 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-900/20'
+                                : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex items-start gap-3">
+                                <div className={`mt-0.5 rounded-lg p-2 ${
+                                  isPromoted
+                                    ? 'bg-green-100 dark:bg-green-900/50'
+                                    : 'bg-orange-100 dark:bg-orange-900/50'
+                                }`}>
+                                  {isPromoted ? (
+                                    <Check className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                  ) : (
+                                    <CalendarDays className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                                  )}
+                                </div>
+                                <div>
+                                  <h4 className="font-medium text-gray-900 dark:text-white">
+                                    {gap.resourceName}
+                                  </h4>
+                                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                                    {gap.resourceType}
+                                  </p>
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-400">
+                                      <Calendar className="h-3 w-3" />
+                                      {new Date(gap.gapStartDate).toLocaleDateString()} - {new Date(gap.gapEndDate).toLocaleDateString()}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs text-orange-700 dark:bg-orange-900/50 dark:text-orange-300">
+                                      {gap.gapNights} night{gap.gapNights !== 1 ? 's' : ''}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
+                                      <DollarSign className="h-3 w-3" />
+                                      ${gap.basePrice * gap.gapNights}
+                                    </span>
+                                    {isPromoted && (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700 dark:bg-green-900/50 dark:text-green-300">
+                                        <Percent className="h-3 w-3" />
+                                        Promoted
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              {!isPromoted && (
+                                <button
+                                  onClick={() => {
+                                    setSelectedGap(gap);
+                                    setPromoteDiscount(gap.suggestedDiscount);
+                                  }}
+                                  className="rounded-lg bg-orange-100 px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:hover:bg-orange-900/50"
+                                >
+                                  Promote
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-gray-200 dark:border-gray-700 px-6 py-4">
+              <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                <span>Gaps are detected between existing bookings (1-2 nights)</span>
+                <Link
+                  href="/admin/reports?type=gaps"
+                  className="font-medium text-[#06251c] hover:underline dark:text-[#c8a75a]"
+                >
+                  View Gap Analysis Report →
+                </Link>
               </div>
             </div>
           </div>

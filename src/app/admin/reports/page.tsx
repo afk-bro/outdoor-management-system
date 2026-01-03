@@ -21,9 +21,15 @@ import {
   Clock,
   Globe,
   AlertCircle,
+  Zap,
+  CalendarDays,
+  Tag,
+  Percent,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
+import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
+import { getGapsForOrganization, getGapFillStats, getPromotedGaps, type GapNight } from '@/lib/data/mock-data';
 
 // Report types
 const reportTypes = [
@@ -63,6 +69,13 @@ const reportTypes = [
     color: '#8b5cf6',
     isLink: true,
     href: '/admin/reports/booking-sources',
+  },
+  {
+    id: 'gaps',
+    name: 'Gap Analysis',
+    description: 'Analyze fillable gaps between bookings and promotion performance',
+    icon: Zap,
+    color: '#f97316',
   },
 ];
 
@@ -1750,5 +1763,297 @@ export default function ReportsPage() {
     );
   }
 
+  // Gap Analysis Report View
+  if (selectedReport === 'gaps') {
+    return <GapAnalysisReport onBack={handleBack} handleExport={handleExport} />;
+  }
+
   return null;
+}
+
+// Gap Analysis Report Component
+function GapAnalysisReport({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const currentOrg = useCurrentOrganization();
+  const gapNights = getGapsForOrganization(currentOrg.id);
+  const gapStats = getGapFillStats(currentOrg.id);
+  const promotedGaps = getPromotedGaps(currentOrg.id);
+
+  // Group gaps by resource type
+  const gapsByType: Record<string, GapNight[]> = {};
+  gapNights.forEach((gap) => {
+    if (!gapsByType[gap.resourceType]) {
+      gapsByType[gap.resourceType] = [];
+    }
+    const typeGaps = gapsByType[gap.resourceType];
+    if (typeGaps) {
+      typeGaps.push(gap);
+    }
+  });
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <button
+            onClick={onBack}
+            className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+          >
+            ← Back to Reports
+          </button>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Gap Analysis Report
+          </h1>
+          <p className="mt-1 text-gray-600">
+            Analyze fillable gaps and promotion effectiveness
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => handleExport('csv')}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100">
+              <Zap className="h-5 w-5 text-orange-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Gaps</p>
+              <p className="text-2xl font-bold text-gray-900">{gapStats.totalGaps}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">1-2 night gaps between bookings</p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <Tag className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Promoted</p>
+              <p className="text-2xl font-bold text-gray-900">{gapStats.promotedGaps}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Gaps with active promotions</p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <Percent className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Fill Rate</p>
+              <p className="text-2xl font-bold text-gray-900">{gapStats.fillRate}%</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Promoted gaps that were booked</p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
+              <DollarSign className="h-5 w-5 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Potential Revenue</p>
+              <p className="text-2xl font-bold text-gray-900">${gapStats.potentialRevenue}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">If all gaps were filled</p>
+        </div>
+      </div>
+
+      {/* Gaps by Resource Type */}
+      <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+        <h3 className="font-medium text-gray-900 mb-4">Gaps by Resource Type</h3>
+        {Object.keys(gapsByType).length === 0 ? (
+          <div className="text-center py-8 text-gray-500">
+            <CalendarDays className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+            <p>No fillable gaps detected in the next 60 days.</p>
+            <p className="text-sm mt-1">All resources are well-booked without short gaps.</p>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {Object.entries(gapsByType).map(([type, gaps]) => (
+              <div key={type}>
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-medium text-gray-700">{type}</h4>
+                  <span className="text-sm text-gray-500">{gaps.length} gap{gaps.length !== 1 ? 's' : ''}</span>
+                </div>
+                <div className="space-y-2">
+                  {gaps.slice(0, 5).map((gap) => {
+                    const isPromoted = promotedGaps.some((pg) => pg.gapId === gap.id);
+                    return (
+                      <div
+                        key={gap.id}
+                        className={`flex items-center justify-between rounded-lg p-3 ${
+                          isPromoted
+                            ? 'bg-green-50 border border-green-200'
+                            : 'bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg ${isPromoted ? 'bg-green-100' : 'bg-orange-100'}`}>
+                            {isPromoted ? (
+                              <Tag className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <CalendarDays className="h-4 w-4 text-orange-600" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-900">{gap.resourceName}</p>
+                            <p className="text-sm text-gray-500">
+                              {new Date(gap.gapStartDate).toLocaleDateString()} - {new Date(gap.gapEndDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-medium text-gray-900">${gap.basePrice * gap.gapNights}</p>
+                          <p className="text-xs text-gray-500">
+                            {gap.gapNights} night{gap.gapNights !== 1 ? 's' : ''} • {isPromoted ? 'Promoted' : `${gap.suggestedDiscount}% suggested`}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {gaps.length > 5 && (
+                    <p className="text-sm text-gray-500 text-center py-2">
+                      +{gaps.length - 5} more gaps
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Recommendations */}
+      <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-6">
+        <h3 className="font-medium text-orange-900 mb-3 flex items-center gap-2">
+          <AlertCircle className="h-5 w-5" />
+          Recommendations
+        </h3>
+        <ul className="space-y-2 text-sm text-orange-800">
+          {gapStats.totalGaps > 0 && gapStats.promotedGaps === 0 && (
+            <li className="flex items-start gap-2">
+              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" />
+              <span>
+                You have {gapStats.totalGaps} fillable gap{gapStats.totalGaps !== 1 ? 's' : ''} but none are promoted. Consider creating special offers to fill them.
+              </span>
+            </li>
+          )}
+          {gapStats.fillRate < 30 && gapStats.promotedGaps > 0 && (
+            <li className="flex items-start gap-2">
+              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" />
+              <span>
+                Your fill rate is {gapStats.fillRate}%. Consider increasing discounts or promoting on more channels.
+              </span>
+            </li>
+          )}
+          {gapStats.potentialRevenue > 200 && (
+            <li className="flex items-start gap-2">
+              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-orange-500 flex-shrink-0" />
+              <span>
+                You could capture up to ${gapStats.potentialRevenue} in additional revenue by filling all gaps.
+              </span>
+            </li>
+          )}
+          {gapStats.totalGaps === 0 && (
+            <li className="flex items-start gap-2">
+              <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-green-500 flex-shrink-0" />
+              <span>
+                Great job! No fillable gaps detected. Your bookings are well-optimized.
+              </span>
+            </li>
+          )}
+        </ul>
+      </div>
+
+      {/* Promotion Performance */}
+      {promotedGaps.length > 0 && (
+        <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Active Promotions</h3>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Resource
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Dates
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Discount
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Price
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 bg-white">
+                {promotedGaps.map((promo) => {
+                  const resource = gapNights.find((g) => g.id === promo.gapId);
+                  return (
+                    <tr key={promo.id}>
+                      <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {resource?.resourceName || 'Unknown'}
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {new Date(promo.startDate).toLocaleDateString()} - {new Date(promo.endDate).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap text-sm text-right text-orange-600 font-medium">
+                        {promo.discountPercent}% off
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap text-sm text-right">
+                        <span className="text-gray-400 line-through">${promo.originalPrice}</span>
+                        <span className="ml-2 font-medium text-green-600">${promo.discountedPrice}</span>
+                      </td>
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                          promo.isActive
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-gray-100 text-gray-800'
+                        }`}>
+                          {promo.isActive ? 'Active' : 'Booked'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Calendar, MapPin, Phone, Mail, Clock, ArrowRight, Tent, Anchor, Trees } from 'lucide-react';
+import { Calendar, MapPin, Phone, Mail, Clock, ArrowRight, Tent, Anchor, Trees, Sparkles, Tag, Percent } from 'lucide-react';
 import { getOrganizationBySlug, getAllOrganizations } from '@/lib/data/mock-organizations';
+import { getActivePromotedGaps, getResourceById } from '@/lib/data/mock-data';
 import CookieConsent from '@/components/privacy/CookieConsent';
 
 interface Props {
@@ -41,6 +42,17 @@ export default async function OrganizationPage({ params }: Props) {
   }
 
   const { config } = org;
+
+  // Get promoted gap nights for special deals section
+  const promotedGaps = getActivePromotedGaps(slug);
+  const promotedGapsWithDetails = promotedGaps.map(gap => {
+    const resource = getResourceById(gap.resourceId, slug);
+    return {
+      ...gap,
+      resourceName: resource?.name || 'Unknown',
+      resourceType: resource?.typeName || 'Unknown',
+    };
+  }).slice(0, 3); // Show max 3 deals
 
   // Determine which icon to show based on org type (inferred from labels)
   const OrgIcon = config.labels.resourceSingular.toLowerCase().includes('slip')
@@ -166,6 +178,89 @@ export default async function OrganizationPage({ params }: Props) {
           )}
         </div>
       </section>
+
+      {/* Special Deals Section - Shows promoted gap nights */}
+      {promotedGapsWithDetails.length > 0 && (
+        <section className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 py-16 sm:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-10">
+              <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 dark:bg-orange-900/50 px-4 py-1.5 text-sm font-medium text-orange-700 dark:text-orange-300 mb-4">
+                <Sparkles className="h-4 w-4" />
+                Limited Time Deals
+              </div>
+              <h2 className="font-serif text-3xl font-bold text-gray-900 dark:text-white sm:text-4xl">
+                Special Offers
+              </h2>
+              <p className="mx-auto mt-4 text-lg text-gray-600 dark:text-gray-300" style={{ maxWidth: '36rem' }}>
+                Save on these last-minute {config.labels.resourcePlural.toLowerCase()} with exclusive discounts!
+              </p>
+            </div>
+
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {promotedGapsWithDetails.map((deal) => (
+                <div
+                  key={deal.id}
+                  className="relative overflow-hidden rounded-2xl bg-white dark:bg-gray-800 shadow-lg hover:shadow-xl transition-shadow"
+                >
+                  {/* Discount Badge */}
+                  <div className="absolute top-4 right-4 z-10">
+                    <div className="flex items-center gap-1 rounded-full bg-orange-500 px-3 py-1 text-sm font-bold text-white shadow-lg">
+                      <Percent className="h-3.5 w-3.5" />
+                      {deal.discountPercent}% OFF
+                    </div>
+                  </div>
+
+                  <div className="p-6">
+                    <div className="flex items-start gap-3 mb-4">
+                      <div
+                        className="rounded-lg p-2.5"
+                        style={{ backgroundColor: `${config.primaryColor}20` }}
+                      >
+                        <Tag className="h-5 w-5" style={{ color: config.primaryColor }} />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-gray-900 dark:text-white">
+                          {deal.resourceName}
+                        </h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                          {deal.resourceType}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 mb-4">
+                      <Calendar className="h-4 w-4" />
+                      <span>
+                        {new Date(deal.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {new Date(deal.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline gap-2 mb-4">
+                      <span className="text-2xl font-bold" style={{ color: config.primaryColor }}>
+                        ${deal.discountedPrice}
+                      </span>
+                      <span className="text-sm text-gray-400 line-through">
+                        ${deal.originalPrice}
+                      </span>
+                      <span className="text-sm text-green-600 dark:text-green-400 font-medium">
+                        Save ${(deal.originalPrice - deal.discountedPrice).toFixed(0)}
+                      </span>
+                    </div>
+
+                    <Link
+                      href={`/org/${slug}/book?deal=${deal.id}&resource=${deal.resourceId}&start=${new Date(deal.startDate).toISOString().split('T')[0]}&end=${new Date(deal.endDate).toISOString().split('T')[0]}`}
+                      className="block w-full text-center rounded-lg px-4 py-2.5 font-medium text-white transition-colors hover:opacity-90"
+                      style={{ backgroundColor: config.primaryColor }}
+                    >
+                      Book This Deal
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Features/Benefits Section */}
       <section className="bg-gray-50 dark:bg-gray-800 py-16 sm:py-24">

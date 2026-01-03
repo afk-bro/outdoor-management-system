@@ -2307,7 +2307,7 @@
       "Step 9: Verify gap is removed from suggestions after booking",
       "Step 10: Run gap analysis report to see fill rate statistics"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
