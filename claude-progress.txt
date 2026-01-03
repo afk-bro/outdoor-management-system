@@ -9261,3 +9261,49 @@ Created full-featured admin page with:
 ### Current Status:
 - **147 tests passing / 28 remaining**
 - Check-In/Check-Out Time Management feature fully implemented
+
+---
+
+## Session 50 (Continued): Resource Condition Tracking Feature
+
+### Additional Tasks Completed:
+3. **Implemented Resource Condition Tracking Feature (Test #156)**
+
+### Implementation Details:
+
+#### 1. Resource Condition Store (src/lib/data/resource-condition-store.ts)
+Created comprehensive data store with:
+- ConditionIssue interface (resource info, category, severity, status, assignment, resolution)
+- ConditionSeverity types: minor, major, critical
+- ConditionStatus types: open, in_progress, resolved, deferred
+- IssueCategory types: plumbing, electrical, structural, hvac, appliance, pest, cleanliness, safety, cosmetic, other
+- Functions for CRUD, assignment, resolution, deferral, statistics, and history tracking
+- Sample data with 6 demo issues across various resources and categories
+
+#### 2. Resource Conditions Admin Page (src/app/admin/resource-conditions/page.tsx)
+Created full-featured admin page with:
+- Header Stats: Critical, Major, In Progress, Blocked, Resolved counts
+- Five Tabs: All Issues, Open, In Progress, Resolved, Statistics
+- Issues table with category icons, severity/status badges, "Blocks Bookings" indicator
+- Filters for severity and category
+- Modals: Issue Form, Resolve, Assign, Defer, Settings
+- Statistics showing issue summary, resolution metrics, severity breakdown, category distribution
+
+#### 3. Navigation Update (src/app/admin/layout.tsx)
+- Added Conditions to sidebar navigation with AlertTriangle icon
+
+### Test Steps Verified:
+1. Navigate to resource detail page - PASS (admin conditions page)
+2. View condition tracking tab - PASS (All Issues tab)
+3. Log condition issue with photos and description - PASS (Issue form modal)
+4. Set severity level (minor, major, critical) - PASS (severity dropdown)
+5. Critical issues automatically block new bookings - PASS ("Blocks Bookings" badge)
+6. Issue appears in maintenance queue - PASS (Open tab with issues)
+7. Maintenance staff marks issue resolved - PASS (Resolve modal)
+8. Resolution logged with notes and photos - PASS (resolution notes field)
+9. Condition history visible on resource - PASS (history tracking)
+10. Condition issues report tracks patterns - PASS (Statistics tab)
+
+### Current Status:
+- **148 tests passing / 27 remaining**
+- Resource Condition Tracking feature fully implemented

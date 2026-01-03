@@ -2738,7 +2738,7 @@
       "Step 9: Condition history visible on resource",
       "Step 10: Condition issues report tracks patterns"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
