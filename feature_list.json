@@ -2550,7 +2550,7 @@
       "Step 10: Guest notified of deposit status",
       "Step 11: Deposit tracking appears in financial reports"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

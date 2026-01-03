@@ -36,6 +36,11 @@ import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import { getGapsForOrganization, getGapFillStats, getPromotedGaps, type GapNight } from '@/lib/data/mock-data';
 import { getDetailedVehicleLog, getVehicleTypeDisplayName } from '@/lib/data/vehicle-store';
 import { getAllBookingEmergencyContacts } from '@/lib/data/emergency-contact-store';
+import {
+  getAllSecurityDeposits,
+  generateDepositReport,
+  formatDepositStatus,
+} from '@/lib/data/security-deposit-store';
 
 // Report types
 const reportTypes = [
@@ -96,6 +101,13 @@ const reportTypes = [
     description: 'View and export emergency contact information for all active guests',
     icon: AlertCircle,
     color: '#ef4444',
+  },
+  {
+    id: 'security-deposits',
+    name: 'Security Deposits',
+    description: 'Track security deposit holds, releases, and captures for all bookings',
+    icon: DollarSign,
+    color: '#f59e0b',
   },
 ];
 
@@ -1798,6 +1810,11 @@ export default function ReportsPage() {
     return <EmergencyContactsReportView onBack={handleBack} handleExport={handleExport} />;
   }
 
+  // Security Deposits Report View
+  if (selectedReport === 'security-deposits') {
+    return <SecurityDepositsReportView onBack={handleBack} handleExport={handleExport} />;
+  }
+
   return null;
 }
 
@@ -2529,6 +2546,287 @@ function EmergencyContactsReportView({
               This information should only be used in case of emergency. Handle all
               personal information according to your privacy policy and applicable
               data protection regulations.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Security Deposits Report Component
+function SecurityDepositsReportView({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const currentOrg = useCurrentOrganization();
+  const organizationSlug = currentOrg.slug || 'demo-campground';
+
+  // Get deposits and report data
+  const deposits = getAllSecurityDeposits(organizationSlug);
+  const reportData = generateDepositReport(organizationSlug);
+
+  // Filter deposits
+  const filteredDeposits = deposits.filter((deposit) => {
+    // Status filter
+    if (statusFilter !== 'all' && deposit.status !== statusFilter) {
+      return false;
+    }
+
+    // Search filter
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      return (
+        deposit.confirmationNumber.toLowerCase().includes(term) ||
+        deposit.captureReason?.toLowerCase().includes(term) ||
+        deposit.damageDescription?.toLowerCase().includes(term)
+      );
+    }
+
+    return true;
+  });
+
+  const getStatusBadgeClass = (status: string) => {
+    switch (status) {
+      case 'held':
+        return 'bg-blue-100 text-blue-800';
+      case 'released':
+        return 'bg-green-100 text-green-800';
+      case 'captured':
+      case 'partially_captured':
+        return 'bg-red-100 text-red-800';
+      case 'pending':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'expired':
+        return 'bg-gray-100 text-gray-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={onBack}
+            className="rounded-lg p-2 hover:bg-gray-100 transition-colors"
+          >
+            <ArrowRight className="h-5 w-5 text-gray-500 rotate-180" />
+          </button>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Security Deposits Report</h1>
+            <p className="text-sm text-gray-500">Track all security deposit activity</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleExport('csv')}
+            className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+          >
+            <FileText className="h-4 w-4" />
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <DollarSign className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-gray-900">${reportData.heldAmount.toFixed(2)}</p>
+              <p className="text-sm text-gray-500">Currently Held</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-400">{reportData.totalHeld} active holds</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <DollarSign className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-gray-900">${reportData.releasedAmount.toFixed(2)}</p>
+              <p className="text-sm text-gray-500">Released</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-400">{reportData.totalReleased} deposits released</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
+              <DollarSign className="h-5 w-5 text-red-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-gray-900">${reportData.capturedAmount.toFixed(2)}</p>
+              <p className="text-sm text-gray-500">Captured</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-400">{reportData.totalCaptured} for damage</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
+              <Percent className="h-5 w-5 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-gray-900">{reportData.captureRate.toFixed(1)}%</p>
+              <p className="text-sm text-gray-500">Capture Rate</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-400">Deposits captured for damage</p>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white p-4">
+        <div className="flex-1 min-w-[200px]">
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="Search by confirmation #, reason..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            />
+            <AlertCircle className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          </div>
+        </div>
+        <div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-gray-300 py-2 pl-3 pr-8 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+          >
+            <option value="all">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="held">On Hold</option>
+            <option value="released">Released</option>
+            <option value="captured">Captured</option>
+            <option value="partially_captured">Partially Captured</option>
+            <option value="expired">Expired</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Deposits List */}
+      <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+        <div className="border-b border-gray-200 bg-gray-50 px-6 py-3">
+          <h3 className="font-medium text-gray-900">
+            Deposits ({filteredDeposits.length})
+          </h3>
+        </div>
+
+        {filteredDeposits.length > 0 ? (
+          <div className="divide-y divide-gray-100">
+            {filteredDeposits.map((deposit) => (
+              <div key={deposit.id} className="px-6 py-4 hover:bg-gray-50">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/admin/bookings?confirmation=${deposit.confirmationNumber}`}
+                        className="font-medium text-[#06251c] hover:underline"
+                      >
+                        {deposit.confirmationNumber}
+                      </Link>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusBadgeClass(deposit.status)}`}>
+                        {formatDepositStatus(deposit.status)}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-sm text-gray-500 space-y-0.5">
+                      {deposit.holdPlacedAt && (
+                        <p>
+                          Hold placed: {new Date(deposit.holdPlacedAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                        </p>
+                      )}
+                      {deposit.releasedAt && (
+                        <p className="text-green-600">
+                          Released: {new Date(deposit.releasedAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                          {deposit.releasedBy && ` by ${deposit.releasedBy}`}
+                        </p>
+                      )}
+                      {deposit.capturedAt && (
+                        <p className="text-red-600">
+                          Captured: {new Date(deposit.capturedAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                          {deposit.capturedBy && ` by ${deposit.capturedBy}`}
+                        </p>
+                      )}
+                      {deposit.captureReason && (
+                        <p className="text-red-600">
+                          <span className="font-medium">Reason:</span> {deposit.captureReason}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-bold text-gray-900">
+                      ${deposit.amount.toFixed(2)}
+                    </p>
+                    {deposit.capturedAmount !== undefined && deposit.capturedAmount !== deposit.amount && (
+                      <p className="text-sm text-red-600">
+                        ${deposit.capturedAmount.toFixed(2)} captured
+                      </p>
+                    )}
+                    <p className="text-xs text-gray-400">{deposit.currency}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-12 text-center">
+            <DollarSign className="mx-auto h-12 w-12 text-gray-300" />
+            <h3 className="mt-4 font-medium text-gray-900">No Deposits Found</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              {searchTerm || statusFilter !== 'all'
+                ? 'No deposits match your filters.'
+                : 'Security deposits will appear here when collected from bookings.'}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Summary Notice */}
+      <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <h4 className="font-medium text-blue-800">About Security Deposits</h4>
+            <p className="mt-1 text-sm text-blue-700">
+              Security deposits are held on guests&apos; cards without being charged.
+              After checkout, staff can release the hold (if no damage) or capture some
+              or all of the deposit amount. Held deposits should be reviewed promptly
+              after checkout to avoid expiration.
             </p>
           </div>
         </div>

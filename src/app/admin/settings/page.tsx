@@ -96,6 +96,7 @@ const tabs = [
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'integrations', name: 'Integrations', icon: Link2 },
   { id: 'payment', name: 'Payment', icon: CreditCard },
+  { id: 'deposits', name: 'Security Deposits', icon: ShieldAlert },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
   { id: 'booking-sources', name: 'Booking Sources', icon: Target, isLink: true, href: '/admin/settings/booking-sources' },
@@ -4124,6 +4125,11 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {/* Security Deposits Tab */}
+          {activeTab === 'deposits' && (
+            <SecurityDepositsSettingsTab />
+          )}
+
           {/* Reviews Tab */}
           {activeTab === 'reviews' && (
             <div className="space-y-6">
@@ -7488,6 +7494,505 @@ We require emergency contact information to ensure guest safety during your stay
               <Link
                 href="/admin/reports"
                 className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <ExternalLink className="h-4 w-4" />
+                View Report
+              </Link>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Security Deposits Settings Tab Component
+function SecurityDepositsSettingsTab() {
+  const [depositSettings, setDepositSettings] = useState({
+    securityDepositsEnabled: true,
+    defaultDepositAmount: 100,
+    depositCurrency: 'USD',
+    depositsByResourceType: [
+      { resourceTypeId: 'cabin', resourceTypeName: 'Rustic Cabin', amount: 200 },
+      { resourceTypeId: 'rv-site', resourceTypeName: 'RV Site', amount: 150 },
+      { resourceTypeId: 'tent-site', resourceTypeName: 'Tent Campsite', amount: 75 },
+    ] as Array<{ resourceTypeId: string; resourceTypeName: string; amount: number }>,
+    holdDurationDays: 7,
+    autoReleaseAfterCheckoutDays: 3,
+    autoReleaseEnabled: true,
+    requireDamageDescription: true,
+    requireDamagePhotos: false,
+    notifyGuestOnHold: true,
+    notifyGuestOnRelease: true,
+    notifyGuestOnCapture: true,
+    notifyAdminOnCapture: true,
+    requireDepositForAllBookings: true,
+    minimumStayNightsForDeposit: 1,
+    depositPolicyText: `Security Deposit Policy:
+
+A refundable security deposit is required for all reservations. This deposit is authorized (not charged) on your card at booking.
+
+- The hold will be released within 3 days after checkout if no damage is found
+- If damage occurs, the deposit may be partially or fully captured
+- You will receive email notifications about your deposit status
+
+Please treat our facilities with care. We appreciate your cooperation!`,
+  });
+  const [hasChanges, setHasChanges] = useState(false);
+  const [editingResourceType, setEditingResourceType] = useState<string | null>(null);
+
+  // Load settings from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_security_deposit_settings');
+      if (stored) {
+        try {
+          const allSettings = JSON.parse(stored);
+          const orgSettings = allSettings.find((s: { organizationSlug: string }) => s.organizationSlug === 'demo-campground');
+          if (orgSettings) {
+            setDepositSettings(prev => ({ ...prev, ...orgSettings }));
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+    }
+  }, []);
+
+  const handleChange = <K extends keyof typeof depositSettings>(key: K, value: typeof depositSettings[K]) => {
+    setDepositSettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const handleResourceTypeAmountChange = (resourceTypeId: string, amount: number) => {
+    setDepositSettings(prev => ({
+      ...prev,
+      depositsByResourceType: prev.depositsByResourceType.map(rt =>
+        rt.resourceTypeId === resourceTypeId ? { ...rt, amount } : rt
+      ),
+    }));
+    setHasChanges(true);
+  };
+
+  const handleSave = () => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_security_deposit_settings');
+      let allSettings = [];
+      try {
+        allSettings = stored ? JSON.parse(stored) : [];
+      } catch {
+        allSettings = [];
+      }
+
+      const orgSlug = 'demo-campground';
+      const existingIndex = allSettings.findIndex((s: { organizationSlug: string }) => s.organizationSlug === orgSlug);
+
+      const updatedSettings = { ...depositSettings, organizationSlug: orgSlug, updatedAt: new Date().toISOString() };
+
+      if (existingIndex >= 0) {
+        allSettings[existingIndex] = updatedSettings;
+      } else {
+        allSettings.push({ ...updatedSettings, createdAt: new Date().toISOString() });
+      }
+
+      localStorage.setItem('oms_security_deposit_settings', JSON.stringify(allSettings));
+      setHasChanges(false);
+      toast.success('Security deposit settings saved successfully');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Security Deposit Settings</h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Configure refundable security deposits to protect against damage
+          </p>
+        </div>
+        {hasChanges && (
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            Save Changes
+          </button>
+        )}
+      </div>
+
+      {/* Info Box */}
+      <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-blue-800 dark:text-blue-200">
+            <p className="font-medium">About Security Deposits</p>
+            <p className="mt-1">
+              Security deposits place a hold on the guest&apos;s card without charging it.
+              After checkout, you can release the hold or capture some/all of it for damages.
+              Stripe handles the authorization automatically.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Master Toggle */}
+      <div className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/30">
+            <ShieldAlert className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+          </div>
+          <div>
+            <h3 className="font-medium text-gray-900 dark:text-white">Enable Security Deposits</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Collect refundable security deposits for bookings</p>
+          </div>
+        </div>
+        <button
+          onClick={() => handleChange('securityDepositsEnabled', !depositSettings.securityDepositsEnabled)}
+          className={`relative h-6 w-11 rounded-full transition-colors ${
+            depositSettings.securityDepositsEnabled ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+              depositSettings.securityDepositsEnabled ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
+      {depositSettings.securityDepositsEnabled && (
+        <>
+          {/* Default Deposit Amount */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <h3 className="font-medium text-gray-900 dark:text-white">Default Deposit Amount</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Amount
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">$</span>
+                  <input
+                    type="number"
+                    value={depositSettings.defaultDepositAmount}
+                    onChange={(e) => handleChange('defaultDepositAmount', parseInt(e.target.value) || 0)}
+                    min="0"
+                    step="25"
+                    className="w-full pl-8 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Default amount used when no resource type override is set
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Currency
+                </label>
+                <select
+                  value={depositSettings.depositCurrency}
+                  onChange={(e) => handleChange('depositCurrency', e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                >
+                  <option value="USD">USD - US Dollar</option>
+                  <option value="CAD">CAD - Canadian Dollar</option>
+                  <option value="EUR">EUR - Euro</option>
+                  <option value="GBP">GBP - British Pound</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Per Resource Type Deposits */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-gray-900 dark:text-white">Deposits by Resource Type</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Set different deposit amounts for each resource type
+                </p>
+              </div>
+            </div>
+            <div className="space-y-3">
+              {depositSettings.depositsByResourceType.map((rt) => (
+                <div
+                  key={rt.resourceTypeId}
+                  className="flex items-center justify-between rounded-lg border border-gray-100 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50 p-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#06251c]/10 dark:bg-[#06251c]/20">
+                      <Tent className="h-4 w-4 text-[#06251c] dark:text-green-400" />
+                    </div>
+                    <span className="font-medium text-gray-900 dark:text-white">{rt.resourceTypeName}</span>
+                  </div>
+                  {editingResourceType === rt.resourceTypeId ? (
+                    <div className="flex items-center gap-2">
+                      <div className="relative w-24">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-500 text-sm">$</span>
+                        <input
+                          type="number"
+                          value={rt.amount}
+                          onChange={(e) => handleResourceTypeAmountChange(rt.resourceTypeId, parseInt(e.target.value) || 0)}
+                          min="0"
+                          step="25"
+                          className="w-full pl-6 rounded-lg border border-gray-300 dark:border-gray-600 px-2 py-1 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        onClick={() => setEditingResourceType(null)}
+                        className="p-1 text-green-600 hover:text-green-700"
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-900 dark:text-white font-medium">${rt.amount}</span>
+                      <button
+                        onClick={() => setEditingResourceType(rt.resourceTypeId)}
+                        className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Hold Settings */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <h3 className="font-medium text-gray-900 dark:text-white">Hold Duration & Release</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Hold Duration (days)
+                </label>
+                <input
+                  type="number"
+                  value={depositSettings.holdDurationDays}
+                  onChange={(e) => handleChange('holdDurationDays', parseInt(e.target.value) || 7)}
+                  min="1"
+                  max="30"
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  How long the hold is valid on the guest&apos;s card
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Auto-Release After Checkout (days)
+                </label>
+                <input
+                  type="number"
+                  value={depositSettings.autoReleaseAfterCheckoutDays}
+                  onChange={(e) => handleChange('autoReleaseAfterCheckoutDays', parseInt(e.target.value) || 3)}
+                  min="1"
+                  max="14"
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Days after checkout to auto-release if no action taken
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <div>
+                <h4 className="font-medium text-gray-900 dark:text-white">Auto-Release Holds</h4>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Automatically release holds if no damage report is filed
+                </p>
+              </div>
+              <button
+                onClick={() => handleChange('autoReleaseEnabled', !depositSettings.autoReleaseEnabled)}
+                className={`relative h-6 w-11 rounded-full transition-colors ${
+                  depositSettings.autoReleaseEnabled ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    depositSettings.autoReleaseEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Capture Requirements */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <h3 className="font-medium text-gray-900 dark:text-white">Damage Capture Requirements</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              What staff must provide when capturing a deposit for damage
+            </p>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Require Damage Description</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Staff must describe the damage in detail</p>
+                </div>
+                <button
+                  onClick={() => handleChange('requireDamageDescription', !depositSettings.requireDamageDescription)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    depositSettings.requireDamageDescription ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      depositSettings.requireDamageDescription ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </label>
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Require Damage Photos</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Staff must upload photos of the damage</p>
+                </div>
+                <button
+                  onClick={() => handleChange('requireDamagePhotos', !depositSettings.requireDamagePhotos)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    depositSettings.requireDamagePhotos ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      depositSettings.requireDamagePhotos ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </label>
+            </div>
+          </div>
+
+          {/* Notification Settings */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <h3 className="font-medium text-gray-900 dark:text-white">Notifications</h3>
+            <div className="space-y-3">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={depositSettings.notifyGuestOnHold}
+                  onChange={(e) => handleChange('notifyGuestOnHold', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Notify guest when hold is placed</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Email guest when deposit hold is authorized</p>
+                </div>
+              </label>
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={depositSettings.notifyGuestOnRelease}
+                  onChange={(e) => handleChange('notifyGuestOnRelease', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Notify guest when hold is released</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Email guest when deposit is released after checkout</p>
+                </div>
+              </label>
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={depositSettings.notifyGuestOnCapture}
+                  onChange={(e) => handleChange('notifyGuestOnCapture', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Notify guest when deposit is captured</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Email guest if deposit is captured for damage</p>
+                </div>
+              </label>
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={depositSettings.notifyAdminOnCapture}
+                  onChange={(e) => handleChange('notifyAdminOnCapture', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Notify admin when deposit is captured</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Email admin team when any deposit is captured</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* When to Require Deposit */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <h3 className="font-medium text-gray-900 dark:text-white">When to Require Deposit</h3>
+            <div className="space-y-4">
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">Require for All Bookings</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Always require a security deposit</p>
+                </div>
+                <button
+                  onClick={() => handleChange('requireDepositForAllBookings', !depositSettings.requireDepositForAllBookings)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    depositSettings.requireDepositForAllBookings ? 'bg-[#06251c]' : 'bg-gray-300 dark:bg-gray-600'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      depositSettings.requireDepositForAllBookings ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </label>
+
+              {!depositSettings.requireDepositForAllBookings && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Minimum Stay Length (nights)
+                  </label>
+                  <input
+                    type="number"
+                    value={depositSettings.minimumStayNightsForDeposit}
+                    onChange={(e) => handleChange('minimumStayNightsForDeposit', parseInt(e.target.value) || 1)}
+                    min="1"
+                    max="30"
+                    className="w-full max-w-xs rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Only require deposit for stays of this length or longer
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Policy Text */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+            <h3 className="font-medium text-gray-900 dark:text-white">Deposit Policy Text</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              This text is shown to guests during the booking process
+            </p>
+            <textarea
+              value={depositSettings.depositPolicyText}
+              onChange={(e) => handleChange('depositPolicyText', e.target.value)}
+              rows={8}
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+            />
+          </div>
+
+          {/* View Deposits Link */}
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-gray-900 dark:text-white">Manage Deposits</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  View all deposits, release holds, or capture for damages
+                </p>
+              </div>
+              <Link
+                href="/admin/reports"
+                className="flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
               >
                 <ExternalLink className="h-4 w-4" />
                 View Report

@@ -40,6 +40,9 @@ import {
   File,
   Maximize2,
   HeartPulse,
+  ShieldAlert,
+  Check,
+  Unlock,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
@@ -60,6 +63,14 @@ import { getActiveBookingSources } from '@/lib/data/booking-sources-store';
 import { getBookingPets, getBookingsWithPets, type BookingPets } from '@/lib/data/pet-store';
 import { getBookingVehicles, getBookingsWithVehicles, getVehicleTypeDisplayName, type BookingVehicles } from '@/lib/data/vehicle-store';
 import { getBookingEmergencyContacts, type BookingEmergencyContacts } from '@/lib/data/emergency-contact-store';
+import {
+  getSecurityDeposit,
+  getSecurityDepositSettings,
+  releaseSecurityDeposit,
+  captureSecurityDeposit,
+  formatDepositStatus,
+  type SecurityDeposit,
+} from '@/lib/data/security-deposit-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -2558,6 +2569,9 @@ export default function BookingsPage() {
               {/* Emergency Contact Information */}
               <BookingEmergencyContactInfo confirmationNumber={selectedBooking.confirmationNumber} />
 
+              {/* Security Deposit Information */}
+              <BookingSecurityDepositInfo confirmationNumber={selectedBooking.confirmationNumber} />
+
               {/* Resource & Dates */}
               <div className="rounded-lg border border-gray-200 bg-white p-4">
                 <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
@@ -4679,5 +4693,335 @@ function BookingEmergencyContactInfo({ confirmationNumber }: { confirmationNumbe
         ))}
       </div>
     </div>
+  );
+}
+
+// Security Deposit Information Component for Booking Details
+function BookingSecurityDepositInfo({ confirmationNumber }: { confirmationNumber: string }) {
+  const [deposit, setDeposit] = useState<SecurityDeposit | null>(null);
+  const [showReleaseModal, setShowReleaseModal] = useState(false);
+  const [showCaptureModal, setShowCaptureModal] = useState(false);
+  const [releaseNotes, setReleaseNotes] = useState('');
+  const [captureAmount, setCaptureAmount] = useState(0);
+  const [captureReason, setCaptureReason] = useState('');
+  const [damageDescription, setDamageDescription] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    const depositData = getSecurityDeposit(confirmationNumber);
+    setDeposit(depositData);
+    if (depositData) {
+      setCaptureAmount(depositData.amount);
+    }
+  }, [confirmationNumber]);
+
+  const handleRelease = () => {
+    setIsLoading(true);
+    const result = releaseSecurityDeposit(confirmationNumber, 'admin@demo.com', releaseNotes);
+    if (result) {
+      setDeposit(result);
+      toast.success('Security deposit released successfully');
+    } else {
+      toast.error('Failed to release deposit');
+    }
+    setShowReleaseModal(false);
+    setReleaseNotes('');
+    setIsLoading(false);
+  };
+
+  const handleCapture = () => {
+    setIsLoading(true);
+    const result = captureSecurityDeposit(
+      confirmationNumber,
+      'admin@demo.com',
+      captureAmount,
+      captureReason,
+      damageDescription
+    );
+    if (result) {
+      setDeposit(result);
+      toast.success(`$${captureAmount} captured from security deposit`);
+    } else {
+      toast.error('Failed to capture deposit');
+    }
+    setShowCaptureModal(false);
+    setCaptureReason('');
+    setDamageDescription('');
+    setIsLoading(false);
+  };
+
+  // Get status styling
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case 'held':
+        return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'released':
+        return 'bg-green-100 text-green-800 border-green-200';
+      case 'captured':
+      case 'partially_captured':
+        return 'bg-red-100 text-red-800 border-red-200';
+      case 'pending':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'expired':
+        return 'bg-gray-100 text-gray-800 border-gray-200';
+      default:
+        return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  // Check if deposits are enabled
+  const settings = getSecurityDepositSettings('demo-campground');
+  if (!settings?.securityDepositsEnabled) {
+    return null;
+  }
+
+  // Don't render if no deposit exists
+  if (!deposit) {
+    return null;
+  }
+
+  return (
+    <>
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
+          <ShieldAlert className="h-4 w-4 text-amber-600" />
+          Security Deposit
+        </h3>
+
+        <div className="space-y-3">
+          {/* Deposit Amount & Status */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xl font-bold text-gray-900">${deposit.amount.toFixed(2)}</p>
+              <p className="text-xs text-gray-500">{deposit.currency}</p>
+            </div>
+            <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusStyle(deposit.status)}`}>
+              {formatDepositStatus(deposit.status)}
+            </span>
+          </div>
+
+          {/* Hold Details */}
+          {deposit.holdPlacedAt && (
+            <div className="text-xs text-gray-600 space-y-1">
+              <p>
+                <span className="font-medium">Hold placed:</span>{' '}
+                {new Date(deposit.holdPlacedAt).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}
+              </p>
+              {deposit.holdExpiresAt && deposit.status === 'held' && (
+                <p>
+                  <span className="font-medium">Expires:</span>{' '}
+                  {new Date(deposit.holdExpiresAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                  })}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Release Details */}
+          {deposit.status === 'released' && deposit.releasedAt && (
+            <div className="rounded-lg bg-green-100 border border-green-200 p-3 text-xs">
+              <div className="flex items-center gap-2 text-green-800 font-medium mb-1">
+                <Check className="h-3.5 w-3.5" />
+                Released
+              </div>
+              <p className="text-green-700">
+                {new Date(deposit.releasedAt).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}
+                {deposit.releasedBy && ` by ${deposit.releasedBy}`}
+              </p>
+              {deposit.releaseNotes && (
+                <p className="mt-1 text-green-600 italic">&quot;{deposit.releaseNotes}&quot;</p>
+              )}
+            </div>
+          )}
+
+          {/* Capture Details */}
+          {(deposit.status === 'captured' || deposit.status === 'partially_captured') && deposit.capturedAt && (
+            <div className="rounded-lg bg-red-100 border border-red-200 p-3 text-xs">
+              <div className="flex items-center gap-2 text-red-800 font-medium mb-1">
+                <AlertCircle className="h-3.5 w-3.5" />
+                {deposit.status === 'partially_captured' ? 'Partially Captured' : 'Captured'}
+              </div>
+              <p className="text-red-700 font-medium">
+                ${deposit.capturedAmount?.toFixed(2)} of ${deposit.amount.toFixed(2)}
+              </p>
+              <p className="text-red-700 mt-1">
+                {new Date(deposit.capturedAt).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric'
+                })}
+                {deposit.capturedBy && ` by ${deposit.capturedBy}`}
+              </p>
+              {deposit.captureReason && (
+                <p className="mt-1 text-red-600">
+                  <span className="font-medium">Reason:</span> {deposit.captureReason}
+                </p>
+              )}
+              {deposit.damageDescription && (
+                <p className="mt-1 text-red-600">
+                  <span className="font-medium">Details:</span> {deposit.damageDescription}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Action Buttons - Only show for held deposits */}
+          {deposit.status === 'held' && (
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={() => setShowReleaseModal(true)}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-xs font-medium text-white hover:bg-green-700 transition-colors"
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                Release Hold
+              </button>
+              <button
+                onClick={() => setShowCaptureModal(true)}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700 transition-colors"
+              >
+                <DollarSign className="h-3.5 w-3.5" />
+                Capture for Damage
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Release Modal */}
+      {showReleaseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <Unlock className="h-5 w-5 text-green-600" />
+              Release Security Deposit
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              This will release the ${deposit.amount.toFixed(2)} hold on the guest&apos;s card.
+              They will receive an email notification.
+            </p>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Notes (optional)
+              </label>
+              <textarea
+                value={releaseNotes}
+                onChange={(e) => setReleaseNotes(e.target.value)}
+                placeholder="e.g., Site inspected, no damage found"
+                rows={2}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+              />
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowReleaseModal(false)}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRelease}
+                disabled={isLoading}
+                className="flex-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+              >
+                {isLoading ? 'Releasing...' : 'Release Hold'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Capture Modal */}
+      {showCaptureModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-red-600" />
+              Capture Security Deposit
+            </h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Capture some or all of the security deposit for damage.
+              The guest will be charged and notified.
+            </p>
+
+            <div className="space-y-4 mb-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Amount to Capture (max ${deposit.amount.toFixed(2)})
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</span>
+                  <input
+                    type="number"
+                    value={captureAmount}
+                    onChange={(e) => setCaptureAmount(Math.min(deposit.amount, parseFloat(e.target.value) || 0))}
+                    min={0}
+                    max={deposit.amount}
+                    step={0.01}
+                    className="w-full pl-8 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Reason for Capture *
+                </label>
+                <input
+                  type="text"
+                  value={captureReason}
+                  onChange={(e) => setCaptureReason(e.target.value)}
+                  placeholder="e.g., Damage to picnic table"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Damage Description
+                </label>
+                <textarea
+                  value={damageDescription}
+                  onChange={(e) => setDamageDescription(e.target.value)}
+                  placeholder="Describe the damage in detail..."
+                  rows={3}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowCaptureModal(false)}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCapture}
+                disabled={isLoading || !captureReason || captureAmount <= 0}
+                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {isLoading ? 'Processing...' : `Capture $${captureAmount.toFixed(2)}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

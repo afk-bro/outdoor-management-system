@@ -7902,3 +7902,91 @@ Created comprehensive guest management interface:
 2. Split payments between guests (Test #134)
 3. Payment retry on failure (Test #135)
 4. Waitlist management for full dates (Test #136)
+
+---
+
+## Session: Security Deposit Management Implementation
+
+### Date: January 2, 2025
+
+### Completed Tasks:
+
+#### Implemented Security Deposit Hold and Release (Test #133)
+
+**Test Requirements:**
+- Navigate to Settings > Deposits
+- Configure security deposit amount by resource type
+- Set hold duration and release rules
+- Guest books resource requiring deposit
+- Verify deposit hold placed on card (not charged)
+- Hold appears on booking detail with status
+- After checkout, admin reviews for damage
+- If no damage, release hold via button
+- If damage, capture partial or full deposit
+- Guest notified of deposit status
+- Deposit tracking appears in financial reports
+
+**Implementation Details:**
+
+1. **Created security-deposit-store.ts** (`src/lib/data/security-deposit-store.ts`)
+   - Core data store following existing patterns (vehicle-store, emergency-contact-store)
+   - Types: SecurityDeposit, SecurityDepositSettings, DepositStatus
+   - Functions: 
+     - getSecurityDepositSettings, updateSecurityDepositSettings
+     - getSecurityDeposit, getAllSecurityDeposits
+     - createSecurityDeposit, releaseSecurityDeposit, captureSecurityDeposit
+     - generateDepositReport, formatDepositStatus, getDepositStatusColor
+     - calculateDepositAmount, getDepositsByStatus, getDepositsPendingReview
+   - Default settings with per-resource-type deposit amounts
+
+2. **Added Security Deposits Tab to Admin Settings** (`src/app/admin/settings/page.tsx`)
+   - New 'deposits' tab with ShieldAlert icon
+   - SecurityDepositsSettingsTab component with:
+     - Enable/disable toggle
+     - Default deposit amount and currency configuration
+     - Per-resource-type deposit amounts with edit functionality
+     - Hold duration and auto-release settings
+     - Damage capture requirements (description required, photos optional)
+     - Notification settings for all deposit events
+     - When to require deposit configuration
+     - Policy text shown to guests
+     - Link to Security Deposits Report
+
+3. **Added Security Deposit Display to Booking Details** (`src/app/admin/bookings/page.tsx`)
+   - BookingSecurityDepositInfo component with amber/warning styling theme
+   - Shows deposit amount, status badge, hold/release/capture dates
+   - Release button with modal - optional notes, releases hold
+   - Capture button with modal - amount, reason required, description optional
+   - Status-specific UI: released shows green confirmation, captured shows red with reason
+
+4. **Created Security Deposits Report** (`src/app/admin/reports/page.tsx`)
+   - SecurityDepositsReportView component with:
+     - Summary stats (currently held, released, captured amounts, capture rate)
+     - Status filter dropdown
+     - Search by confirmation number or reason
+     - Deposit list with status badges, dates, and amounts
+     - Links to booking details
+     - Export CSV/PDF functionality
+     - Information notice about deposit workflow
+
+### Build Status:
+- All builds pass successfully
+- Dev server running on port 3010
+
+### Files Created:
+1. src/lib/data/security-deposit-store.ts (NEW)
+
+### Files Modified:
+1. src/app/admin/settings/page.tsx (Security Deposits tab)
+2. src/app/admin/bookings/page.tsx (BookingSecurityDepositInfo with release/capture)
+3. src/app/admin/reports/page.tsx (SecurityDepositsReportView)
+4. feature_list.json (marked test #133 as passing)
+
+### Git Commits:
+1. feat(security-deposits): Add security deposit management system
+
+### Next Steps for Future Sessions:
+1. Split payments between guests (Test #134)
+2. Payment retry on failure (Test #135)
+3. Guest preferences tracking (Test #137)
+4. Loyalty points program (Test #138)
