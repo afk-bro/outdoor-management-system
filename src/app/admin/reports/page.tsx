@@ -60,6 +60,14 @@ import {
   formatTaxType,
   type TaxType,
 } from '@/lib/data/tax-config-store';
+import {
+  getLoyaltyStats,
+  getLoyaltySettings,
+  getRedemptionsForOrg,
+  formatPoints,
+  pointsToDollars,
+} from '@/lib/data/loyalty-program-store';
+import { Award } from 'lucide-react';
 
 // Report types
 const reportTypes = [
@@ -141,6 +149,13 @@ const reportTypes = [
     description: 'Breakdown of taxes collected by jurisdiction and type',
     icon: FileText,
     color: '#6366f1',
+  },
+  {
+    id: 'loyalty-program',
+    name: 'Loyalty Program',
+    description: 'Track member engagement, points earned/redeemed, and tier distribution',
+    icon: Award,
+    color: '#f59e0b',
   },
 ];
 
@@ -1856,6 +1871,11 @@ export default function ReportsPage() {
   // Tax Collected Report View
   if (selectedReport === 'tax-collected') {
     return <TaxCollectedReportView onBack={handleBack} handleExport={handleExport} />;
+  }
+
+  // Loyalty Program Report View
+  if (selectedReport === 'loyalty-program') {
+    return <LoyaltyProgramReportView onBack={handleBack} handleExport={handleExport} />;
   }
 
   return null;
@@ -3591,6 +3611,341 @@ function TaxCollectedReportView({
               Use this data for tax remittance and reporting to relevant authorities. The
               breakdown by type and jurisdiction helps you track obligations to different
               tax authorities.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Loyalty Program Report Component
+function LoyaltyProgramReportView({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const currentOrg = useCurrentOrganization();
+  const stats = getLoyaltyStats(currentOrg.id);
+  const settings = getLoyaltySettings(currentOrg.id);
+  const redemptions = getRedemptionsForOrg(currentOrg.id);
+
+  // Calculate dollar value of outstanding points
+  const outstandingValue = pointsToDollars(stats.totalPointsOutstanding, currentOrg.id);
+
+  // Get recent redemptions (last 30 days)
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const recentRedemptions = redemptions.filter(
+    (r) => new Date(r.createdAt) >= thirtyDaysAgo
+  );
+  const recentRedemptionValue = recentRedemptions.reduce((sum, r) => sum + r.dollarValue, 0);
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <button
+            onClick={onBack}
+            className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+          >
+            ← Back to Reports
+          </button>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Loyalty Program Report
+          </h1>
+          <p className="mt-1 text-gray-600">
+            Track member engagement, points activity, and program performance
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => handleExport('csv')}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Program Status */}
+      {!settings.enabled && (
+        <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 p-4">
+          <div className="flex gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-amber-800">Loyalty Program Disabled</p>
+              <p className="text-sm text-amber-700 mt-1">
+                The loyalty program is currently disabled. Enable it in Settings to start earning
+                and redeeming points.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Summary Stats */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
+              <Users className="h-5 w-5 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Members</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.totalMembers}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">
+            {stats.avgPointsPerMember.toLocaleString()} avg points/member
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <TrendingUp className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Points Awarded</p>
+              <p className="text-2xl font-bold text-gray-900">{formatPoints(stats.totalPointsAwarded)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Lifetime total</p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <Award className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Points Redeemed</p>
+              <p className="text-2xl font-bold text-gray-900">{formatPoints(stats.totalPointsRedeemed)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">{stats.redemptionRate.toFixed(1)}% redemption rate</p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
+              <DollarSign className="h-5 w-5 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Outstanding Liability</p>
+              <p className="text-2xl font-bold text-gray-900">${outstandingValue.toFixed(2)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">{formatPoints(stats.totalPointsOutstanding)} points</p>
+        </div>
+      </div>
+
+      {/* Tier Distribution */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Member Distribution by Tier</h3>
+          {Object.keys(stats.membersByTier).length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              <Award className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+              <p>No members enrolled yet.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {settings.tierSystem.map((tier) => {
+                const count = stats.membersByTier[tier.name] || 0;
+                const percentage = stats.totalMembers > 0 ? (count / stats.totalMembers) * 100 : 0;
+                return (
+                  <div key={tier.id} className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 w-28">
+                      <div
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: tier.color }}
+                      />
+                      <span className="text-sm font-medium text-gray-700">{tier.name}</span>
+                    </div>
+                    <div className="flex-1">
+                      <div className="h-4 bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${percentage}%`,
+                            backgroundColor: tier.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="w-16 text-right">
+                      <span className="text-sm font-medium text-gray-900">{count}</span>
+                      <span className="text-xs text-gray-500 ml-1">({percentage.toFixed(0)}%)</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Top Earners</h3>
+          {stats.topEarners.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              <Users className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+              <p>No member activity yet.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {stats.topEarners.slice(0, 5).map((member, index) => (
+                <div
+                  key={member.email}
+                  className="flex items-center justify-between rounded-lg bg-gray-50 p-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-700 font-bold text-sm">
+                      {index + 1}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{member.email}</p>
+                      <p className="text-xs text-gray-500">{member.tier}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-amber-600">{formatPoints(member.points)}</p>
+                    <p className="text-xs text-gray-500">lifetime pts</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Recent Activity */}
+      <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+        <h3 className="font-medium text-gray-900 mb-4">Recent Activity</h3>
+        {stats.recentActivity.length === 0 ? (
+          <div className="text-center py-8 text-gray-500">
+            <Clock className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+            <p>No recent activity.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-200">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Date</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Type</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Description</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">Points</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {stats.recentActivity.slice(0, 10).map((activity) => (
+                  <tr key={activity.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm text-gray-500">
+                      {new Date(activity.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                          activity.type === 'earned'
+                            ? 'bg-green-100 text-green-700'
+                            : activity.type === 'redeemed'
+                            ? 'bg-amber-100 text-amber-700'
+                            : activity.type === 'bonus'
+                            ? 'bg-purple-100 text-purple-700'
+                            : activity.type === 'expired'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-gray-100 text-gray-700'
+                        }`}
+                      >
+                        {activity.type.charAt(0).toUpperCase() + activity.type.slice(1)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{activity.description}</td>
+                    <td className="px-4 py-3 text-sm text-right">
+                      <span
+                        className={`font-medium ${
+                          activity.points > 0 ? 'text-green-600' : 'text-red-600'
+                        }`}
+                      >
+                        {activity.points > 0 ? '+' : ''}{formatPoints(activity.points)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Recent Redemptions Summary */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Last 30 Days Redemptions</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-lg bg-amber-50 p-4 text-center">
+              <p className="text-2xl font-bold text-amber-700">{recentRedemptions.length}</p>
+              <p className="text-sm text-amber-600">Redemptions</p>
+            </div>
+            <div className="rounded-lg bg-green-50 p-4 text-center">
+              <p className="text-2xl font-bold text-green-700">${recentRedemptionValue.toFixed(2)}</p>
+              <p className="text-sm text-green-600">Value Redeemed</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Program Settings</h3>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Points per $1 spent:</span>
+              <span className="font-medium text-gray-900">{settings.pointsPerDollar} pts</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Points value:</span>
+              <span className="font-medium text-gray-900">{settings.redemptionRate} pts = $1.00</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Minimum redemption:</span>
+              <span className="font-medium text-gray-900">{formatPoints(settings.minimumRedemption)} pts</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Welcome bonus:</span>
+              <span className="font-medium text-gray-900">{formatPoints(settings.welcomeBonus)} pts</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Active promotions:</span>
+              <span className="font-medium text-gray-900">
+                {settings.bonusPromotions.filter((p) => p.isActive).length}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Info Box */}
+      <div className="mt-6 rounded-lg bg-blue-50 border border-blue-200 p-4">
+        <div className="flex gap-3">
+          <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-blue-800">About This Report</p>
+            <p className="text-sm text-blue-700 mt-1">
+              Track your loyalty program performance with member engagement metrics, points activity,
+              and tier distribution. The outstanding liability represents the potential cost if all
+              unredeemed points were redeemed, helping you forecast future discount obligations.
             </p>
           </div>
         </div>

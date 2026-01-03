@@ -9,6 +9,15 @@ import { mockResources } from './Step3ResourceSelect';
 import { mockExtras } from './Step4Extras';
 import { validatePromoCode, applyPromoCode, PromoCode } from '@/lib/data/promo-codes-store';
 import { detectCardBrand, getCardBrandDisplayName, generateSuggestedSplits } from '@/lib/data/split-payment-store';
+import {
+  getLoyaltySettings,
+  getLoyaltyAccount,
+  canRedeemPoints,
+  pointsToDollars,
+  type LoyaltyProgramSettings,
+  type LoyaltyAccount,
+} from '@/lib/data/loyalty-program-store';
+import { Star, Award } from 'lucide-react';
 
 // Gift card type and helper functions
 interface GiftCard {
@@ -200,17 +209,37 @@ export function Step6Payment({
   const [isApplyingGiftCard, setIsApplyingGiftCard] = useState(false);
   const [giftCardsEnabled, setGiftCardsEnabled] = useState(false);
 
+  // Loyalty points state
+  const [loyaltySettings, setLoyaltySettings] = useState<LoyaltyProgramSettings | null>(null);
+  const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccount | null>(null);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const [appliedLoyaltyPoints, setAppliedLoyaltyPoints] = useState<{
+    points: number;
+    dollarValue: number;
+  } | null>(null);
+  const [loyaltyError, setLoyaltyError] = useState('');
+
   // Split payment state
   const [splitPaymentSettings, setSplitPaymentSettings] = useState(getSplitPaymentSettings);
   const [useSplitPayment, setUseSplitPayment] = useState(false);
   const [splitCards, setSplitCards] = useState<SplitCard[]>([]);
 
-  // Load deposit settings, gift card settings, and split payment settings on mount
+  // Load deposit settings, gift card settings, split payment settings, and loyalty settings on mount
   useEffect(() => {
     setDepositSettings(getDepositSettings());
     setGiftCardsEnabled(isGiftCardsEnabled());
     setSplitPaymentSettings(getSplitPaymentSettings());
-  }, []);
+
+    // Load loyalty settings and account
+    const settings = getLoyaltySettings(config.slug);
+    setLoyaltySettings(settings);
+
+    // Check if guest has a loyalty account
+    if (bookingState.guestEmail) {
+      const account = getLoyaltyAccount(bookingState.guestEmail, config.slug);
+      setLoyaltyAccount(account);
+    }
+  }, [config.slug, bookingState.guestEmail]);
 
   // Get selected resource type
   const selectedType = mockResourceTypes.find((t) => t.id === bookingState.resourceTypeId);
@@ -252,7 +281,11 @@ export function Step6Payment({
 
   // Apply gift card credit
   const giftCardCredit = appliedGiftCard?.amountToUse || 0;
-  const total = Math.max(0, totalBeforeGiftCard - giftCardCredit);
+  const totalAfterGiftCard = Math.max(0, totalBeforeGiftCard - giftCardCredit);
+
+  // Apply loyalty points discount
+  const loyaltyPointsDiscount = appliedLoyaltyPoints?.dollarValue || 0;
+  const total = Math.max(0, totalAfterGiftCard - loyaltyPointsDiscount);
 
   // Calculate deposit amount
   const { requireDeposit, depositType, depositPercent, depositFixedAmount, balanceDueDays } = depositSettings;
@@ -444,6 +477,70 @@ export function Step6Payment({
   const handleRemoveGiftCard = () => {
     setAppliedGiftCard(null);
     setGiftCardError('');
+  };
+
+  // Handle applying loyalty points
+  const handleApplyLoyaltyPoints = () => {
+    if (!loyaltySettings || !loyaltyAccount) {
+      setLoyaltyError('No loyalty account found');
+      return;
+    }
+
+    if (pointsToRedeem <= 0) {
+      setLoyaltyError('Please enter points to redeem');
+      return;
+    }
+
+    // Validate redemption
+    const { canRedeem, reason } = canRedeemPoints(
+      bookingState.guestEmail,
+      config.slug,
+      pointsToRedeem
+    );
+
+    if (!canRedeem) {
+      setLoyaltyError(reason || 'Cannot redeem points');
+      return;
+    }
+
+    // Calculate dollar value
+    const dollarValue = pointsToDollars(pointsToRedeem, config.slug);
+
+    // Cap at the remaining total after gift card
+    const maxDollarValue = Math.min(dollarValue, totalAfterGiftCard);
+    const actualPoints = Math.floor(maxDollarValue * loyaltySettings.redemptionRate);
+
+    setAppliedLoyaltyPoints({
+      points: actualPoints,
+      dollarValue: maxDollarValue,
+    });
+    setLoyaltyError('');
+  };
+
+  // Handle removing loyalty points
+  const handleRemoveLoyaltyPoints = () => {
+    setAppliedLoyaltyPoints(null);
+    setPointsToRedeem(0);
+    setLoyaltyError('');
+  };
+
+  // Calculate max redeemable points based on settings and available balance
+  const getMaxRedeemablePoints = () => {
+    if (!loyaltySettings || !loyaltyAccount) return 0;
+
+    let maxPoints = loyaltyAccount.currentPoints;
+
+    // Apply maximum redemption limit if set
+    if (loyaltySettings.maximumRedemption) {
+      maxPoints = Math.min(maxPoints, loyaltySettings.maximumRedemption);
+    }
+
+    // Cap at the amount that would cover the remaining total
+    const maxDollarValue = totalAfterGiftCard;
+    const maxPointsForTotal = Math.ceil(maxDollarValue * loyaltySettings.redemptionRate);
+    maxPoints = Math.min(maxPoints, maxPointsForTotal);
+
+    return maxPoints;
   };
 
   // Split payment helpers
@@ -922,6 +1019,129 @@ export function Step6Payment({
                 <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
                   <AlertCircle className="h-4 w-4" />
                   {giftCardError}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Loyalty Points Section */}
+          {loyaltySettings?.enabled && loyaltyAccount && loyaltyAccount.currentPoints >= loyaltySettings.minimumRedemption && (
+            <div className="mb-6 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Award className="h-4 w-4 text-amber-600" />
+                <span className="text-sm font-medium text-amber-800">Loyalty Rewards</span>
+                <span className="ml-auto text-sm font-semibold text-amber-700">
+                  {loyaltyAccount.currentPoints.toLocaleString()} points available
+                </span>
+              </div>
+
+              {appliedLoyaltyPoints ? (
+                <div className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-100 p-3">
+                  <div className="flex items-center gap-2">
+                    <Star className="h-5 w-5 text-amber-600" />
+                    <div>
+                      <span className="font-medium text-amber-800">
+                        {appliedLoyaltyPoints.points.toLocaleString()} points
+                      </span>
+                      <span className="ml-2 text-sm text-amber-700">
+                        = ${appliedLoyaltyPoints.dollarValue.toFixed(2)} discount
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveLoyaltyPoints}
+                    className="rounded-full p-1 text-amber-600 hover:bg-amber-200 transition-colors"
+                    aria-label="Remove loyalty points"
+                  >
+                    <XIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-amber-700">
+                      {loyaltySettings.redemptionRate} points = $1.00
+                    </span>
+                    <span className="text-xs text-amber-600">•</span>
+                    <span className="text-xs text-amber-700">
+                      Min: {loyaltySettings.minimumRedemption.toLocaleString()} points
+                    </span>
+                    {loyaltySettings.maximumRedemption && (
+                      <>
+                        <span className="text-xs text-amber-600">•</span>
+                        <span className="text-xs text-amber-700">
+                          Max: {loyaltySettings.maximumRedemption.toLocaleString()} points
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        type="number"
+                        value={pointsToRedeem || ''}
+                        onChange={(e) => {
+                          setPointsToRedeem(parseInt(e.target.value) || 0);
+                          setLoyaltyError('');
+                        }}
+                        placeholder="Enter points to redeem"
+                        min={loyaltySettings.minimumRedemption}
+                        max={getMaxRedeemablePoints()}
+                        className={`block w-full rounded-lg border py-2.5 px-3 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                          loyaltyError
+                            ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                            : 'border-amber-300 focus:border-amber-500 focus:ring-amber-500/20'
+                        }`}
+                      />
+                      {pointsToRedeem > 0 && (
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-amber-600">
+                          = ${pointsToDollars(pointsToRedeem, config.slug).toFixed(2)}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleApplyLoyaltyPoints}
+                      disabled={pointsToRedeem < loyaltySettings.minimumRedemption}
+                      className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-amber-600 hover:bg-amber-700"
+                    >
+                      Apply
+                    </button>
+                  </div>
+
+                  {/* Quick redeem buttons */}
+                  <div className="flex flex-wrap gap-2">
+                    {[500, 1000, 2500, 5000].filter(pts =>
+                      pts <= loyaltyAccount.currentPoints &&
+                      pts >= loyaltySettings.minimumRedemption &&
+                      (!loyaltySettings.maximumRedemption || pts <= loyaltySettings.maximumRedemption)
+                    ).slice(0, 4).map(pts => (
+                      <button
+                        key={pts}
+                        type="button"
+                        onClick={() => setPointsToRedeem(pts)}
+                        className="text-xs px-2 py-1 rounded-full border border-amber-300 bg-white text-amber-700 hover:bg-amber-50 transition-colors"
+                      >
+                        {pts.toLocaleString()} pts (${pointsToDollars(pts, config.slug).toFixed(2)})
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setPointsToRedeem(getMaxRedeemablePoints())}
+                      className="text-xs px-2 py-1 rounded-full border border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors font-medium"
+                    >
+                      Use Max ({getMaxRedeemablePoints().toLocaleString()} pts)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {loyaltyError && (
+                <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4" />
+                  {loyaltyError}
                 </p>
               )}
             </div>
@@ -1459,6 +1679,19 @@ export function Step6Payment({
                   </span>
                   <span className="text-purple-600 font-medium">
                     -${appliedGiftCard.amountToUse.toFixed(2)}
+                  </span>
+                </div>
+              )}
+
+              {/* Loyalty Points Discount */}
+              {appliedLoyaltyPoints && (
+                <div className="flex justify-between items-center">
+                  <span className="text-amber-600 flex items-center gap-1">
+                    <Star className="h-3 w-3" />
+                    Loyalty Points ({appliedLoyaltyPoints.points.toLocaleString()})
+                  </span>
+                  <span className="text-amber-600 font-medium">
+                    -${appliedLoyaltyPoints.dollarValue.toFixed(2)}
                   </span>
                 </div>
               )}
