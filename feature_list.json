@@ -3061,7 +3061,7 @@
       "Step 9: Sync includes custom tags and segments",
       "Step 10: Consent/opt-out status respected"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

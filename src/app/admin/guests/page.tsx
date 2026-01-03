@@ -24,7 +24,10 @@ import {
   Filter,
   Crown,
   Sparkles,
+  Download,
+  Upload,
 } from 'lucide-react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   getAdminGuestList,
@@ -248,11 +251,18 @@ export default function GuestsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Guest Management</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Guest Management</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             View and manage guest accounts, VIP status, and blacklist
           </p>
         </div>
+        <Link
+          href="/admin/guests/export"
+          className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors"
+        >
+          <Upload className="w-4 h-4" />
+          Export to CRM
+        </Link>
       </div>
 
       {/* Stats */}
