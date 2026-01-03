@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus, Dog, Plus, Trash2, PawPrint, FileCheck } from 'lucide-react';
+import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus, Dog, Plus, Trash2, PawPrint, FileCheck, Car, Truck } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
-import { BookingState, BookingPet } from '../BookingWizard';
+import { BookingState, BookingPet, BookingVehicle } from '../BookingWizard';
 import { getGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
 import { getPetSettings, getGuestPetProfile, calculatePetFee } from '@/lib/data/pet-store';
+import { getVehicleSettings, getGuestVehicleProfile, getVehicleTypeDisplayName, vehicleTypeRequiresLength } from '@/lib/data/vehicle-store';
 
 interface Step5GuestDetailsProps {
   config: OrganizationConfig;
@@ -319,6 +320,14 @@ export function Step5GuestDetails({
 
       {/* Pet Information Section */}
       <PetSection
+        bookingState={bookingState}
+        updateBookingState={updateBookingState}
+        errors={errors}
+        slug={slug}
+      />
+
+      {/* Vehicle Information Section */}
+      <VehicleSection
         bookingState={bookingState}
         updateBookingState={updateBookingState}
         errors={errors}
@@ -898,4 +907,439 @@ function formatDate(dateStr: string): string {
     day: 'numeric',
     year: 'numeric',
   });
+}
+
+// Vehicle Section Component
+interface VehicleSectionProps {
+  bookingState: BookingState;
+  updateBookingState: (updates: Partial<BookingState>) => void;
+  errors: Record<string, string>;
+  slug: string;
+}
+
+function VehicleSection({ bookingState, updateBookingState, errors, slug }: VehicleSectionProps) {
+  const vehicleSettings = getVehicleSettings(slug);
+  const [showVehicleForm, setShowVehicleForm] = useState(false);
+  const [editingVehicleIndex, setEditingVehicleIndex] = useState<number | null>(null);
+  const [vehicleForm, setVehicleForm] = useState<Partial<BookingVehicle>>({
+    type: 'car',
+    make: '',
+    model: '',
+    year: undefined,
+    color: '',
+    licensePlate: '',
+    licensePlateState: '',
+    length: undefined,
+    notes: '',
+  });
+
+  // Load saved vehicles from guest profile when email changes
+  useEffect(() => {
+    if (bookingState.guestEmail && bookingState.guestEmail.includes('@') && bookingState.vehicles.length === 0) {
+      const profile = getGuestVehicleProfile(bookingState.guestEmail, slug);
+      if (profile && profile.vehicles.length > 0) {
+        updateBookingState({
+          hasVehicles: true,
+          vehicles: profile.vehicles.map(v => ({
+            ...v,
+            id: `vehicle-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          })),
+        });
+      }
+    }
+  }, [bookingState.guestEmail, slug, bookingState.vehicles.length, updateBookingState]);
+
+  // Don't show section if vehicle tracking is disabled
+  if (!vehicleSettings || !vehicleSettings.vehicleTrackingEnabled) {
+    return null;
+  }
+
+  const handleAddVehicle = () => {
+    if (!vehicleForm.licensePlate) return;
+
+    const newVehicle: BookingVehicle = {
+      id: `vehicle-${Date.now()}`,
+      type: vehicleForm.type as BookingVehicle['type'],
+      make: vehicleForm.make || '',
+      model: vehicleForm.model || '',
+      year: vehicleForm.year,
+      color: vehicleForm.color,
+      licensePlate: vehicleForm.licensePlate || '',
+      licensePlateState: vehicleForm.licensePlateState,
+      length: vehicleForm.length,
+      notes: vehicleForm.notes,
+    };
+
+    if (editingVehicleIndex !== null) {
+      // Update existing vehicle
+      const updatedVehicles = [...bookingState.vehicles];
+      updatedVehicles[editingVehicleIndex] = newVehicle;
+      updateBookingState({ vehicles: updatedVehicles });
+      setEditingVehicleIndex(null);
+    } else {
+      // Add new vehicle
+      updateBookingState({
+        hasVehicles: true,
+        vehicles: [...bookingState.vehicles, newVehicle],
+      });
+    }
+
+    // Reset form
+    setVehicleForm({
+      type: 'car',
+      make: '',
+      model: '',
+      year: undefined,
+      color: '',
+      licensePlate: '',
+      licensePlateState: '',
+      length: undefined,
+      notes: '',
+    });
+    setShowVehicleForm(false);
+  };
+
+  const handleEditVehicle = (index: number) => {
+    const vehicle = bookingState.vehicles[index];
+    if (vehicle) {
+      setVehicleForm(vehicle);
+      setEditingVehicleIndex(index);
+      setShowVehicleForm(true);
+    }
+  };
+
+  const handleRemoveVehicle = (index: number) => {
+    const updatedVehicles = bookingState.vehicles.filter((_, i) => i !== index);
+    updateBookingState({
+      hasVehicles: updatedVehicles.length > 0,
+      vehicles: updatedVehicles,
+    });
+  };
+
+  const canAddMoreVehicles = bookingState.vehicles.length < vehicleSettings.maxVehiclesAllowed;
+  const showLengthField = vehicleTypeRequiresLength(vehicleForm.type as BookingVehicle['type']);
+
+  return (
+    <div className="mt-8 rounded-xl border border-blue-200 bg-blue-50 p-6">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
+          <Car className="h-5 w-5 text-blue-700" />
+        </div>
+        <div>
+          <h3 className="font-medium text-gray-900">Vehicle Information</h3>
+          <p className="text-sm text-gray-600">
+            Register your vehicles for your stay.
+          </p>
+        </div>
+      </div>
+
+      {/* Toggle for adding vehicles */}
+      <div className="flex items-center gap-3 mb-4">
+        <input
+          type="checkbox"
+          id="hasVehicles"
+          checked={bookingState.hasVehicles}
+          onChange={(e) => {
+            updateBookingState({ hasVehicles: e.target.checked });
+            if (!e.target.checked) {
+              updateBookingState({ vehicles: [] });
+            }
+          }}
+          className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+        />
+        <label htmlFor="hasVehicles" className="text-sm font-medium text-gray-700 cursor-pointer">
+          Yes, I'm bringing vehicles
+        </label>
+      </div>
+
+      {bookingState.hasVehicles && (
+        <>
+          {/* Vehicle Policy */}
+          {vehicleSettings.vehiclePolicyText && (
+            <div className="mb-4 rounded-lg bg-white p-4 border border-blue-100">
+              <h4 className="text-sm font-medium text-gray-900 mb-2 flex items-center gap-2">
+                <Truck className="h-4 w-4 text-blue-600" />
+                Vehicle Policy
+              </h4>
+              <p className="text-xs text-gray-600 whitespace-pre-line">{vehicleSettings.vehiclePolicyText}</p>
+            </div>
+          )}
+
+          {/* Added Vehicles List */}
+          {bookingState.vehicles.length > 0 && (
+            <div className="mb-4 space-y-2">
+              <h4 className="text-sm font-medium text-gray-900">Your Vehicles</h4>
+              {bookingState.vehicles.map((vehicle, index) => (
+                <div
+                  key={vehicle.id}
+                  className="flex items-center justify-between rounded-lg bg-white p-3 border border-gray-200"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
+                      <Car className="h-4 w-4 text-blue-700" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">
+                        {vehicle.year && `${vehicle.year} `}{vehicle.make} {vehicle.model}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {getVehicleTypeDisplayName(vehicle.type)} • {vehicle.licensePlate}
+                        {vehicle.licensePlateState && ` (${vehicle.licensePlateState})`}
+                        {vehicle.length && ` • ${vehicle.length} ft`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEditVehicle(index)}
+                      className="text-gray-400 hover:text-gray-600 p-1"
+                      aria-label={`Edit ${vehicle.make} ${vehicle.model}`}
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveVehicle(index)}
+                      className="text-red-400 hover:text-red-600 p-1"
+                      aria-label={`Remove ${vehicle.make} ${vehicle.model}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add Vehicle Form */}
+          {showVehicleForm ? (
+            <div className="rounded-lg bg-white p-4 border border-gray-200">
+              <h4 className="text-sm font-medium text-gray-900 mb-4">
+                {editingVehicleIndex !== null ? 'Edit Vehicle' : 'Add Vehicle'}
+              </h4>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {/* Vehicle Type */}
+                <div>
+                  <label htmlFor="vehicleType" className="block text-sm font-medium text-gray-700 mb-1">
+                    Vehicle Type <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    id="vehicleType"
+                    value={vehicleForm.type || 'car'}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, type: e.target.value as BookingVehicle['type'] }))}
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  >
+                    <option value="car">Car</option>
+                    <option value="truck">Truck</option>
+                    <option value="suv">SUV</option>
+                    <option value="rv">RV</option>
+                    <option value="motorhome">Motorhome</option>
+                    <option value="trailer">Trailer</option>
+                    {vehicleSettings.boatTrackingEnabled && <option value="boat">Boat</option>}
+                    <option value="motorcycle">Motorcycle</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+
+                {/* Make */}
+                <div>
+                  <label htmlFor="vehicleMake" className="block text-sm font-medium text-gray-700 mb-1">
+                    Make {vehicleSettings.requireMakeModel && <span className="text-red-500">*</span>}
+                  </label>
+                  <input
+                    type="text"
+                    id="vehicleMake"
+                    value={vehicleForm.make || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, make: e.target.value }))}
+                    placeholder="Ford, Toyota, etc."
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Model */}
+                <div>
+                  <label htmlFor="vehicleModel" className="block text-sm font-medium text-gray-700 mb-1">
+                    Model {vehicleSettings.requireMakeModel && <span className="text-red-500">*</span>}
+                  </label>
+                  <input
+                    type="text"
+                    id="vehicleModel"
+                    value={vehicleForm.model || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, model: e.target.value }))}
+                    placeholder="F-150, Camry, etc."
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Year */}
+                <div>
+                  <label htmlFor="vehicleYear" className="block text-sm font-medium text-gray-700 mb-1">
+                    Year
+                  </label>
+                  <input
+                    type="number"
+                    id="vehicleYear"
+                    value={vehicleForm.year || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, year: e.target.value ? parseInt(e.target.value) : undefined }))}
+                    placeholder="2024"
+                    min="1900"
+                    max={new Date().getFullYear() + 1}
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* License Plate */}
+                <div>
+                  <label htmlFor="vehiclePlate" className="block text-sm font-medium text-gray-700 mb-1">
+                    License Plate {vehicleSettings.requireLicensePlate && <span className="text-red-500">*</span>}
+                  </label>
+                  <input
+                    type="text"
+                    id="vehiclePlate"
+                    value={vehicleForm.licensePlate || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, licensePlate: e.target.value.toUpperCase() }))}
+                    placeholder="ABC-1234"
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* State/Province */}
+                <div>
+                  <label htmlFor="vehicleState" className="block text-sm font-medium text-gray-700 mb-1">
+                    State/Province
+                  </label>
+                  <input
+                    type="text"
+                    id="vehicleState"
+                    value={vehicleForm.licensePlateState || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, licensePlateState: e.target.value.toUpperCase() }))}
+                    placeholder="CA"
+                    maxLength={3}
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Color */}
+                <div>
+                  <label htmlFor="vehicleColor" className="block text-sm font-medium text-gray-700 mb-1">
+                    Color
+                  </label>
+                  <input
+                    type="text"
+                    id="vehicleColor"
+                    value={vehicleForm.color || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, color: e.target.value }))}
+                    placeholder="Blue"
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+
+                {/* Length (for RV/Trailer/Boat) */}
+                {showLengthField && (
+                  <div>
+                    <label htmlFor="vehicleLength" className="block text-sm font-medium text-gray-700 mb-1">
+                      Length (feet) {vehicleSettings.requireRvLength && <span className="text-red-500">*</span>}
+                    </label>
+                    <input
+                      type="number"
+                      id="vehicleLength"
+                      value={vehicleForm.length || ''}
+                      onChange={(e) => setVehicleForm(prev => ({ ...prev, length: e.target.value ? parseInt(e.target.value) : undefined }))}
+                      placeholder="32"
+                      min="1"
+                      max="100"
+                      className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                    />
+                    {vehicleSettings.maxRvLength && vehicleForm.type !== 'boat' && (
+                      <p className="mt-1 text-xs text-gray-500">Max length: {vehicleSettings.maxRvLength} ft</p>
+                    )}
+                    {vehicleSettings.maxBoatLength && vehicleForm.type === 'boat' && (
+                      <p className="mt-1 text-xs text-gray-500">Max length: {vehicleSettings.maxBoatLength} ft</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Notes */}
+                <div className="sm:col-span-2">
+                  <label htmlFor="vehicleNotes" className="block text-sm font-medium text-gray-700 mb-1">
+                    Additional Notes
+                  </label>
+                  <textarea
+                    id="vehicleNotes"
+                    value={vehicleForm.notes || ''}
+                    onChange={(e) => setVehicleForm(prev => ({ ...prev, notes: e.target.value }))}
+                    placeholder="Special requirements, towing a trailer, etc."
+                    rows={2}
+                    className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Form Actions */}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowVehicleForm(false);
+                    setEditingVehicleIndex(null);
+                    setVehicleForm({
+                      type: 'car',
+                      make: '',
+                      model: '',
+                      year: undefined,
+                      color: '',
+                      licensePlate: '',
+                      licensePlateState: '',
+                      length: undefined,
+                      notes: '',
+                    });
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddVehicle}
+                  disabled={!vehicleForm.licensePlate || (vehicleSettings.requireMakeModel && (!vehicleForm.make || !vehicleForm.model))}
+                  className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {editingVehicleIndex !== null ? 'Update Vehicle' : 'Add Vehicle'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            canAddMoreVehicles && (
+              <button
+                type="button"
+                onClick={() => setShowVehicleForm(true)}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg border-2 border-dashed border-blue-300 text-blue-700 hover:bg-blue-100 transition-colors"
+              >
+                <Plus className="h-5 w-5" />
+                Add a Vehicle
+              </button>
+            )
+          )}
+
+          {!canAddMoreVehicles && bookingState.vehicles.length > 0 && (
+            <p className="text-sm text-blue-700 text-center mt-2">
+              Maximum of {vehicleSettings.maxVehiclesAllowed} vehicles allowed per booking
+            </p>
+          )}
+
+          {/* Validation Error */}
+          {errors.vehicles && (
+            <div className="mt-2 flex items-center gap-1 text-sm text-red-600">
+              <AlertCircle className="h-4 w-4" />
+              {errors.vehicles}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
 }

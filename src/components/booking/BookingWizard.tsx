@@ -33,6 +33,29 @@ export interface BookingPet {
   notes?: string;
 }
 
+// Vehicle information type
+export interface BookingVehicle {
+  id: string;
+  type: 'car' | 'truck' | 'suv' | 'rv' | 'motorhome' | 'trailer' | 'boat' | 'motorcycle' | 'other';
+  make: string;
+  model: string;
+  year?: number;
+  color?: string;
+  licensePlate: string;
+  licensePlateState?: string;
+  length?: number; // in feet
+  height?: number; // in feet
+  slideOuts?: number; // for RVs
+  towedVehicle?: {
+    type: string;
+    make?: string;
+    model?: string;
+    licensePlate: string;
+    length?: number;
+  };
+  notes?: string;
+}
+
 export interface BookingState {
   // Step 1: Dates
   checkInDate: string;
@@ -60,6 +83,9 @@ export interface BookingState {
   // Pet Information
   hasPets: boolean;
   pets: BookingPet[];
+  // Vehicle Information
+  hasVehicles: boolean;
+  vehicles: BookingVehicle[];
   // Booking Source (captured from UTM parameters)
   bookingSource: string;
   utmMedium?: string;
@@ -86,6 +112,8 @@ const initialBookingState: BookingState = {
   guestNotes: '',
   hasPets: false,
   pets: [],
+  hasVehicles: false,
+  vehicles: [],
   bookingSource: 'direct',
   utmMedium: undefined,
   utmCampaign: undefined,

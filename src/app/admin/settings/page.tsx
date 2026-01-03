@@ -71,6 +71,7 @@ import {
   Sun,
   CloudSnow,
   Package,
+  Car,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -83,6 +84,7 @@ const tabs = [
   { id: 'check-in', name: 'Check-In', icon: ClipboardCheck },
   { id: 'operations', name: 'Operations', icon: Sparkles },
   { id: 'pets', name: 'Pets', icon: Dog },
+  { id: 'vehicles', name: 'Vehicles', icon: Car },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'languages', name: 'Languages', icon: Languages },
   { id: 'branding', name: 'Branding', icon: Palette },
@@ -1949,6 +1951,11 @@ export default function SettingsPage() {
           {/* Pets Tab */}
           {activeTab === 'pets' && (
             <PetsSettingsTab />
+          )}
+
+          {/* Vehicles Tab */}
+          {activeTab === 'vehicles' && (
+            <VehiclesSettingsTab />
           )}
 
           {/* Labels Tab */}
@@ -6708,6 +6715,485 @@ function PetsSettingsTab() {
                   When pet tracking is enabled, guests will be prompted to add their pet's details during
                   the booking process. This includes pet type, breed, name, weight, and vaccination status.
                   Pet information is saved to guest profiles for future bookings.
+                </p>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Vehicles Settings Tab Component
+function VehiclesSettingsTab() {
+  const [vehicleSettings, setVehicleSettings] = useState({
+    vehicleTrackingEnabled: true,
+    requireVehicleInfo: true,
+    requireLicensePlate: true,
+    requireMakeModel: true,
+    maxVehiclesAllowed: 3,
+    rvTrackingEnabled: true,
+    requireRvLength: true,
+    maxRvLength: 45 as number | null,
+    requireTowedVehicleInfo: true,
+    boatTrackingEnabled: true,
+    requireBoatLength: true,
+    maxBoatLength: 30 as number | null,
+    validateAgainstSiteCapacity: true,
+    showLengthWarning: true,
+    lengthWarningThreshold: 90,
+    vehiclePolicyText: `Vehicle Policy:
+- All vehicles must be registered at check-in
+- Maximum 2 vehicles per standard site
+- RV sites accommodate up to 45 feet
+- Trailers and towed vehicles must be listed
+- Boat trailers welcome at waterfront sites
+- Please keep vehicles in designated parking areas
+- Speed limit: 5 MPH throughout the property`,
+  });
+  const [hasChanges, setHasChanges] = useState(false);
+
+  // Load settings from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_vehicle_settings');
+      if (stored) {
+        try {
+          const allSettings = JSON.parse(stored);
+          const orgSettings = allSettings.find((s: { organizationSlug: string }) => s.organizationSlug === 'demo-campground');
+          if (orgSettings) {
+            setVehicleSettings(prev => ({ ...prev, ...orgSettings }));
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+    }
+  }, []);
+
+  const handleChange = <K extends keyof typeof vehicleSettings>(key: K, value: typeof vehicleSettings[K]) => {
+    setVehicleSettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const handleSave = () => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_vehicle_settings');
+      let allSettings = [];
+      try {
+        allSettings = stored ? JSON.parse(stored) : [];
+      } catch {
+        allSettings = [];
+      }
+
+      const orgSlug = 'demo-campground';
+      const existingIndex = allSettings.findIndex((s: { organizationSlug: string }) => s.organizationSlug === orgSlug);
+
+      const updatedSettings = { ...vehicleSettings, organizationSlug: orgSlug };
+
+      if (existingIndex >= 0) {
+        allSettings[existingIndex] = updatedSettings;
+      } else {
+        allSettings.push(updatedSettings);
+      }
+
+      localStorage.setItem('oms_vehicle_settings', JSON.stringify(allSettings));
+      setHasChanges(false);
+      toast.success('Vehicle settings saved successfully');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Vehicle & Trailer Settings</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure vehicle tracking, RV/trailer requirements, and registration policies
+          </p>
+        </div>
+        {hasChanges && (
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            Save Changes
+          </button>
+        )}
+      </div>
+
+      {/* Master Toggle */}
+      <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+            <Car className="h-5 w-5 text-blue-600" />
+          </div>
+          <div>
+            <h3 className="font-medium text-gray-900">Vehicle Tracking</h3>
+            <p className="text-sm text-gray-500">Collect and track vehicle information for bookings</p>
+          </div>
+        </div>
+        <button
+          onClick={() => handleChange('vehicleTrackingEnabled', !vehicleSettings.vehicleTrackingEnabled)}
+          className={`relative h-6 w-11 rounded-full transition-colors ${
+            vehicleSettings.vehicleTrackingEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+              vehicleSettings.vehicleTrackingEnabled ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
+      {vehicleSettings.vehicleTrackingEnabled && (
+        <>
+          {/* Basic Requirements */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-4">Registration Requirements</h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between py-2">
+                <div>
+                  <p className="font-medium text-gray-700 text-sm">Require Vehicle Information</p>
+                  <p className="text-xs text-gray-500">Guests must provide at least one vehicle</p>
+                </div>
+                <button
+                  onClick={() => handleChange('requireVehicleInfo', !vehicleSettings.requireVehicleInfo)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    vehicleSettings.requireVehicleInfo ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      vehicleSettings.requireVehicleInfo ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between py-2 border-t border-gray-100">
+                <div>
+                  <p className="font-medium text-gray-700 text-sm">Require License Plate</p>
+                  <p className="text-xs text-gray-500">License plate is required for all vehicles</p>
+                </div>
+                <button
+                  onClick={() => handleChange('requireLicensePlate', !vehicleSettings.requireLicensePlate)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    vehicleSettings.requireLicensePlate ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      vehicleSettings.requireLicensePlate ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between py-2 border-t border-gray-100">
+                <div>
+                  <p className="font-medium text-gray-700 text-sm">Require Make & Model</p>
+                  <p className="text-xs text-gray-500">Vehicle make and model must be provided</p>
+                </div>
+                <button
+                  onClick={() => handleChange('requireMakeModel', !vehicleSettings.requireMakeModel)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    vehicleSettings.requireMakeModel ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      vehicleSettings.requireMakeModel ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Vehicle Limits */}
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Maximum Vehicles Per Booking
+              </label>
+              <select
+                value={vehicleSettings.maxVehiclesAllowed}
+                onChange={(e) => handleChange('maxVehiclesAllowed', parseInt(e.target.value))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              >
+                {[1, 2, 3, 4, 5].map(num => (
+                  <option key={num} value={num}>{num} vehicle{num > 1 ? 's' : ''}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* RV/Trailer Settings */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-100">
+                  <Car className="h-4 w-4 text-green-600" />
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900">RV & Trailer Tracking</h3>
+                  <p className="text-xs text-gray-500">Track RV/motorhome and trailer details</p>
+                </div>
+              </div>
+              <button
+                onClick={() => handleChange('rvTrackingEnabled', !vehicleSettings.rvTrackingEnabled)}
+                className={`relative h-6 w-11 rounded-full transition-colors ${
+                  vehicleSettings.rvTrackingEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    vehicleSettings.rvTrackingEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {vehicleSettings.rvTrackingEnabled && (
+              <div className="space-y-4 pt-4 border-t border-gray-100">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-gray-700 text-sm">Require RV Length</p>
+                    <p className="text-xs text-gray-500">Length is required for RVs and trailers</p>
+                  </div>
+                  <button
+                    onClick={() => handleChange('requireRvLength', !vehicleSettings.requireRvLength)}
+                    className={`relative h-6 w-11 rounded-full transition-colors ${
+                      vehicleSettings.requireRvLength ? 'bg-[#06251c]' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                        vehicleSettings.requireRvLength ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Maximum RV/Trailer Length (feet)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      value={vehicleSettings.maxRvLength || ''}
+                      onChange={(e) => handleChange('maxRvLength', e.target.value ? parseInt(e.target.value) : null)}
+                      placeholder="No limit"
+                      min="10"
+                      max="100"
+                      className="flex-1 rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                    {vehicleSettings.maxRvLength && (
+                      <button
+                        onClick={() => handleChange('maxRvLength', null)}
+                        className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                  <div>
+                    <p className="font-medium text-gray-700 text-sm">Require Towed Vehicle Info</p>
+                    <p className="text-xs text-gray-500">Track vehicles being towed behind RVs</p>
+                  </div>
+                  <button
+                    onClick={() => handleChange('requireTowedVehicleInfo', !vehicleSettings.requireTowedVehicleInfo)}
+                    className={`relative h-6 w-11 rounded-full transition-colors ${
+                      vehicleSettings.requireTowedVehicleInfo ? 'bg-[#06251c]' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                        vehicleSettings.requireTowedVehicleInfo ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Boat Settings */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-100">
+                  <Waves className="h-4 w-4 text-cyan-600" />
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900">Boat Tracking</h3>
+                  <p className="text-xs text-gray-500">Track boat and watercraft details</p>
+                </div>
+              </div>
+              <button
+                onClick={() => handleChange('boatTrackingEnabled', !vehicleSettings.boatTrackingEnabled)}
+                className={`relative h-6 w-11 rounded-full transition-colors ${
+                  vehicleSettings.boatTrackingEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    vehicleSettings.boatTrackingEnabled ? 'translate-x-5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {vehicleSettings.boatTrackingEnabled && (
+              <div className="space-y-4 pt-4 border-t border-gray-100">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium text-gray-700 text-sm">Require Boat Length</p>
+                    <p className="text-xs text-gray-500">Length is required for boats and watercraft</p>
+                  </div>
+                  <button
+                    onClick={() => handleChange('requireBoatLength', !vehicleSettings.requireBoatLength)}
+                    className={`relative h-6 w-11 rounded-full transition-colors ${
+                      vehicleSettings.requireBoatLength ? 'bg-[#06251c]' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                        vehicleSettings.requireBoatLength ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Maximum Boat Length (feet)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      value={vehicleSettings.maxBoatLength || ''}
+                      onChange={(e) => handleChange('maxBoatLength', e.target.value ? parseInt(e.target.value) : null)}
+                      placeholder="No limit"
+                      min="5"
+                      max="100"
+                      className="flex-1 rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                    {vehicleSettings.maxBoatLength && (
+                      <button
+                        onClick={() => handleChange('maxBoatLength', null)}
+                        className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Validation Settings */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-4">Validation & Warnings</h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between py-2">
+                <div>
+                  <p className="font-medium text-gray-700 text-sm">Validate Against Site Capacity</p>
+                  <p className="text-xs text-gray-500">Check vehicle length against resource&apos;s max length</p>
+                </div>
+                <button
+                  onClick={() => handleChange('validateAgainstSiteCapacity', !vehicleSettings.validateAgainstSiteCapacity)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    vehicleSettings.validateAgainstSiteCapacity ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      vehicleSettings.validateAgainstSiteCapacity ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between py-2 border-t border-gray-100">
+                <div>
+                  <p className="font-medium text-gray-700 text-sm">Show Length Warning</p>
+                  <p className="text-xs text-gray-500">Warn when vehicle approaches site capacity</p>
+                </div>
+                <button
+                  onClick={() => handleChange('showLengthWarning', !vehicleSettings.showLengthWarning)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    vehicleSettings.showLengthWarning ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                      vehicleSettings.showLengthWarning ? 'translate-x-5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {vehicleSettings.showLengthWarning && (
+                <div className="pt-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Warning Threshold (% of site capacity)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      min="50"
+                      max="100"
+                      value={vehicleSettings.lengthWarningThreshold}
+                      onChange={(e) => handleChange('lengthWarningThreshold', parseInt(e.target.value))}
+                      className="flex-1"
+                    />
+                    <span className="text-sm font-medium text-gray-700 w-12">{vehicleSettings.lengthWarningThreshold}%</span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Show warning when vehicle length exceeds this percentage of site capacity
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Vehicle Policy Text */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Vehicle Policy (Displayed to Guests)
+            </label>
+            <textarea
+              value={vehicleSettings.vehiclePolicyText}
+              onChange={(e) => handleChange('vehiclePolicyText', e.target.value)}
+              rows={8}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              placeholder="Enter your vehicle policy..."
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              This policy will be shown to guests when they add vehicles to their booking
+            </p>
+          </div>
+
+          {/* Info Box */}
+          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+            <div className="flex items-start gap-3">
+              <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium mb-1">Vehicle Information Collection</p>
+                <p>
+                  When vehicle tracking is enabled, guests will be prompted to add their vehicle details during
+                  the booking process. This includes vehicle type, make/model, license plate, and length for RVs/trailers.
+                  Vehicle information is saved to guest profiles for future bookings.
                 </p>
               </div>
             </div>
