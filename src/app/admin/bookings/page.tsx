@@ -51,6 +51,7 @@ import {
   sendInvoice,
   formatInvoiceCurrency,
   formatInvoiceDate,
+  downloadInvoicePDF,
   type Invoice,
   type InvoiceLineItem,
 } from '@/lib/data/invoice-store';
@@ -1349,127 +1350,13 @@ export default function BookingsPage() {
     }
   };
 
-  // Download invoice as PDF (simulated)
+  // Download invoice as PDF with professional styling
   const handleDownloadInvoice = () => {
     if (!generatedInvoice) return;
 
-    // Create a printable invoice and trigger print dialog
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      const invoiceSettings = getInvoiceSettings(currentOrg.id);
-      printWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Invoice ${generatedInvoice.invoiceNumber}</title>
-          <style>
-            body { font-family: system-ui, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
-            .header { display: flex; justify-content: space-between; margin-bottom: 40px; }
-            .company { }
-            .company h1 { font-size: 24px; margin: 0 0 8px 0; color: #06251c; }
-            .company p { margin: 2px 0; font-size: 14px; color: #666; }
-            .invoice-title { text-align: right; }
-            .invoice-title h2 { font-size: 32px; margin: 0; color: #06251c; }
-            .invoice-title p { margin: 4px 0; font-size: 14px; color: #666; }
-            .bill-to { margin-bottom: 30px; }
-            .bill-to h3 { font-size: 12px; color: #999; text-transform: uppercase; margin: 0 0 8px 0; }
-            .bill-to p { margin: 2px 0; font-size: 14px; }
-            .booking-ref { background: #f5f5f5; padding: 12px; margin-bottom: 30px; border-radius: 4px; }
-            .booking-ref p { margin: 2px 0; font-size: 13px; color: #666; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-            th { text-align: left; padding: 10px 0; border-bottom: 2px solid #ddd; font-size: 12px; color: #999; text-transform: uppercase; }
-            td { padding: 12px 0; border-bottom: 1px solid #eee; font-size: 14px; }
-            .text-right { text-align: right; }
-            .totals { margin-left: auto; width: 300px; }
-            .totals .row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; }
-            .totals .total { border-top: 2px solid #06251c; font-size: 18px; font-weight: bold; }
-            .totals .total span:last-child { color: #06251c; }
-            .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #eee; text-align: center; font-size: 14px; color: #666; }
-            .terms { margin-top: 20px; font-size: 12px; color: #999; }
-            @media print { body { padding: 20px; } }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <div class="company">
-              <h1>${invoiceSettings.companyName}</h1>
-              <p>${invoiceSettings.companyAddress.replace(/\n/g, '<br>')}</p>
-              <p>${invoiceSettings.companyEmail}</p>
-              <p>${invoiceSettings.companyPhone}</p>
-            </div>
-            <div class="invoice-title">
-              <h2>INVOICE</h2>
-              <p><strong>${generatedInvoice.invoiceNumber}</strong></p>
-              <p>Date: ${formatInvoiceDate(generatedInvoice.issueDate)}</p>
-              <p>Due: ${formatInvoiceDate(generatedInvoice.dueDate)}</p>
-            </div>
-          </div>
-          <div class="bill-to">
-            <h3>Bill To</h3>
-            <p><strong>${generatedInvoice.guestName}</strong></p>
-            <p>${generatedInvoice.guestEmail}</p>
-            ${generatedInvoice.guestAddress ? `<p>${generatedInvoice.guestAddress}</p>` : ''}
-          </div>
-          <div class="booking-ref">
-            <p><strong>Booking:</strong> ${generatedInvoice.confirmationNumber} | ${generatedInvoice.resourceName}</p>
-            <p>${formatInvoiceDate(generatedInvoice.checkInDate)} - ${formatInvoiceDate(generatedInvoice.checkOutDate)}</p>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th class="text-right">Qty</th>
-                <th class="text-right">Price</th>
-                <th class="text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${generatedInvoice.lineItems.map(item => `
-                <tr>
-                  <td>${item.description}</td>
-                  <td class="text-right">${item.quantity}</td>
-                  <td class="text-right">${formatInvoiceCurrency(item.unitPrice)}</td>
-                  <td class="text-right">${formatInvoiceCurrency(item.total)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          <div class="totals">
-            <div class="row">
-              <span>Subtotal</span>
-              <span>${formatInvoiceCurrency(generatedInvoice.subtotal)}</span>
-            </div>
-            <div class="row">
-              <span>${invoiceSettings.taxLabel} (${generatedInvoice.taxRate}%)</span>
-              <span>${formatInvoiceCurrency(generatedInvoice.taxAmount)}</span>
-            </div>
-            <div class="row total">
-              <span>Total</span>
-              <span>${formatInvoiceCurrency(generatedInvoice.total)}</span>
-            </div>
-            ${generatedInvoice.amountPaid > 0 ? `
-              <div class="row" style="color: #16a34a;">
-                <span>Amount Paid</span>
-                <span>-${formatInvoiceCurrency(generatedInvoice.amountPaid)}</span>
-              </div>
-              <div class="row" style="font-weight: bold;">
-                <span>Balance Due</span>
-                <span>${formatInvoiceCurrency(generatedInvoice.balance)}</span>
-              </div>
-            ` : ''}
-          </div>
-          ${invoiceSettings.footerText ? `<div class="footer">${invoiceSettings.footerText}</div>` : ''}
-          ${invoiceSettings.termsAndConditions ? `<div class="terms"><strong>Terms & Conditions:</strong> ${invoiceSettings.termsAndConditions}</div>` : ''}
-        </body>
-        </html>
-      `);
-      printWindow.document.close();
-      printWindow.focus();
-      setTimeout(() => {
-        printWindow.print();
-      }, 250);
-    }
-    toast.success('Invoice PDF generated');
+    const invoiceSettings = getInvoiceSettings(currentOrg.id);
+    downloadInvoicePDF(generatedInvoice, invoiceSettings);
+    toast.success('Invoice PDF generated - use browser print dialog to save as PDF');
   };
 
   // Filter and search bookings

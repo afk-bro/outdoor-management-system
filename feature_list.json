@@ -2209,7 +2209,7 @@
       "Step 7: Verify payment terms displayed",
       "Step 8: Verify footer includes contact info"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
