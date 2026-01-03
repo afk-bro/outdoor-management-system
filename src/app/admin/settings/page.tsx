@@ -95,6 +95,7 @@ const tabs = [
   { id: 'booking-sources', name: 'Booking Sources', icon: Target, isLink: true, href: '/admin/settings/booking-sources' },
   { id: 'booking-rules', name: 'Booking Rules', icon: Clock, isLink: true, href: '/admin/settings/booking-rules' },
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
+  { id: 'dynamic-pricing', name: 'Dynamic Pricing', icon: Activity, isLink: true, href: '/admin/settings/dynamic-pricing' },
   { id: 'reviews', name: 'Reviews', icon: Star },
   { id: 'privacy', name: 'Privacy', icon: Shield },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },

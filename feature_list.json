@@ -2225,7 +2225,7 @@
       "Step 8: Verify zoom controls are accessible",
       "Step 9: Test on mobile touch device"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -2325,7 +2325,7 @@
       "Step 10: Book and verify invoice reflects dynamic price",
       "Step 11: Check admin reports show dynamic pricing revenue impact"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
