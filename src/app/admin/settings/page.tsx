@@ -99,6 +99,7 @@ const tabs = [
   { id: 'notifications', name: 'Notifications', icon: Bell },
   { id: 'integrations', name: 'Integrations', icon: Link2 },
   { id: 'payment', name: 'Payment', icon: CreditCard },
+  { id: 'taxes', name: 'Tax Configuration', icon: FileText },
   { id: 'deposits', name: 'Security Deposits', icon: ShieldAlert },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
@@ -4564,6 +4565,11 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {/* Tax Configuration Tab */}
+          {activeTab === 'taxes' && (
+            <TaxConfigurationTab />
+          )}
+
           {/* Security Deposits Tab */}
           {activeTab === 'deposits' && (
             <SecurityDepositsSettingsTab />
@@ -7940,6 +7946,789 @@ We require emergency contact information to ensure guest safety during your stay
             </div>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+// Tax Configuration Tab Component
+function TaxConfigurationTab() {
+  const [taxSettings, setTaxSettings] = useState({
+    taxEnabled: true,
+    showTaxBreakdown: true,
+    includeTaxInDisplayedPrices: false,
+    taxRoundingMode: 'nearest' as 'nearest' | 'up' | 'down',
+    taxIdLabel: 'Tax ID',
+    organizationTaxId: '12-3456789',
+  });
+
+  const [jurisdictions, setJurisdictions] = useState<Array<{
+    id: string;
+    name: string;
+    description: string;
+    taxType: 'sales' | 'occupancy' | 'local' | 'state' | 'county' | 'tourism' | 'custom';
+    rate: number;
+    isCompound: boolean;
+    priority: number;
+    taxableItems: string[];
+    effectiveFrom: string;
+    effectiveTo: string;
+    isActive: boolean;
+  }>>([
+    {
+      id: 'tax-1',
+      name: 'California State Sales Tax',
+      description: 'California state sales tax on accommodations',
+      taxType: 'state',
+      rate: 7.25,
+      isCompound: false,
+      priority: 1,
+      taxableItems: ['accommodation', 'extras', 'packages'],
+      effectiveFrom: '2024-01-01',
+      effectiveTo: '',
+      isActive: true,
+    },
+    {
+      id: 'tax-2',
+      name: 'County Occupancy Tax',
+      description: 'Local county transient occupancy tax',
+      taxType: 'occupancy',
+      rate: 10.0,
+      isCompound: false,
+      priority: 2,
+      taxableItems: ['accommodation'],
+      effectiveFrom: '2024-01-01',
+      effectiveTo: '',
+      isActive: true,
+    },
+    {
+      id: 'tax-3',
+      name: 'Tourism Improvement District',
+      description: 'Local tourism assessment',
+      taxType: 'tourism',
+      rate: 2.0,
+      isCompound: false,
+      priority: 3,
+      taxableItems: ['accommodation'],
+      effectiveFrom: '2024-01-01',
+      effectiveTo: '',
+      isActive: true,
+    },
+    {
+      id: 'tax-4',
+      name: 'Local District Tax',
+      description: 'City/district additional sales tax',
+      taxType: 'local',
+      rate: 1.5,
+      isCompound: false,
+      priority: 4,
+      taxableItems: ['accommodation', 'extras', 'fees', 'packages'],
+      effectiveFrom: '2024-01-01',
+      effectiveTo: '',
+      isActive: true,
+    },
+  ]);
+
+  const [hasChanges, setHasChanges] = useState(false);
+  const [editingJurisdiction, setEditingJurisdiction] = useState<string | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newJurisdiction, setNewJurisdiction] = useState({
+    name: '',
+    description: '',
+    taxType: 'sales' as 'sales' | 'occupancy' | 'local' | 'state' | 'county' | 'tourism' | 'custom',
+    rate: 0,
+    isCompound: false,
+    taxableItems: ['accommodation'] as string[],
+    effectiveFrom: new Date().toISOString().split('T')[0] || new Date().toISOString().slice(0, 10),
+    effectiveTo: '',
+    isActive: true,
+  });
+
+  const taxTypes = [
+    { value: 'sales', label: 'Sales Tax' },
+    { value: 'occupancy', label: 'Occupancy Tax' },
+    { value: 'local', label: 'Local Tax' },
+    { value: 'state', label: 'State Tax' },
+    { value: 'county', label: 'County Tax' },
+    { value: 'tourism', label: 'Tourism Tax' },
+    { value: 'custom', label: 'Custom Tax' },
+  ];
+
+  const taxableItems = [
+    { value: 'accommodation', label: 'Accommodation' },
+    { value: 'extras', label: 'Extras & Add-ons' },
+    { value: 'fees', label: 'Fees' },
+    { value: 'pet_fees', label: 'Pet Fees' },
+    { value: 'cleaning_fees', label: 'Cleaning Fees' },
+    { value: 'service_fees', label: 'Service Fees' },
+    { value: 'packages', label: 'Packages' },
+  ];
+
+  // Load settings from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const storedSettings = localStorage.getItem('oms_tax_settings');
+      if (storedSettings) {
+        try {
+          const allSettings = JSON.parse(storedSettings);
+          const orgSettings = allSettings['pine-valley-resort'];
+          if (orgSettings) {
+            setTaxSettings(prev => ({ ...prev, ...orgSettings }));
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+
+      const storedJurisdictions = localStorage.getItem('oms_tax_jurisdictions');
+      if (storedJurisdictions) {
+        try {
+          const allJurisdictions = JSON.parse(storedJurisdictions);
+          const orgJurisdictions = allJurisdictions.filter((j: { organizationSlug: string }) => j.organizationSlug === 'pine-valley-resort');
+          if (orgJurisdictions.length > 0) {
+            setJurisdictions(orgJurisdictions);
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+    }
+  }, []);
+
+  const handleSettingsChange = <K extends keyof typeof taxSettings>(key: K, value: typeof taxSettings[K]) => {
+    setTaxSettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const handleJurisdictionChange = (id: string, field: string, value: unknown) => {
+    setJurisdictions(prev =>
+      prev.map(j => (j.id === id ? { ...j, [field]: value } : j))
+    );
+    setHasChanges(true);
+  };
+
+  const handleAddJurisdiction = () => {
+    const newId = `tax-${Date.now()}`;
+    setJurisdictions(prev => [
+      ...prev,
+      {
+        id: newId,
+        ...newJurisdiction,
+        priority: prev.length + 1,
+      },
+    ]);
+    setNewJurisdiction({
+      name: '',
+      description: '',
+      taxType: 'sales',
+      rate: 0,
+      isCompound: false,
+      taxableItems: ['accommodation'],
+      effectiveFrom: new Date().toISOString().split('T')[0] || new Date().toISOString().slice(0, 10),
+      effectiveTo: '',
+      isActive: true,
+    });
+    setShowAddModal(false);
+    setHasChanges(true);
+    toast.success('Tax jurisdiction created');
+  };
+
+  const handleDeleteJurisdiction = (id: string) => {
+    if (confirm('Are you sure you want to delete this tax jurisdiction?')) {
+      setJurisdictions(prev => prev.filter(j => j.id !== id));
+      setHasChanges(true);
+      toast.success('Tax jurisdiction deleted');
+    }
+  };
+
+  const handleSave = () => {
+    if (typeof window !== 'undefined') {
+      // Save settings
+      const existingSettings = localStorage.getItem('oms_tax_settings');
+      let allSettings: Record<string, typeof taxSettings> = {};
+      try {
+        allSettings = existingSettings ? JSON.parse(existingSettings) : {};
+      } catch {
+        allSettings = {};
+      }
+      allSettings['pine-valley-resort'] = taxSettings;
+      localStorage.setItem('oms_tax_settings', JSON.stringify(allSettings));
+
+      // Save jurisdictions
+      const existingJurisdictions = localStorage.getItem('oms_tax_jurisdictions');
+      let allJurisdictions: Array<{ organizationSlug: string; id: string }> = [];
+      try {
+        allJurisdictions = existingJurisdictions ? JSON.parse(existingJurisdictions) : [];
+      } catch {
+        allJurisdictions = [];
+      }
+      // Remove existing jurisdictions for this org and add new ones
+      allJurisdictions = allJurisdictions.filter(j => j.organizationSlug !== 'pine-valley-resort');
+      const orgJurisdictions = jurisdictions.map(j => ({ ...j, organizationSlug: 'pine-valley-resort' }));
+      allJurisdictions = [...allJurisdictions, ...orgJurisdictions];
+      localStorage.setItem('oms_tax_jurisdictions', JSON.stringify(allJurisdictions));
+
+      setHasChanges(false);
+      toast.success('Tax settings saved');
+    }
+  };
+
+  const getTaxTypeColor = (type: string) => {
+    const colors: Record<string, string> = {
+      sales: 'bg-blue-100 text-blue-800',
+      occupancy: 'bg-purple-100 text-purple-800',
+      local: 'bg-green-100 text-green-800',
+      state: 'bg-orange-100 text-orange-800',
+      county: 'bg-yellow-100 text-yellow-800',
+      tourism: 'bg-pink-100 text-pink-800',
+      custom: 'bg-gray-100 text-gray-800',
+    };
+    return colors[type] || 'bg-gray-100 text-gray-800';
+  };
+
+  const totalEffectiveRate = jurisdictions
+    .filter(j => j.isActive)
+    .reduce((sum, j) => sum + j.rate, 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Tax Configuration</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure tax jurisdictions and rates for booking calculations
+          </p>
+        </div>
+        {hasChanges && (
+          <button
+            onClick={handleSave}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            Save Changes
+          </button>
+        )}
+      </div>
+
+      {/* General Tax Settings */}
+      <div className="rounded-lg border border-gray-200 p-4">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <div className="font-medium text-gray-900">Enable Tax Collection</div>
+            <div className="text-sm text-gray-500">
+              Apply configured taxes to bookings and extras
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={taxSettings.taxEnabled}
+            onClick={() => handleSettingsChange('taxEnabled', !taxSettings.taxEnabled)}
+            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+              taxSettings.taxEnabled ? 'bg-[#06251c]' : 'bg-gray-200'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                taxSettings.taxEnabled ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {taxSettings.taxEnabled && (
+          <div className="space-y-4 pt-4 border-t border-gray-100">
+            {/* Tax Display Options */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-medium text-gray-700">Show Tax Breakdown</div>
+                  <div className="text-xs text-gray-500">Display individual tax lines</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={taxSettings.showTaxBreakdown}
+                  onClick={() => handleSettingsChange('showTaxBreakdown', !taxSettings.showTaxBreakdown)}
+                  className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    taxSettings.showTaxBreakdown ? 'bg-[#06251c]' : 'bg-gray-200'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      taxSettings.showTaxBreakdown ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-medium text-gray-700">Tax-Inclusive Prices</div>
+                  <div className="text-xs text-gray-500">Include tax in displayed prices</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={taxSettings.includeTaxInDisplayedPrices}
+                  onClick={() => handleSettingsChange('includeTaxInDisplayedPrices', !taxSettings.includeTaxInDisplayedPrices)}
+                  className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    taxSettings.includeTaxInDisplayedPrices ? 'bg-[#06251c]' : 'bg-gray-200'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      taxSettings.includeTaxInDisplayedPrices ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Rounding Mode */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Tax Rounding Mode
+              </label>
+              <select
+                value={taxSettings.taxRoundingMode}
+                onChange={(e) => handleSettingsChange('taxRoundingMode', e.target.value as 'nearest' | 'up' | 'down')}
+                className="w-full max-w-xs rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              >
+                <option value="nearest">Round to nearest cent</option>
+                <option value="up">Always round up</option>
+                <option value="down">Always round down</option>
+              </select>
+            </div>
+
+            {/* Tax ID */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Tax ID Label
+                </label>
+                <input
+                  type="text"
+                  value={taxSettings.taxIdLabel}
+                  onChange={(e) => handleSettingsChange('taxIdLabel', e.target.value)}
+                  placeholder="Tax ID, VAT Number, EIN, etc."
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Organization Tax ID
+                </label>
+                <input
+                  type="text"
+                  value={taxSettings.organizationTaxId}
+                  onChange={(e) => handleSettingsChange('organizationTaxId', e.target.value)}
+                  placeholder="12-3456789"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Tax Jurisdictions */}
+      {taxSettings.taxEnabled && (
+        <div className="rounded-lg border border-gray-200 p-4">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <div className="font-medium text-gray-900">Tax Jurisdictions</div>
+              <div className="text-sm text-gray-500">
+                Configure tax rates by jurisdiction. Total effective rate: <span className="font-semibold">{totalEffectiveRate.toFixed(2)}%</span>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              Add Jurisdiction
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {jurisdictions.map((jurisdiction) => (
+              <div
+                key={jurisdiction.id}
+                className={`rounded-lg border ${jurisdiction.isActive ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50 opacity-75'} p-4`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-3">
+                    <div className="flex flex-col items-center">
+                      <GripVertical className="h-5 w-5 text-gray-400 cursor-move" />
+                      <span className="text-xs text-gray-400 mt-1">#{jurisdiction.priority}</span>
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-medium text-gray-900">{jurisdiction.name}</span>
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${getTaxTypeColor(jurisdiction.taxType)}`}>
+                          {taxTypes.find(t => t.value === jurisdiction.taxType)?.label}
+                        </span>
+                        {!jurisdiction.isActive && (
+                          <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-500">{jurisdiction.description}</p>
+                      <div className="flex items-center gap-4 mt-2 text-sm text-gray-600">
+                        <span className="font-semibold text-[#06251c]">{jurisdiction.rate}%</span>
+                        <span>|</span>
+                        <span>
+                          Applies to: {jurisdiction.taxableItems.map(item => taxableItems.find(ti => ti.value === item)?.label).join(', ')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleJurisdictionChange(jurisdiction.id, 'isActive', !jurisdiction.isActive)}
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        jurisdiction.isActive
+                          ? 'text-green-600 hover:bg-green-50'
+                          : 'text-gray-400 hover:bg-gray-100'
+                      }`}
+                      title={jurisdiction.isActive ? 'Deactivate' : 'Activate'}
+                    >
+                      {jurisdiction.isActive ? <CheckCircle2 className="h-5 w-5" /> : <X className="h-5 w-5" />}
+                    </button>
+                    <button
+                      onClick={() => setEditingJurisdiction(editingJurisdiction === jurisdiction.id ? null : jurisdiction.id)}
+                      className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+                      title="Edit"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteJurisdiction(jurisdiction.id)}
+                      className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded Edit Form */}
+                {editingJurisdiction === jurisdiction.id && (
+                  <div className="mt-4 pt-4 border-t border-gray-200 space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                        <input
+                          type="text"
+                          value={jurisdiction.name}
+                          onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'name', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Tax Type</label>
+                        <select
+                          value={jurisdiction.taxType}
+                          onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'taxType', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        >
+                          {taxTypes.map(type => (
+                            <option key={type.value} value={type.value}>{type.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                      <input
+                        type="text"
+                        value={jurisdiction.description}
+                        onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'description', e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Rate (%)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          max="100"
+                          value={jurisdiction.rate}
+                          onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'rate', parseFloat(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Effective From</label>
+                        <input
+                          type="date"
+                          value={jurisdiction.effectiveFrom}
+                          onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'effectiveFrom', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Effective To (optional)</label>
+                        <input
+                          type="date"
+                          value={jurisdiction.effectiveTo}
+                          onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'effectiveTo', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Taxable Items</label>
+                      <div className="flex flex-wrap gap-2">
+                        {taxableItems.map(item => (
+                          <label
+                            key={item.value}
+                            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm cursor-pointer transition-colors ${
+                              jurisdiction.taxableItems.includes(item.value)
+                                ? 'bg-[#06251c] text-white'
+                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="sr-only"
+                              checked={jurisdiction.taxableItems.includes(item.value)}
+                              onChange={(e) => {
+                                const newItems = e.target.checked
+                                  ? [...jurisdiction.taxableItems, item.value]
+                                  : jurisdiction.taxableItems.filter(i => i !== item.value);
+                                handleJurisdictionChange(jurisdiction.id, 'taxableItems', newItems);
+                              }}
+                            />
+                            {item.label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={jurisdiction.isCompound}
+                          onChange={(e) => handleJurisdictionChange(jurisdiction.id, 'isCompound', e.target.checked)}
+                          className="rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                        />
+                        <span className="text-sm text-gray-700">Compound tax (applies on top of other taxes)</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {jurisdictions.length === 0 && (
+              <div className="text-center py-8 text-gray-500">
+                <FileText className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                <p>No tax jurisdictions configured</p>
+                <p className="text-sm">Click &quot;Add Jurisdiction&quot; to create your first tax rule</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Tax Summary Preview */}
+      {taxSettings.taxEnabled && jurisdictions.length > 0 && (
+        <div className="rounded-lg border border-gray-200 p-4">
+          <div className="font-medium text-gray-900 mb-3">Tax Calculation Preview</div>
+          <div className="bg-gray-50 rounded-lg p-4">
+            <div className="text-sm text-gray-600 mb-3">Example: $100.00 accommodation booking</div>
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Subtotal</span>
+                <span className="font-medium">$100.00</span>
+              </div>
+              {jurisdictions.filter(j => j.isActive && j.taxableItems.includes('accommodation')).map(j => (
+                <div key={j.id} className="flex justify-between text-sm">
+                  <span className="text-gray-600">{j.name} ({j.rate}%)</span>
+                  <span className="text-gray-900">${(100 * j.rate / 100).toFixed(2)}</span>
+                </div>
+              ))}
+              <div className="border-t border-gray-200 pt-2 flex justify-between">
+                <span className="font-medium text-gray-900">Total</span>
+                <span className="font-semibold text-[#06251c]">
+                  ${(100 + jurisdictions.filter(j => j.isActive && j.taxableItems.includes('accommodation')).reduce((sum, j) => sum + 100 * j.rate / 100, 0)).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Info Box */}
+      <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+        <div className="flex gap-3">
+          <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-blue-800">Tax Configuration Tips</p>
+            <ul className="text-sm text-blue-700 mt-1 space-y-1 list-disc list-inside">
+              <li>Create separate jurisdictions for different tax types (state, local, occupancy, etc.)</li>
+              <li>Set priority to control the order in which taxes are applied</li>
+              <li>Use the effective date range to handle tax rate changes</li>
+              <li>Choose which items are taxable for each jurisdiction</li>
+              <li>Taxes will automatically appear in booking totals and invoices</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Link to Tax Report */}
+      <div className="pt-4 border-t border-gray-200">
+        <Link
+          href="/admin/reports?type=tax-collected"
+          className="inline-flex items-center gap-2 text-sm text-[#06251c] hover:text-[#06251c]/80"
+        >
+          <ExternalLink className="h-4 w-4" />
+          View Tax Collected Report
+        </Link>
+      </div>
+
+      {/* Add Jurisdiction Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Add Tax Jurisdiction</h3>
+                <button
+                  onClick={() => setShowAddModal(false)}
+                  className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                  <input
+                    type="text"
+                    value={newJurisdiction.name}
+                    onChange={(e) => setNewJurisdiction(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g., State Sales Tax"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Tax Type</label>
+                  <select
+                    value={newJurisdiction.taxType}
+                    onChange={(e) => setNewJurisdiction(prev => ({ ...prev, taxType: e.target.value as typeof newJurisdiction.taxType }))}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  >
+                    {taxTypes.map(type => (
+                      <option key={type.value} value={type.value}>{type.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <input
+                    type="text"
+                    value={newJurisdiction.description}
+                    onChange={(e) => setNewJurisdiction(prev => ({ ...prev, description: e.target.value }))}
+                    placeholder="Brief description of this tax"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Rate (%) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={newJurisdiction.rate}
+                    onChange={(e) => setNewJurisdiction(prev => ({ ...prev, rate: parseFloat(e.target.value) || 0 }))}
+                    placeholder="e.g., 8.25"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Effective From</label>
+                  <input
+                    type="date"
+                    value={newJurisdiction.effectiveFrom}
+                    onChange={(e) => setNewJurisdiction(prev => ({ ...prev, effectiveFrom: e.target.value }))}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Taxable Items</label>
+                  <div className="flex flex-wrap gap-2">
+                    {taxableItems.map(item => (
+                      <label
+                        key={item.value}
+                        className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm cursor-pointer transition-colors ${
+                          newJurisdiction.taxableItems.includes(item.value)
+                            ? 'bg-[#06251c] text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={newJurisdiction.taxableItems.includes(item.value)}
+                          onChange={(e) => {
+                            const newItems = e.target.checked
+                              ? [...newJurisdiction.taxableItems, item.value]
+                              : newJurisdiction.taxableItems.filter(i => i !== item.value);
+                            setNewJurisdiction(prev => ({ ...prev, taxableItems: newItems }));
+                          }}
+                        />
+                        {item.label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newJurisdiction.isCompound}
+                    onChange={(e) => setNewJurisdiction(prev => ({ ...prev, isCompound: e.target.checked }))}
+                    className="rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                  />
+                  <span className="text-sm text-gray-700">Compound tax</span>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
+                <button
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleAddJurisdiction}
+                  disabled={!newJurisdiction.name || newJurisdiction.rate <= 0}
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#06251c] rounded-lg hover:bg-[#06251c]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Add Jurisdiction
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -54,6 +54,12 @@ import {
   getRetryStatusColor,
   formatErrorCode,
 } from '@/lib/data/payment-retry-store';
+import {
+  getTaxCollectedRecords,
+  getTaxReportStatistics,
+  formatTaxType,
+  type TaxType,
+} from '@/lib/data/tax-config-store';
 
 // Report types
 const reportTypes = [
@@ -128,6 +134,13 @@ const reportTypes = [
     description: 'Monitor failed payment retries, recovery rates, and pending collections',
     icon: CreditCard,
     color: '#ef4444',
+  },
+  {
+    id: 'tax-collected',
+    name: 'Tax Collected',
+    description: 'Breakdown of taxes collected by jurisdiction and type',
+    icon: FileText,
+    color: '#6366f1',
   },
 ];
 
@@ -1840,6 +1853,11 @@ export default function ReportsPage() {
     return <FailedPaymentsReportView onBack={handleBack} handleExport={handleExport} />;
   }
 
+  // Tax Collected Report View
+  if (selectedReport === 'tax-collected') {
+    return <TaxCollectedReportView onBack={handleBack} handleExport={handleExport} />;
+  }
+
   return null;
 }
 
@@ -3262,6 +3280,318 @@ function FailedPaymentsReportView({
                 as resolved, or cancel them from the booking detail page.
               </p>
             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Tax Collected Report View
+function TaxCollectedReportView({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const [dateRange, setDateRange] = useState({
+    start: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0] || '',
+    end: new Date().toISOString().split('T')[0] || '',
+  });
+  const [filterTaxType, setFilterTaxType] = useState<TaxType | 'all'>('all');
+  const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
+
+  const organizationSlug = 'pine-valley-resort';
+  const records = getTaxCollectedRecords(organizationSlug, {
+    startDate: dateRange.start,
+    endDate: dateRange.end,
+    taxType: filterTaxType === 'all' ? undefined : filterTaxType,
+  });
+
+  const stats = getTaxReportStatistics(organizationSlug, {
+    startDate: dateRange.start,
+    endDate: dateRange.end,
+  });
+
+  const taxTypes: Array<{ value: TaxType | 'all'; label: string }> = [
+    { value: 'all', label: 'All Tax Types' },
+    { value: 'sales', label: 'Sales Tax' },
+    { value: 'occupancy', label: 'Occupancy Tax' },
+    { value: 'local', label: 'Local Tax' },
+    { value: 'state', label: 'State Tax' },
+    { value: 'county', label: 'County Tax' },
+    { value: 'tourism', label: 'Tourism Tax' },
+    { value: 'custom', label: 'Custom Tax' },
+  ];
+
+  const getTaxTypeColor = (type: string): string => {
+    const colors: Record<string, string> = {
+      sales: 'bg-blue-100 text-blue-800',
+      occupancy: 'bg-purple-100 text-purple-800',
+      local: 'bg-green-100 text-green-800',
+      state: 'bg-orange-100 text-orange-800',
+      county: 'bg-yellow-100 text-yellow-800',
+      tourism: 'bg-pink-100 text-pink-800',
+      custom: 'bg-gray-100 text-gray-800',
+    };
+    return colors[type] || 'bg-gray-100 text-gray-800';
+  };
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <button
+            onClick={onBack}
+            className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+          >
+            ← Back to Reports
+          </button>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Tax Collected Report
+          </h1>
+          <p className="mt-1 text-gray-600">
+            Breakdown of taxes collected by jurisdiction and type
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => handleExport('csv')}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Date Range Filter */}
+      <div className="mt-6 flex flex-wrap gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+          <input
+            type="date"
+            value={dateRange.start}
+            onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))}
+            className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+          <input
+            type="date"
+            value={dateRange.end}
+            onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))}
+            className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Tax Type</label>
+          <select
+            value={filterTaxType}
+            onChange={(e) => setFilterTaxType(e.target.value as TaxType | 'all')}
+            className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+          >
+            {taxTypes.map(type => (
+              <option key={type.value} value={type.value}>{type.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100">
+              <DollarSign className="h-5 w-5 text-indigo-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Tax Collected</p>
+              <p className="text-2xl font-bold text-gray-900">${stats.totalTaxCollected.toFixed(2)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <FileText className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Bookings with Tax</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.recordCount}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <TrendingUp className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Avg Tax Per Booking</p>
+              <p className="text-2xl font-bold text-gray-900">${stats.averageTaxPerBooking.toFixed(2)}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
+              <BarChart3 className="h-5 w-5 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Effective Tax Rate</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.effectiveTaxRate.toFixed(2)}%</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tax by Type Breakdown */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h3 className="font-semibold text-gray-900 mb-4">Tax by Type</h3>
+          <div className="space-y-3">
+            {Object.entries(stats.taxByType)
+              .filter(([, amount]) => amount > 0)
+              .sort(([, a], [, b]) => b - a)
+              .map(([type, amount]) => (
+                <div key={type} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${getTaxTypeColor(type)}`}>
+                      {formatTaxType(type as TaxType)}
+                    </span>
+                  </div>
+                  <span className="font-semibold text-gray-900">${amount.toFixed(2)}</span>
+                </div>
+              ))}
+            {Object.values(stats.taxByType).every(v => v === 0) && (
+              <p className="text-sm text-gray-500">No tax collected in this period</p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h3 className="font-semibold text-gray-900 mb-4">Tax by Jurisdiction</h3>
+          <div className="space-y-3">
+            {Object.entries(stats.taxByJurisdiction)
+              .sort(([, a], [, b]) => b.amount - a.amount)
+              .map(([id, data]) => (
+                <div key={id} className="flex items-center justify-between">
+                  <div>
+                    <span className="font-medium text-gray-900">{data.name}</span>
+                    <span className="text-sm text-gray-500 ml-2">({data.count} bookings)</span>
+                  </div>
+                  <span className="font-semibold text-gray-900">${data.amount.toFixed(2)}</span>
+                </div>
+              ))}
+            {Object.keys(stats.taxByJurisdiction).length === 0 && (
+              <p className="text-sm text-gray-500">No tax collected in this period</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Detailed Records */}
+      <div className="mt-6 rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="p-4 border-b border-gray-200">
+          <h3 className="font-semibold text-gray-900">Tax Collection Records</h3>
+          <p className="text-sm text-gray-500">Detailed breakdown of taxes collected per booking</p>
+        </div>
+
+        {records.length === 0 ? (
+          <div className="p-8 text-center text-gray-500">
+            <FileText className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+            <p>No tax collection records found for the selected period</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-gray-200">
+            {records.map((record) => (
+              <div key={record.id} className="p-4">
+                <div
+                  className="flex items-center justify-between cursor-pointer"
+                  onClick={() => setExpandedRecord(expandedRecord === record.id ? null : record.id)}
+                >
+                  <div className="flex items-center gap-4">
+                    <div>
+                      <div className="font-medium text-gray-900">{record.confirmationNumber}</div>
+                      <div className="text-sm text-gray-500">{record.guestName}</div>
+                    </div>
+                    <div className="text-sm text-gray-500">
+                      {new Date(record.bookingDate).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <div className="text-right">
+                      <div className="text-sm text-gray-500">Subtotal: ${record.subtotal.toFixed(2)}</div>
+                      <div className="font-semibold text-[#06251c]">Tax: ${record.totalTax.toFixed(2)}</div>
+                    </div>
+                    <ArrowRight
+                      className={`h-5 w-5 text-gray-400 transition-transform ${
+                        expandedRecord === record.id ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {expandedRecord === record.id && (
+                  <div className="mt-4 pt-4 border-t border-gray-100">
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Subtotal</span>
+                          <span className="font-medium">${record.subtotal.toFixed(2)}</span>
+                        </div>
+                        {record.taxes.map((tax, idx) => (
+                          <div key={idx} className="flex justify-between text-sm">
+                            <div className="flex items-center gap-2">
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${getTaxTypeColor(tax.taxType)}`}>
+                                {formatTaxType(tax.taxType)}
+                              </span>
+                              <span className="text-gray-600">{tax.jurisdictionName}</span>
+                              <span className="text-gray-400">({tax.rate}%)</span>
+                            </div>
+                            <span className="text-gray-900">${tax.taxAmount.toFixed(2)}</span>
+                          </div>
+                        ))}
+                        <div className="border-t border-gray-200 pt-2 flex justify-between font-semibold">
+                          <span className="text-gray-900">Grand Total</span>
+                          <span className="text-[#06251c]">${record.grandTotal.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Info Box */}
+      <div className="mt-6 rounded-lg bg-blue-50 border border-blue-200 p-4">
+        <div className="flex gap-3">
+          <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-blue-800">About This Report</p>
+            <p className="text-sm text-blue-700 mt-1">
+              This report shows all taxes collected on bookings within the selected date range.
+              Use this data for tax remittance and reporting to relevant authorities. The
+              breakdown by type and jurisdiction helps you track obligations to different
+              tax authorities.
+            </p>
           </div>
         </div>
       </div>

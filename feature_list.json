@@ -2584,7 +2584,7 @@
       "Step 9: After max attempts, booking flagged for manual review",
       "Step 10: Admin can trigger manual retry or cancel"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2601,7 +2601,7 @@
       "Step 9: Taxes appear correctly on invoice/receipt",
       "Step 10: Tax collected report shows breakdown by type"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

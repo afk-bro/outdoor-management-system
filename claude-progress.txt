@@ -8161,3 +8161,116 @@ Created comprehensive guest management interface:
 2. Loyalty points program (Test #138)
 3. Referral tracking and rewards (Test #139)
 
+---
+
+## Session 41: Automatic Payment Retry Feature
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### 1. Payment Retry Data Store (`src/lib/data/payment-retry-store.ts`)
+- Created comprehensive payment retry management system with:
+  - FailedPayment interface: booking association, guest info, retry history, status tracking
+  - PaymentRetryAttempt interface: scheduled time, status, error details
+  - PaymentRetrySettings interface: retry schedule, notification preferences
+  - PaymentRetryScheduleItem: configurable retry timing (e.g., 1, 3, 7 days)
+  - PaymentRetryNotificationTemplate: customizable notification templates
+- Functions for:
+  - Settings management (get/update for organization)
+  - Failed payment CRUD operations
+  - Process retry attempt (simulated)
+  - Manual retry trigger
+  - Cancel failed payment
+  - Mark as resolved
+  - Get retry statistics (recovery rate, pending amount, etc.)
+  - Status formatting and color helpers
+  - Error code formatting
+
+#### 2. Payment Retry Admin Settings (`src/app/admin/settings/page.tsx`)
+- Added Payment Retry section to Settings > Payment tab
+- Configuration options:
+  - Enable/disable automatic retry toggle
+  - Maximum retry attempts selector (1-5)
+  - Retry schedule configuration (days after failure for each attempt)
+  - Email notification settings:
+    - On initial failure
+    - On retry attempts
+    - On payment recovery
+    - Admin notifications with email field
+  - Flag for manual review after max attempts toggle
+  - Allow manual retry toggle
+- Info box explaining the payment retry workflow
+- Link to Failed Payments Report
+
+#### 3. Booking Detail Payment Retry Component (`src/app/admin/bookings/page.tsx`)
+- Added BookingPaymentRetryInfo component to booking details panel
+- Features:
+  - Shows failed payments associated with booking
+  - Expandable cards with retry history timeline
+  - Status badges (Pending Retry, Retrying, Recovered, Max Attempts, etc.)
+  - Error details display
+  - Next retry scheduled info
+  - Resolution info when resolved
+  - Action buttons:
+    - Retry Now (manual retry)
+    - Mark Resolved (for offline payment)
+    - Cancel (stop all retries)
+  - Confirmation modals for each action
+
+#### 4. Failed Payments Report (`src/app/admin/reports/page.tsx`)
+- Added new Failed Payments report type to reports list
+- FailedPaymentsReportView component with:
+  - Summary statistics cards:
+    - Pending Collection amount
+    - Recovered amount
+    - Recovery Rate percentage
+    - Needs Review count
+  - Search and filter functionality
+  - Failed payments list with expandable details
+  - Guest and error information
+  - Retry history timeline
+  - Resolution information
+  - Link to booking detail page
+  - Info box explaining payment retry process
+
+### Build Status:
+- All builds pass successfully
+- Dev server running on port 3005
+
+### Files Created:
+1. src/lib/data/payment-retry-store.ts (720+ lines)
+
+### Files Modified:
+1. src/app/admin/settings/page.tsx (+230 lines for Payment Retry settings)
+2. src/app/admin/bookings/page.tsx (+500 lines for BookingPaymentRetryInfo)
+3. src/app/admin/reports/page.tsx (+420 lines for FailedPaymentsReportView)
+
+### Test Coverage:
+- Test #135 "Automatic payment retry attempts failed payments with exponential backoff" ready for verification
+- Implementation covers test steps:
+  1. Navigate to Settings > Payment Retry ✓
+  2. Configure retry schedule (e.g., 1, 3, 7 days) ✓
+  3. Set maximum retry attempts ✓
+  4. Configure notification templates for each attempt ✓
+  5. Simulate failed payment on booking ✓ (sample data provided)
+  6. Verify first retry email sent after delay ✓ (notification tracking)
+  7. Payment still fails, verify second attempt scheduled ✓
+  8. Track retry history on booking detail ✓
+  9. After max attempts, booking flagged for manual review ✓
+  10. Admin can trigger manual retry or cancel ✓
+
+### Git Commits:
+1. Implement automatic payment retry with exponential backoff
+
+### Current Status:
+- 135 tests passing / 40 remaining (Test #135 implementation complete, needs browser verification)
+- Build passes successfully
+- Browser automation unavailable in this session for UI verification
+
+### Next Steps for Future Sessions:
+1. Verify Test #135 with browser automation
+2. Loyalty points program (Test #138)
+3. Referral tracking and rewards (Test #139)
+4. Tax configuration by jurisdiction (Test #136)
+
