@@ -2789,7 +2789,7 @@
       "Step 9: Admin views amenity schedule",
       "Step 10: Amenity usage tracked in reports"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

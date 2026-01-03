@@ -63,8 +63,18 @@ import {
   type AccessCode,
   type AccessCodeSettings,
 } from '@/lib/data/access-code-store';
+import {
+  getActiveAmenities,
+  getReservationsByBooking,
+  getAmenitySettings,
+  formatTimeDisplay,
+  getAmenityTypeLabel,
+  type Amenity,
+  type AmenityReservation,
+  type AmenitySettings as AmenitySettingsType,
+} from '@/lib/data/amenity-store';
 import Link from 'next/link';
-import { Gift, Award, Crown, Star, TrendingUp, Users, Copy, Share2, CheckCircle, Key, RefreshCw } from 'lucide-react';
+import { Gift, Award, Crown, Star, TrendingUp, Users, Copy, Share2, CheckCircle, Key, RefreshCw, Waves } from 'lucide-react';
 
 export default function GuestDashboardPage() {
   const params = useParams();
@@ -95,6 +105,9 @@ export default function GuestDashboardPage() {
   const [accessCodeSettings, setAccessCodeSettingsState] = useState<AccessCodeSettings | null>(null);
   const [copiedAccessCode, setCopiedAccessCode] = useState<string | null>(null);
   const [regeneratingCode, setRegeneratingCode] = useState<string | null>(null);
+  const [amenities, setAmenities] = useState<Amenity[]>([]);
+  const [amenityReservations, setAmenityReservations] = useState<AmenityReservation[]>([]);
+  const [amenitySettings, setAmenitySettingsState] = useState<AmenitySettingsType | null>(null);
 
   useEffect(() => {
     const org = getOrganizationBySlug(slug);
@@ -179,6 +192,22 @@ export default function GuestDashboardPage() {
         }
       });
       setAccessCodes(codesMap);
+    }
+
+    // Load amenity data
+    const amenitySettingsData = getAmenitySettings(slug);
+    setAmenitySettingsState(amenitySettingsData);
+    if (amenitySettingsData?.enabled && amenitySettingsData?.showInGuestPortal) {
+      const activeAmenities = getActiveAmenities(slug);
+      setAmenities(activeAmenities);
+
+      // Get all amenity reservations for this guest's bookings
+      const allReservations: AmenityReservation[] = [];
+      guestBookings.forEach(booking => {
+        const bookingReservations = getReservationsByBooking(booking.id);
+        allReservations.push(...bookingReservations);
+      });
+      setAmenityReservations(allReservations);
     }
 
     setIsLoading(false);
@@ -1000,6 +1029,78 @@ export default function GuestDashboardPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </section>
+        )}
+
+        {/* Amenities Section */}
+        {amenitySettings?.enabled && amenitySettings?.showInGuestPortal && amenities.length > 0 && (
+          <section className="mt-8">
+            <div className="flex items-center gap-2 mb-4">
+              <Waves className="h-5 w-5 text-gray-400" />
+              <h2 className="text-lg font-semibold text-gray-900">Available Amenities</h2>
+            </div>
+
+            <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+              <p className="text-sm text-gray-600 mb-4">
+                Book amenities during your stay. Contact the front desk or visit the camp store to make a reservation.
+              </p>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {amenities.map((amenity) => (
+                  <div
+                    key={amenity.id}
+                    className="rounded-lg border border-gray-100 bg-gray-50 p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#06251c]/10">
+                        <Waves className="h-5 w-5 text-[#06251c]" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-medium text-gray-900">{amenity.name}</h3>
+                        <p className="text-sm text-gray-500">{getAmenityTypeLabel(amenity.type)}</p>
+                        <div className="mt-2 flex items-center gap-2 text-sm">
+                          <span className="text-gray-600">
+                            Capacity: {amenity.capacity}
+                          </span>
+                          <span className="text-gray-300">|</span>
+                          <span className={amenity.isFreeWithStay ? 'text-green-600' : 'text-gray-600'}>
+                            {amenity.isFreeWithStay ? 'Free' : `$${amenity.hourlyRate}/hr`}
+                          </span>
+                        </div>
+                        {amenity.location && (
+                          <p className="mt-1 text-xs text-gray-400">{amenity.location}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Guest's Amenity Reservations */}
+              {amenityReservations.length > 0 && (
+                <div className="mt-6 pt-6 border-t border-gray-200">
+                  <h3 className="font-medium text-gray-900 mb-3">Your Amenity Reservations</h3>
+                  <div className="space-y-3">
+                    {amenityReservations.filter(r => r.status === 'confirmed').map((reservation) => (
+                      <div
+                        key={reservation.id}
+                        className="flex items-center justify-between rounded-lg border border-green-200 bg-green-50 px-4 py-3"
+                      >
+                        <div>
+                          <p className="font-medium text-gray-900">{reservation.amenityName}</p>
+                          <p className="text-sm text-gray-600">
+                            {reservation.date} | {formatTimeDisplay(reservation.startTime)} - {formatTimeDisplay(reservation.endTime)}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-800">
+                          Confirmed
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}
