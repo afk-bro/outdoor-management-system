@@ -2857,7 +2857,7 @@
       "Step 9: Track email opens and link clicks",
       "Step 10: Sequence stops if booking cancelled"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2874,7 +2874,7 @@
       "Step 9: Track redemption rate of anniversary offers",
       "Step 10: Campaign performance report shows ROI"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2891,7 +2891,7 @@
       "Step 9: Guest notified of decision",
       "Step 10: If approved, booking updated and payment adjusted"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

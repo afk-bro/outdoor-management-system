@@ -32,6 +32,7 @@ import {
   AlertTriangle,
   Waves,
   Radio,
+  Edit3,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { OrgSettingsProvider } from '@/lib/context/org-settings';
@@ -57,6 +58,7 @@ const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Calendar', href: '/admin/calendar', icon: Calendar },
   { name: 'Bookings', href: '/admin/bookings', icon: BookOpen },
+  { name: 'Modifications', href: '/admin/modification-requests', icon: Edit3 },
   { name: 'Check-In Times', href: '/admin/checkin-times', icon: Clock },
   { name: 'Waitlist', href: '/admin/waitlist', icon: Clock },
   { name: 'Flex Time', href: '/admin/flex-time', icon: Clock },

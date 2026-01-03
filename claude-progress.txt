@@ -9307,3 +9307,59 @@ Created full-featured admin page with:
 ### Current Status:
 - **148 tests passing / 27 remaining**
 - Resource Condition Tracking feature fully implemented
+
+---
+
+## Session 51: Multiple Feature Implementations
+
+### Date: January 3, 2026
+
+### Tasks Completed:
+
+#### 1. ADA Accessibility Filtering (Test #154)
+- Added prominent "Show ADA Accessible Resources Only" checkbox toggle in booking wizard Step 3
+- Added ADA Accessible badge to resource cards for accessible resources
+- Filter shows count of matching resources when enabled
+- Blue highlighted styling for accessibility filter section
+
+#### 2. Fire Safety Occupancy Tracking (Test #155)
+- Created occupancy-tracking-store.ts with area limits, day visitor tracking, and occupancy log management
+- Created Safety Compliance admin page at /admin/settings/safety with:
+  - Real-time property occupancy widget (127/500 = 25% in demo)
+  - Settings tab to configure total capacity and warning threshold
+  - Area Limits tab for per-area occupancy (pool, clubhouse, etc.)
+  - Day Visitors tab for check-in/check-out of non-registered guests
+  - Occupancy Log tab with export for fire marshal compliance
+- Features: block check-ins at capacity, warning at 80%, real-time tracking
+
+#### 3. Recurring Blocks (Test #156) - Already Implemented
+- Verified existing implementation in blocks page with:
+  - Recurring toggle in New Block modal
+  - Repeat patterns (daily, weekly, bi-weekly, monthly)
+  - Day selection for weekly patterns
+  - Time window (start/end time)
+  - End recurrence by date or occurrence count
+  - Series editing (single vs all occurrences)
+  - Series deletion
+
+#### 4. No-Show Analysis Report (Test #157)
+- Created comprehensive no-show analysis report at /admin/reports/no-show
+- Summary cards: no-show rate, revenue impact, total no-shows, avg value
+- Overview tab: breakdown by resource type and booking source
+- Details tab: recent no-shows list and reason breakdown
+- Patterns tab: analysis by lead time, monthly trend, insights
+- Period comparison section
+- Highlights high-risk sources (OTAs) and lead times (same-day)
+
+### Current Status:
+- **157 tests passing / 18 remaining**
+- All features verified via browser automation where possible
+
+### Files Created/Modified:
+- src/components/booking/steps/Step3ResourceSelect.tsx (ADA filter)
+- src/lib/data/occupancy-tracking-store.ts (new)
+- src/app/admin/settings/safety/page.tsx (new)
+- src/app/admin/settings/page.tsx (Safety nav link)
+- src/app/admin/reports/no-show/page.tsx (new)
+- src/app/admin/reports/page.tsx (No-Show link)
+- feature_list.json (updated test statuses)

@@ -32,8 +32,21 @@ import {
   Trash2,
   ChevronDown,
   MessageSquare,
+  Edit3,
+  CalendarRange,
+  Home,
+  UserPlus,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
+import {
+  ModificationRequest,
+  ModificationType,
+  getModificationRequestsByBooking,
+  createModificationRequest,
+  canRequestModification,
+  formatModificationType,
+  getModificationSettings,
+} from '@/lib/data/modification-request-store';
 
 // Mock booking data type
 interface BookingData {
@@ -315,6 +328,25 @@ export default function GuestPortalPage() {
   const [newMessageContent, setNewMessageContent] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
 
+  // Modification request state
+  const [modificationRequests, setModificationRequests] = useState<ModificationRequest[]>([]);
+  const [showModificationModal, setShowModificationModal] = useState(false);
+  const [modificationSubmitting, setModificationSubmitting] = useState(false);
+  const [modificationSuccess, setModificationSuccess] = useState(false);
+  const [modificationForm, setModificationForm] = useState<{
+    type: ModificationType;
+    requestedValue: string;
+    reason: string;
+    newCheckIn?: string;
+    newCheckOut?: string;
+    newAdults?: number;
+    newChildren?: number;
+  }>({
+    type: 'dates',
+    requestedValue: '',
+    reason: '',
+  });
+
   useEffect(() => {
     // Load organization
     const organization = getOrganizationBySlug(slug);
@@ -351,6 +383,10 @@ export default function GuestPortalPage() {
     setMessages(bookingMessages);
     // Mark admin messages as read when guest views
     markMessagesAsRead(`booking-${confirmationNumber}`, 'guest');
+
+    // Load modification requests for this booking
+    const modRequests = getModificationRequestsByBooking(confirmationNumber);
+    setModificationRequests(modRequests);
 
     setLoading(false);
   }, [slug, confirmationNumber]);
@@ -1165,6 +1201,96 @@ END:VCALENDAR`;
           </div>
         )}
 
+        {/* Request Modification Section */}
+        {booking.status !== 'cancelled' && ['pending', 'confirmed'].includes(booking.status) && (
+          <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <Edit3 className="h-5 w-5 text-gray-400" />
+              Request Modification
+            </h2>
+
+            {/* Success message */}
+            {modificationSuccess && (
+              <div className="mb-4 rounded-lg bg-green-50 border border-green-200 p-4">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <p className="text-sm font-medium text-green-800">
+                    Your modification request has been submitted!
+                  </p>
+                </div>
+                <p className="mt-1 text-sm text-green-700 ml-7">
+                  You&apos;ll receive a notification once it&apos;s been reviewed.
+                </p>
+              </div>
+            )}
+
+            {/* Existing modification requests */}
+            {modificationRequests.length > 0 && (
+              <div className="mb-4 space-y-2">
+                <p className="text-sm font-medium text-gray-700">Your Requests</p>
+                {modificationRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className={`flex items-center justify-between p-3 rounded-lg border ${
+                      req.status === 'pending'
+                        ? 'border-amber-200 bg-amber-50'
+                        : req.status === 'approved'
+                        ? 'border-green-200 bg-green-50'
+                        : 'border-red-200 bg-red-50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`p-2 rounded-lg ${
+                        req.type === 'dates' ? 'bg-blue-100' :
+                        req.type === 'resource' ? 'bg-purple-100' :
+                        req.type === 'guests' ? 'bg-green-100' : 'bg-gray-100'
+                      }`}>
+                        {req.type === 'dates' && <CalendarRange className="h-4 w-4 text-blue-600" />}
+                        {req.type === 'resource' && <Home className="h-4 w-4 text-purple-600" />}
+                        {req.type === 'guests' && <UserPlus className="h-4 w-4 text-green-600" />}
+                        {req.type === 'extras' && <FileText className="h-4 w-4 text-gray-600" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{formatModificationType(req.type)}</p>
+                        <p className="text-xs text-gray-500">{req.currentValue} → {req.requestedValue}</p>
+                      </div>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                      req.status === 'pending'
+                        ? 'bg-amber-100 text-amber-700'
+                        : req.status === 'approved'
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-red-100 text-red-700'
+                    }`}>
+                      {req.status.charAt(0).toUpperCase() + req.status.slice(1)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Request modification button */}
+            {canRequestModification(confirmationNumber, slug) ? (
+              <button
+                onClick={() => setShowModificationModal(true)}
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90"
+                style={{ backgroundColor: config.primaryColor }}
+              >
+                <Edit3 className="h-4 w-4" />
+                Request a Change
+              </button>
+            ) : (
+              <p className="text-sm text-gray-500">
+                Maximum pending requests reached. Please wait for your current requests to be processed.
+              </p>
+            )}
+
+            <p className="mt-3 text-xs text-gray-500">
+              Request changes to your dates, resource assignment, or guest count. All modifications require approval and may affect pricing.
+            </p>
+          </div>
+        )}
+
         {/* Actions */}
         {canCancel && (
           <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
@@ -1699,6 +1825,255 @@ END:VCALENDAR`;
                   style={{ backgroundColor: config.primaryColor }}
                 >
                   {submittingRequest ? 'Submitting...' : 'Submit Request'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modification Request Modal */}
+      {showModificationModal && booking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '32rem' }}>
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="rounded-full bg-blue-100 p-2">
+                  <Edit3 className="h-6 w-6 text-blue-600" />
+                </div>
+                <h3 className="font-semibold text-lg text-gray-900">Request Modification</h3>
+              </div>
+
+              <p className="text-gray-600 mb-4">
+                What would you like to change about your booking?
+              </p>
+
+              {/* Modification Type Selection */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Type of Change
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => setModificationForm({ ...modificationForm, type: 'dates', requestedValue: '' })}
+                    className={`p-3 rounded-lg border text-sm font-medium transition-colors flex flex-col items-center gap-1 ${
+                      modificationForm.type === 'dates'
+                        ? 'border-blue-500 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <CalendarRange className="h-5 w-5" />
+                    Dates
+                  </button>
+                  <button
+                    onClick={() => setModificationForm({ ...modificationForm, type: 'resource', requestedValue: '' })}
+                    className={`p-3 rounded-lg border text-sm font-medium transition-colors flex flex-col items-center gap-1 ${
+                      modificationForm.type === 'resource'
+                        ? 'border-purple-500 bg-purple-50 text-purple-700'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Home className="h-5 w-5" />
+                    Resource
+                  </button>
+                  <button
+                    onClick={() => setModificationForm({ ...modificationForm, type: 'guests', requestedValue: '' })}
+                    className={`p-3 rounded-lg border text-sm font-medium transition-colors flex flex-col items-center gap-1 ${
+                      modificationForm.type === 'guests'
+                        ? 'border-green-500 bg-green-50 text-green-700'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <UserPlus className="h-5 w-5" />
+                    Guests
+                  </button>
+                </div>
+              </div>
+
+              {/* Date Change Fields */}
+              {modificationForm.type === 'dates' && (
+                <div className="mb-4 space-y-3">
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-500 mb-1">Current Dates</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {new Date(booking.checkInDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {new Date(booking.checkOutDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">New Check-in</label>
+                      <input
+                        type="date"
+                        value={modificationForm.newCheckIn || ''}
+                        onChange={(e) => setModificationForm({ ...modificationForm, newCheckIn: e.target.value })}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">New Check-out</label>
+                      <input
+                        type="date"
+                        value={modificationForm.newCheckOut || ''}
+                        onChange={(e) => setModificationForm({ ...modificationForm, newCheckOut: e.target.value })}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Resource Change Fields */}
+              {modificationForm.type === 'resource' && (
+                <div className="mb-4 space-y-3">
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-500 mb-1">Current Resource</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {booking.resourceName || 'Any Available'} ({booking.resourceType})
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Preferred Resource</label>
+                    <input
+                      type="text"
+                      value={modificationForm.requestedValue}
+                      onChange={(e) => setModificationForm({ ...modificationForm, requestedValue: e.target.value })}
+                      placeholder="e.g., Site A1 - Lakefront"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Guest Count Fields */}
+              {modificationForm.type === 'guests' && (
+                <div className="mb-4 space-y-3">
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-500 mb-1">Current Guest Count</p>
+                    <p className="text-sm font-medium text-gray-900">
+                      {booking.adults} adult{booking.adults !== 1 ? 's' : ''}{booking.children > 0 ? `, ${booking.children} child${booking.children !== 1 ? 'ren' : ''}` : ''}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Adults</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="20"
+                        value={modificationForm.newAdults || booking.adults}
+                        onChange={(e) => setModificationForm({ ...modificationForm, newAdults: parseInt(e.target.value) })}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Children</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="20"
+                        value={modificationForm.newChildren ?? booking.children}
+                        onChange={(e) => setModificationForm({ ...modificationForm, newChildren: parseInt(e.target.value) })}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Reason Input */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Reason for Change <span className="text-gray-400">(required)</span>
+                </label>
+                <textarea
+                  value={modificationForm.reason}
+                  onChange={(e) => setModificationForm({ ...modificationForm, reason: e.target.value })}
+                  rows={3}
+                  placeholder="Please explain why you need this change..."
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
+                />
+              </div>
+
+              <div className="bg-amber-50 rounded-lg p-3 mb-4">
+                <p className="text-sm text-amber-800">
+                  <strong>Note:</strong> Modifications may affect pricing. You&apos;ll be notified of any price changes when your request is reviewed.
+                </p>
+              </div>
+
+              {/* Buttons */}
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowModificationModal(false);
+                    setModificationForm({ type: 'dates', requestedValue: '', reason: '' });
+                  }}
+                  disabled={modificationSubmitting}
+                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    // Validate form
+                    if (!modificationForm.reason.trim()) {
+                      alert('Please provide a reason for your change request.');
+                      return;
+                    }
+
+                    let currentValue = '';
+                    let requestedValue = '';
+
+                    if (modificationForm.type === 'dates') {
+                      if (!modificationForm.newCheckIn || !modificationForm.newCheckOut) {
+                        alert('Please select new check-in and check-out dates.');
+                        return;
+                      }
+                      currentValue = `${new Date(booking.checkInDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${new Date(booking.checkOutDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+                      requestedValue = `${new Date(modificationForm.newCheckIn + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${new Date(modificationForm.newCheckOut + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+                    } else if (modificationForm.type === 'resource') {
+                      if (!modificationForm.requestedValue.trim()) {
+                        alert('Please enter your preferred resource.');
+                        return;
+                      }
+                      currentValue = booking.resourceName || 'Any Available';
+                      requestedValue = modificationForm.requestedValue;
+                    } else if (modificationForm.type === 'guests') {
+                      const newAdults = modificationForm.newAdults || booking.adults;
+                      const newChildren = modificationForm.newChildren ?? booking.children;
+                      currentValue = `${booking.adults} adult${booking.adults !== 1 ? 's' : ''}${booking.children > 0 ? `, ${booking.children} child${booking.children !== 1 ? 'ren' : ''}` : ''}`;
+                      requestedValue = `${newAdults} adult${newAdults !== 1 ? 's' : ''}${newChildren > 0 ? `, ${newChildren} child${newChildren !== 1 ? 'ren' : ''}` : ''}`;
+                    }
+
+                    setModificationSubmitting(true);
+
+                    // Create the modification request
+                    const newRequest = createModificationRequest({
+                      bookingId: booking.confirmationNumber,
+                      confirmationNumber: booking.confirmationNumber,
+                      organizationSlug: slug,
+                      guestName: `${booking.guestFirstName} ${booking.guestLastName}`,
+                      guestEmail: booking.guestEmail,
+                      type: modificationForm.type,
+                      currentValue,
+                      requestedValue,
+                      reason: modificationForm.reason,
+                    });
+
+                    // Update local state
+                    setModificationRequests([...modificationRequests, newRequest]);
+                    setModificationSubmitting(false);
+                    setShowModificationModal(false);
+                    setModificationForm({ type: 'dates', requestedValue: '', reason: '' });
+                    setModificationSuccess(true);
+
+                    // Clear success message after 5 seconds
+                    setTimeout(() => setModificationSuccess(false), 5000);
+                  }}
+                  disabled={modificationSubmitting || !modificationForm.reason.trim()}
+                  className="flex-1 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors disabled:opacity-50"
+                  style={{ backgroundColor: config.primaryColor }}
+                >
+                  {modificationSubmitting ? 'Submitting...' : 'Submit Request'}
                 </button>
               </div>
             </div>
