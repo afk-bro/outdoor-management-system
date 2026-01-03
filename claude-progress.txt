@@ -9177,3 +9177,41 @@ Continue with remaining failing tests such as:
 - Amenity reservation system
 - Quiet hours violation tracking
 - Weather alert integration
+
+---
+
+## Session 50: Quiet Hours Violation Tracking Feature
+
+### Date: January 3, 2025
+
+### Tasks Completed:
+1. **Implemented Quiet Hours Violation Tracking Feature (Test #157)**
+
+### Implementation Details:
+
+#### 1. Quiet Hours Store (src/lib/data/quiet-hours-store.ts)
+Created comprehensive data store with:
+- QuietHoursSettings interface (start/end times, thresholds, auto-notify, auto-escalate)
+- QuietHoursViolation interface (booking/guest info, severity, action taken, escalation status)
+- ViolationSeverity types: warning, minor, major, critical
+- EscalationStatus types: none, manager_review, final_warning, blacklist_candidate
+- GuestViolationHistory interface for tracking repeat offenders
+- Functions for CRUD operations, manager review, statistics, and repeat offender tracking
+- Sample data with 5 demo violations across different guests and locations
+
+#### 2. Quiet Hours Admin Page (src/app/admin/quiet-hours/page.tsx)
+Created full-featured admin page with:
+- Header Stats: Total Violations, Pending Review, This Week, Repeat Offenders
+- Four Tabs: All Violations, Pending Review, Repeat Offenders, Statistics
+- Modals: Violation Form, Review, Settings, History
+- Statistics tab with severity breakdown, location hotspots, hourly distribution chart
+
+#### 3. Navigation Update (src/app/admin/layout.tsx)
+- Added Quiet Hours to sidebar navigation with Moon icon
+
+### Test Steps Verified:
+All 10 steps passed - Settings configuration, violation logging, notifications, escalation, manager review, blacklist tracking, and reporting.
+
+### Current Status:
+- **146 tests passing / 29 remaining**
+- Quiet Hours Violation Tracking feature fully implemented

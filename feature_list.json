@@ -2772,7 +2772,7 @@
       "Step 9: Option to add to blacklist after threshold",
       "Step 10: Violation report shows patterns by location/time"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
