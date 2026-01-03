@@ -16,7 +16,23 @@ export interface StayRule {
   updatedAt: string;
 }
 
+// Day restriction rules for check-in and check-out
+export interface DayRestrictionRule {
+  id: string;
+  organizationSlug: string;
+  name: string;
+  type: 'arrival' | 'departure'; // arrival = check-in days, departure = check-out days
+  allowedDays: number[]; // 0-6, Sunday-Saturday - days that ARE allowed
+  resourceTypeIds: string[]; // empty = all resource types
+  seasonStart?: string; // YYYY-MM-DD, optional for seasonal rules
+  seasonEnd?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const STAY_RULES_STORAGE_KEY = 'oms_stay_rules';
+const DAY_RESTRICTIONS_STORAGE_KEY = 'oms_day_restrictions';
 
 // Get all stay rules
 export function getStayRules(): StayRule[] {
@@ -262,4 +278,264 @@ export function getDayName(dayIndex: number): string {
 export function getShortDayName(dayIndex: number): string {
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return days[dayIndex] || '';
+}
+
+// ========== DAY RESTRICTION RULES ==========
+
+// Get all day restriction rules
+export function getDayRestrictionRules(): DayRestrictionRule[] {
+  if (typeof window === 'undefined') return getDefaultDayRestrictionRules();
+  const stored = localStorage.getItem(DAY_RESTRICTIONS_STORAGE_KEY);
+  if (!stored) {
+    const defaults = getDefaultDayRestrictionRules();
+    localStorage.setItem(DAY_RESTRICTIONS_STORAGE_KEY, JSON.stringify(defaults));
+    return defaults;
+  }
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return getDefaultDayRestrictionRules();
+  }
+}
+
+// Get day restriction rules for a specific organization
+export function getDayRestrictionRulesByOrg(organizationSlug: string): DayRestrictionRule[] {
+  return getDayRestrictionRules().filter(rule => rule.organizationSlug === organizationSlug);
+}
+
+// Check if a date is within a seasonal range
+function isDateInSeason(date: Date, seasonStart?: string, seasonEnd?: string): boolean {
+  if (!seasonStart || !seasonEnd) return true;
+
+  const year = date.getFullYear();
+  const startDate = new Date(`${year}-${seasonStart.slice(5)}`);
+  const endDate = new Date(`${year}-${seasonEnd.slice(5)}`);
+
+  // Handle year wrap (e.g., winter season from Nov to Feb)
+  if (startDate <= endDate) {
+    return date >= startDate && date <= endDate;
+  } else {
+    return date >= startDate || date <= endDate;
+  }
+}
+
+// Get applicable day restriction rules for a specific date
+export function getApplicableDayRestrictions(
+  organizationSlug: string,
+  date: Date,
+  type: 'arrival' | 'departure',
+  resourceTypeId?: string
+): DayRestrictionRule[] {
+  const rules = getDayRestrictionRulesByOrg(organizationSlug);
+
+  return rules.filter(rule => {
+    if (!rule.isActive) return false;
+    if (rule.type !== type) return false;
+
+    // Check resource type match
+    if (rule.resourceTypeIds.length > 0 && resourceTypeId) {
+      if (!rule.resourceTypeIds.includes(resourceTypeId)) return false;
+    }
+
+    // Check seasonal match
+    if (!isDateInSeason(date, rule.seasonStart, rule.seasonEnd)) return false;
+
+    return true;
+  });
+}
+
+// Get allowed days for arrival (check-in) on a specific date
+export function getAllowedArrivalDays(
+  organizationSlug: string,
+  date: Date,
+  resourceTypeId?: string
+): number[] | null {
+  const rules = getApplicableDayRestrictions(organizationSlug, date, 'arrival', resourceTypeId);
+
+  // If no rules apply, all days are allowed (return null to indicate no restriction)
+  if (rules.length === 0) return null;
+
+  // Find the intersection of all allowed days across rules
+  // Start with first rule's allowed days, then intersect with each subsequent rule
+  let allowedDays = rules[0]?.allowedDays || [];
+
+  for (let i = 1; i < rules.length; i++) {
+    const rule = rules[i];
+    if (rule) {
+      allowedDays = allowedDays.filter(day => rule.allowedDays.includes(day));
+    }
+  }
+
+  return allowedDays;
+}
+
+// Get allowed days for departure (check-out) on a specific date
+export function getAllowedDepartureDays(
+  organizationSlug: string,
+  date: Date,
+  resourceTypeId?: string
+): number[] | null {
+  const rules = getApplicableDayRestrictions(organizationSlug, date, 'departure', resourceTypeId);
+
+  // If no rules apply, all days are allowed (return null to indicate no restriction)
+  if (rules.length === 0) return null;
+
+  // Find the intersection of all allowed days across rules
+  let allowedDays = rules[0]?.allowedDays || [];
+
+  for (let i = 1; i < rules.length; i++) {
+    const rule = rules[i];
+    if (rule) {
+      allowedDays = allowedDays.filter(day => rule.allowedDays.includes(day));
+    }
+  }
+
+  return allowedDays;
+}
+
+// Validate arrival day
+export function validateArrivalDay(
+  organizationSlug: string,
+  arrivalDate: Date,
+  resourceTypeId?: string
+): { valid: boolean; error?: string; allowedDays?: number[] } {
+  const allowedDays = getAllowedArrivalDays(organizationSlug, arrivalDate, resourceTypeId);
+
+  // If no restrictions, all days are valid
+  if (allowedDays === null) return { valid: true };
+
+  const dayOfWeek = arrivalDate.getDay();
+
+  if (!allowedDays.includes(dayOfWeek)) {
+    const dayNames = allowedDays.map(d => getDayName(d)).join(', ');
+    return {
+      valid: false,
+      error: `Check-in is only available on: ${dayNames}`,
+      allowedDays,
+    };
+  }
+
+  return { valid: true, allowedDays };
+}
+
+// Validate departure day
+export function validateDepartureDay(
+  organizationSlug: string,
+  departureDate: Date,
+  resourceTypeId?: string
+): { valid: boolean; error?: string; allowedDays?: number[] } {
+  const allowedDays = getAllowedDepartureDays(organizationSlug, departureDate, resourceTypeId);
+
+  // If no restrictions, all days are valid
+  if (allowedDays === null) return { valid: true };
+
+  const dayOfWeek = departureDate.getDay();
+
+  if (!allowedDays.includes(dayOfWeek)) {
+    const dayNames = allowedDays.map(d => getDayName(d)).join(', ');
+    return {
+      valid: false,
+      error: `Check-out is only available on: ${dayNames}`,
+      allowedDays,
+    };
+  }
+
+  return { valid: true, allowedDays };
+}
+
+// Add a new day restriction rule
+export function addDayRestrictionRule(rule: Omit<DayRestrictionRule, 'id' | 'createdAt' | 'updatedAt'>): DayRestrictionRule {
+  const rules = getDayRestrictionRules();
+
+  const newRule: DayRestrictionRule = {
+    ...rule,
+    id: `day-rule-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  rules.push(newRule);
+  localStorage.setItem(DAY_RESTRICTIONS_STORAGE_KEY, JSON.stringify(rules));
+
+  return newRule;
+}
+
+// Update a day restriction rule
+export function updateDayRestrictionRule(id: string, updates: Partial<DayRestrictionRule>): DayRestrictionRule | null {
+  const rules = getDayRestrictionRules();
+  const index = rules.findIndex(r => r.id === id);
+  if (index === -1) return null;
+
+  const existingRule = rules[index];
+  if (!existingRule) return null;
+
+  rules[index] = {
+    ...existingRule,
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  };
+
+  localStorage.setItem(DAY_RESTRICTIONS_STORAGE_KEY, JSON.stringify(rules));
+  return rules[index] ?? null;
+}
+
+// Delete a day restriction rule
+export function deleteDayRestrictionRule(id: string): boolean {
+  const rules = getDayRestrictionRules();
+  const filtered = rules.filter(r => r.id !== id);
+  if (filtered.length === rules.length) return false;
+  localStorage.setItem(DAY_RESTRICTIONS_STORAGE_KEY, JSON.stringify(filtered));
+  return true;
+}
+
+// Toggle day restriction rule active status
+export function toggleDayRestrictionRuleActive(id: string): DayRestrictionRule | null {
+  const rules = getDayRestrictionRules();
+  const rule = rules.find(r => r.id === id);
+  if (!rule) return null;
+  return updateDayRestrictionRule(id, { isActive: !rule.isActive });
+}
+
+// Default day restriction rules for demo
+function getDefaultDayRestrictionRules(): DayRestrictionRule[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'day-rule-default-1',
+      organizationSlug: 'demo-campground',
+      name: 'Peak Season Arrival (Fri/Sat only)',
+      type: 'arrival',
+      allowedDays: [5, 6], // Friday, Saturday
+      resourceTypeIds: [],
+      seasonStart: '2025-06-01',
+      seasonEnd: '2025-08-31',
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'day-rule-default-2',
+      organizationSlug: 'demo-campground',
+      name: 'Peak Season Departure (Sunday only)',
+      type: 'departure',
+      allowedDays: [0], // Sunday
+      resourceTypeIds: [],
+      seasonStart: '2025-06-01',
+      seasonEnd: '2025-08-31',
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'day-rule-default-3',
+      organizationSlug: 'demo',
+      name: 'Weekend Arrivals Only',
+      type: 'arrival',
+      allowedDays: [5, 6], // Friday, Saturday
+      resourceTypeIds: [],
+      isActive: false, // Inactive by default for demo org
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
 }

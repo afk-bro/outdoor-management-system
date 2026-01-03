@@ -16,7 +16,7 @@ import { Step6Payment } from './steps/Step6Payment';
 import { Step7Confirmation } from './steps/Step7Confirmation';
 import { createGuestAccount, addGuestBooking, setGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
 import { getSourceFromUTM } from '@/lib/data/booking-sources-store';
-import { validateStayDuration } from '@/lib/data/booking-rules-store';
+import { validateStayDuration, validateArrivalDay, validateDepartureDay } from '@/lib/data/booking-rules-store';
 
 // Session storage key for wizard state
 const WIZARD_STATE_KEY = 'booking_wizard_state';
@@ -277,15 +277,37 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
         if (checkOut <= checkIn) {
           newErrors.checkOutDate = `${effectiveConfig.labels.checkOutLabel} must be after ${effectiveConfig.labels.checkInLabel.toLowerCase()}`;
         } else {
-          // Validate stay duration against booking rules
-          const stayValidation = validateStayDuration(
+          // Validate arrival day restrictions
+          const arrivalValidation = validateArrivalDay(
             slug,
             new Date(bookingState.checkInDate + 'T00:00:00'),
+            bookingState.resourceTypeId || undefined
+          );
+          if (!arrivalValidation.valid && arrivalValidation.error) {
+            newErrors.checkInDate = arrivalValidation.error;
+          }
+
+          // Validate departure day restrictions
+          const departureValidation = validateDepartureDay(
+            slug,
             new Date(bookingState.checkOutDate + 'T00:00:00'),
             bookingState.resourceTypeId || undefined
           );
-          if (!stayValidation.valid && stayValidation.error) {
-            newErrors.checkOutDate = stayValidation.error;
+          if (!departureValidation.valid && departureValidation.error) {
+            newErrors.checkOutDate = departureValidation.error;
+          }
+
+          // Validate stay duration against booking rules (only if no day errors)
+          if (!newErrors.checkInDate && !newErrors.checkOutDate) {
+            const stayValidation = validateStayDuration(
+              slug,
+              new Date(bookingState.checkInDate + 'T00:00:00'),
+              new Date(bookingState.checkOutDate + 'T00:00:00'),
+              bookingState.resourceTypeId || undefined
+            );
+            if (!stayValidation.valid && stayValidation.error) {
+              newErrors.checkOutDate = stayValidation.error;
+            }
           }
         }
       }

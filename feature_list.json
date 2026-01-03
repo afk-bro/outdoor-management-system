@@ -2290,7 +2290,7 @@
       "Step 9: Select valid arrival day and proceed",
       "Step 10: Verify checkout date options respect departure rules"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
