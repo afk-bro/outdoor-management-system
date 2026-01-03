@@ -19,6 +19,11 @@ import {
   AlertTriangle,
   User,
   Clock,
+  TrendingUp,
+  ArrowUpDown,
+  Filter,
+  Crown,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -36,7 +41,33 @@ import {
   type VIPGuest,
 } from '@/lib/data/guest-accounts-store';
 
-type ViewMode = 'all' | 'vip' | 'blacklist';
+type ViewMode = 'all' | 'vip' | 'blacklist' | 'high-clv';
+type SortOption = 'name' | 'clv-desc' | 'clv-asc' | 'bookings' | 'recent';
+type CLVFilter = 'all' | 'high' | 'medium' | 'low';
+
+// CLV thresholds
+const CLV_HIGH_THRESHOLD = 1000;
+const CLV_MEDIUM_THRESHOLD = 500;
+
+// Get CLV tier
+function getCLVTier(clv: number): 'high' | 'medium' | 'low' {
+  if (clv >= CLV_HIGH_THRESHOLD) return 'high';
+  if (clv >= CLV_MEDIUM_THRESHOLD) return 'medium';
+  return 'low';
+}
+
+// Get CLV tier label and color
+function getCLVTierInfo(clv: number): { label: string; color: string; bgColor: string } {
+  const tier = getCLVTier(clv);
+  switch (tier) {
+    case 'high':
+      return { label: 'High Value', color: 'text-emerald-700 dark:text-emerald-400', bgColor: 'bg-emerald-100 dark:bg-emerald-900/30' };
+    case 'medium':
+      return { label: 'Medium Value', color: 'text-blue-700 dark:text-blue-400', bgColor: 'bg-blue-100 dark:bg-blue-900/30' };
+    case 'low':
+      return { label: 'Low Value', color: 'text-gray-600 dark:text-gray-400', bgColor: 'bg-gray-100 dark:bg-gray-700' };
+  }
+}
 
 export default function GuestsPage() {
   const org = useCurrentOrganization();
@@ -46,6 +77,8 @@ export default function GuestsPage() {
   const [guests, setGuests] = useState<AdminGuestView[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('all');
+  const [sortOption, setSortOption] = useState<SortOption>('clv-desc');
+  const [clvFilter, setCLVFilter] = useState<CLVFilter>('all');
 
   // Modal states
   const [selectedGuest, setSelectedGuest] = useState<AdminGuestView | null>(null);
@@ -62,19 +95,64 @@ export default function GuestsPage() {
   // Load data
   useEffect(() => {
     loadGuests();
-  }, [organizationSlug, viewMode]);
+  }, [organizationSlug, viewMode, sortOption, clvFilter]);
+
+  // Sort function
+  const sortGuests = (guestList: AdminGuestView[]): AdminGuestView[] => {
+    return [...guestList].sort((a, b) => {
+      switch (sortOption) {
+        case 'clv-desc':
+          return b.totalSpent - a.totalSpent;
+        case 'clv-asc':
+          return a.totalSpent - b.totalSpent;
+        case 'bookings':
+          return b.totalBookings - a.totalBookings;
+        case 'recent':
+          return new Date(b.account.lastLoginAt || 0).getTime() - new Date(a.account.lastLoginAt || 0).getTime();
+        case 'name':
+        default:
+          return `${a.account.firstName} ${a.account.lastName}`.localeCompare(`${b.account.firstName} ${b.account.lastName}`);
+      }
+    });
+  };
+
+  // Filter by CLV
+  const filterByCLV = (guestList: AdminGuestView[]): AdminGuestView[] => {
+    if (clvFilter === 'all') return guestList;
+    return guestList.filter(g => getCLVTier(g.totalSpent) === clvFilter);
+  };
 
   const loadGuests = () => {
-    if (viewMode === 'all') {
-      const allGuests = getAdminGuestList(organizationSlug);
-      setGuests(allGuests);
-    } else if (viewMode === 'vip') {
-      const allGuests = getAdminGuestList(organizationSlug);
-      setGuests(allGuests.filter(g => g.isVIP));
+    let allGuests = getAdminGuestList(organizationSlug);
+
+    // Apply view mode filter
+    if (viewMode === 'vip') {
+      allGuests = allGuests.filter(g => g.isVIP);
     } else if (viewMode === 'blacklist') {
-      const allGuests = getAdminGuestList(organizationSlug);
-      setGuests(allGuests.filter(g => g.isBlacklisted));
+      allGuests = allGuests.filter(g => g.isBlacklisted);
+    } else if (viewMode === 'high-clv') {
+      allGuests = allGuests.filter(g => getCLVTier(g.totalSpent) === 'high');
     }
+
+    // Apply CLV filter
+    allGuests = filterByCLV(allGuests);
+
+    // Apply sorting
+    allGuests = sortGuests(allGuests);
+
+    setGuests(allGuests);
+  };
+
+  // Calculate CLV stats
+  const allGuestsForStats = getAdminGuestList(organizationSlug);
+  const clvStats = {
+    total: allGuestsForStats.reduce((sum, g) => sum + g.totalSpent, 0),
+    average: allGuestsForStats.length > 0
+      ? allGuestsForStats.reduce((sum, g) => sum + g.totalSpent, 0) / allGuestsForStats.length
+      : 0,
+    highValueCount: allGuestsForStats.filter(g => getCLVTier(g.totalSpent) === 'high').length,
+    mediumValueCount: allGuestsForStats.filter(g => getCLVTier(g.totalSpent) === 'medium').length,
+    lowValueCount: allGuestsForStats.filter(g => getCLVTier(g.totalSpent) === 'low').length,
   };
 
   // Search
@@ -178,77 +256,176 @@ export default function GuestsPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
         <div
-          className={`bg-white rounded-lg border p-4 cursor-pointer transition-colors ${
-            viewMode === 'all' ? 'border-blue-500 ring-2 ring-blue-100' : 'border-gray-200 hover:border-gray-300'
+          className={`bg-white dark:bg-gray-800 rounded-lg border p-4 cursor-pointer transition-colors ${
+            viewMode === 'all' ? 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
           }`}
           onClick={() => setViewMode('all')}
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-100 rounded-lg">
-              <Users className="w-5 h-5 text-blue-600" />
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+              <Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <p className="text-sm text-gray-500">All Guests</p>
-              <p className="text-xl font-semibold">{getAdminGuestList(organizationSlug).length}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">All Guests</p>
+              <p className="text-xl font-semibold dark:text-white">{getAdminGuestList(organizationSlug).length}</p>
             </div>
           </div>
         </div>
         <div
-          className={`bg-white rounded-lg border p-4 cursor-pointer transition-colors ${
-            viewMode === 'vip' ? 'border-yellow-500 ring-2 ring-yellow-100' : 'border-gray-200 hover:border-gray-300'
+          className={`bg-white dark:bg-gray-800 rounded-lg border p-4 cursor-pointer transition-colors ${
+            viewMode === 'high-clv' ? 'border-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-900' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
+          }`}
+          onClick={() => setViewMode('high-clv')}
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg">
+              <Crown className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">High CLV</p>
+              <p className="text-xl font-semibold dark:text-white">{clvStats.highValueCount}</p>
+            </div>
+          </div>
+        </div>
+        <div
+          className={`bg-white dark:bg-gray-800 rounded-lg border p-4 cursor-pointer transition-colors ${
+            viewMode === 'vip' ? 'border-yellow-500 ring-2 ring-yellow-100 dark:ring-yellow-900' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
           }`}
           onClick={() => setViewMode('vip')}
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-yellow-100 rounded-lg">
-              <Star className="w-5 h-5 text-yellow-600" />
+            <div className="p-2 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
+              <Star className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
             </div>
             <div>
-              <p className="text-sm text-gray-500">VIP Guests</p>
-              <p className="text-xl font-semibold">{getVIPGuests(organizationSlug).length}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">VIP Guests</p>
+              <p className="text-xl font-semibold dark:text-white">{getVIPGuests(organizationSlug).length}</p>
             </div>
           </div>
         </div>
         <div
-          className={`bg-white rounded-lg border p-4 cursor-pointer transition-colors ${
-            viewMode === 'blacklist' ? 'border-red-500 ring-2 ring-red-100' : 'border-gray-200 hover:border-gray-300'
+          className={`bg-white dark:bg-gray-800 rounded-lg border p-4 cursor-pointer transition-colors ${
+            viewMode === 'blacklist' ? 'border-red-500 ring-2 ring-red-100 dark:ring-red-900' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
           }`}
           onClick={() => setViewMode('blacklist')}
         >
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-red-100 rounded-lg">
-              <Ban className="w-5 h-5 text-red-600" />
+            <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
+              <Ban className="w-5 h-5 text-red-600 dark:text-red-400" />
             </div>
             <div>
-              <p className="text-sm text-gray-500">Blacklisted</p>
-              <p className="text-xl font-semibold">{getBlacklistEntries(organizationSlug).filter(e => e.isActive).length}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Blacklisted</p>
+              <p className="text-xl font-semibold dark:text-white">{getBlacklistEntries(organizationSlug).filter(e => e.isActive).length}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+              <TrendingUp className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Avg CLV</p>
+              <p className="text-xl font-semibold dark:text-white">${clvStats.average.toFixed(0)}</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Search by name, email, or phone..."
-          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-        />
+      {/* CLV Distribution */}
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Customer Lifetime Value Distribution</h3>
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden flex">
+            <div
+              className="bg-emerald-500 h-full transition-all"
+              style={{ width: `${allGuestsForStats.length > 0 ? (clvStats.highValueCount / allGuestsForStats.length) * 100 : 0}%` }}
+              title={`High Value: ${clvStats.highValueCount}`}
+            />
+            <div
+              className="bg-blue-500 h-full transition-all"
+              style={{ width: `${allGuestsForStats.length > 0 ? (clvStats.mediumValueCount / allGuestsForStats.length) * 100 : 0}%` }}
+              title={`Medium Value: ${clvStats.mediumValueCount}`}
+            />
+            <div
+              className="bg-gray-400 h-full transition-all"
+              style={{ width: `${allGuestsForStats.length > 0 ? (clvStats.lowValueCount / allGuestsForStats.length) * 100 : 0}%` }}
+              title={`Low Value: ${clvStats.lowValueCount}`}
+            />
+          </div>
+        </div>
+        <div className="flex justify-between mt-2 text-xs">
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-emerald-500" />
+            <span className="text-gray-600 dark:text-gray-400">High (${CLV_HIGH_THRESHOLD}+): {clvStats.highValueCount}</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-blue-500" />
+            <span className="text-gray-600 dark:text-gray-400">Medium (${CLV_MEDIUM_THRESHOLD}-${CLV_HIGH_THRESHOLD}): {clvStats.mediumValueCount}</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded-full bg-gray-400" />
+            <span className="text-gray-600 dark:text-gray-400">Low (&lt;${CLV_MEDIUM_THRESHOLD}): {clvStats.lowValueCount}</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Search and Filters */}
+      <div className="flex flex-wrap gap-4">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Search by name, email, or phone..."
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+
+        {/* Sort */}
+        <div className="flex items-center gap-2">
+          <ArrowUpDown className="w-4 h-4 text-gray-500" />
+          <select
+            value={sortOption}
+            onChange={(e) => setSortOption(e.target.value as SortOption)}
+            className="border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="clv-desc">CLV: High to Low</option>
+            <option value="clv-asc">CLV: Low to High</option>
+            <option value="name">Name A-Z</option>
+            <option value="bookings">Most Bookings</option>
+            <option value="recent">Recently Active</option>
+          </select>
+        </div>
+
+        {/* CLV Filter */}
+        <div className="flex items-center gap-2">
+          <Filter className="w-4 h-4 text-gray-500" />
+          <select
+            value={clvFilter}
+            onChange={(e) => setCLVFilter(e.target.value as CLVFilter)}
+            className="border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="all">All CLV Tiers</option>
+            <option value="high">High Value ($1000+)</option>
+            <option value="medium">Medium Value ($500-$1000)</option>
+            <option value="low">Low Value (&lt;$500)</option>
+          </select>
+        </div>
       </div>
 
       {/* Guest List */}
-      <div className="bg-white rounded-lg border border-gray-200">
-        <div className="px-4 py-3 border-b border-gray-200">
-          <h3 className="font-medium">
+      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+          <h3 className="font-medium dark:text-white">
             {viewMode === 'all' && 'All Guests'}
             {viewMode === 'vip' && 'VIP Guests'}
             {viewMode === 'blacklist' && 'Blacklisted Guests'}
-            <span className="text-gray-500 font-normal ml-2">({guests.length})</span>
+            {viewMode === 'high-clv' && 'High Value Guests'}
+            <span className="text-gray-500 dark:text-gray-400 font-normal ml-2">({guests.length})</span>
           </h3>
         </div>
 
@@ -300,14 +477,20 @@ export default function GuestsPage() {
                       </div>
 
                       <div className="flex items-center gap-4 mt-2 text-sm">
-                        <span className="flex items-center gap-1 text-gray-600">
+                        <span className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
                           <Calendar className="w-4 h-4" />
                           {guest.totalBookings} bookings
                         </span>
-                        <span className="flex items-center gap-1 text-gray-600">
-                          <DollarSign className="w-4 h-4" />
-                          ${guest.totalSpent.toLocaleString()} total
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${getCLVTierInfo(guest.totalSpent).bgColor} ${getCLVTierInfo(guest.totalSpent).color}`}>
+                          <DollarSign className="w-3 h-3" />
+                          ${guest.totalSpent.toLocaleString()} CLV
                         </span>
+                        {getCLVTier(guest.totalSpent) === 'high' && !guest.isVIP && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                            <Sparkles className="w-3 h-3" />
+                            Recommend VIP
+                          </span>
+                        )}
                         {guest.account.lastLoginAt && (
                           <span className="flex items-center gap-1 text-gray-500">
                             <Clock className="w-4 h-4" />
@@ -634,22 +817,65 @@ export default function GuestsPage() {
               </div>
 
               {/* Stats */}
-              <div className="grid grid-cols-3 gap-4">
-                <div className="p-4 bg-gray-50 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-gray-900">{selectedGuest.totalBookings}</p>
-                  <p className="text-sm text-gray-500">Total Bookings</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">{selectedGuest.totalBookings}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Total Bookings</p>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-gray-900">${selectedGuest.totalSpent.toLocaleString()}</p>
-                  <p className="text-sm text-gray-500">Total Spent</p>
+                <div className={`p-4 rounded-lg text-center ${getCLVTierInfo(selectedGuest.totalSpent).bgColor}`}>
+                  <p className={`text-2xl font-bold ${getCLVTierInfo(selectedGuest.totalSpent).color}`}>
+                    ${selectedGuest.totalSpent.toLocaleString()}
+                  </p>
+                  <p className={`text-sm ${getCLVTierInfo(selectedGuest.totalSpent).color}`}>
+                    Customer Lifetime Value
+                  </p>
+                  <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium ${getCLVTierInfo(selectedGuest.totalSpent).bgColor} ${getCLVTierInfo(selectedGuest.totalSpent).color}`}>
+                    {getCLVTierInfo(selectedGuest.totalSpent).label}
+                  </span>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-lg text-center">
-                  <p className="text-2xl font-bold text-gray-900">
+                <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">
+                    ${selectedGuest.totalBookings > 0 ? Math.round(selectedGuest.totalSpent / selectedGuest.totalBookings) : 0}
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Avg per Booking</p>
+                </div>
+                <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-center">
+                  <p className="text-2xl font-bold text-gray-900 dark:text-white">
                     {new Date(selectedGuest.account.createdAt).toLocaleDateString()}
                   </p>
-                  <p className="text-sm text-gray-500">Member Since</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Member Since</p>
                 </div>
               </div>
+
+              {/* VIP Recommendation */}
+              {getCLVTier(selectedGuest.totalSpent) === 'high' && !selectedGuest.isVIP && (
+                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
+                      <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <div className="flex-1">
+                      <h5 className="font-medium text-amber-800 dark:text-amber-300">
+                        High Value Customer - VIP Recommended
+                      </h5>
+                      <p className="text-sm text-amber-700 dark:text-amber-400">
+                        This guest has a CLV of ${selectedGuest.totalSpent.toLocaleString()} and may benefit from VIP treatment to improve retention.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setShowDetailModal(false);
+                        setVipNotes(`High CLV customer (${selectedGuest.totalSpent.toLocaleString()}) - auto-recommended for VIP status`);
+                        setVipPreferences('');
+                        setShowVIPModal(true);
+                      }}
+                      className="px-3 py-1.5 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700"
+                    >
+                      Make VIP
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* VIP Info */}
               {selectedGuest.isVIP && selectedGuest.vipInfo && (

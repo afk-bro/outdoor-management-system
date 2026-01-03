@@ -2908,7 +2908,7 @@
       "Step 9: CLV distribution report shows segments",
       "Step 10: High CLV guests flagged for VIP treatment"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
