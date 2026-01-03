@@ -17,11 +17,24 @@ import {
   Trash2,
   AlertTriangle,
   Bell,
-  ListOrdered
+  ListOrdered,
+  Heart,
+  Sliders,
+  Edit2,
+  Check,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getGuestSession, clearGuestSession, getBookingsForGuest, GuestBooking } from '@/lib/data/guest-accounts-store';
 import { getWaitlistByGuestEmail, WaitlistEntry } from '@/lib/data/waitlist-store';
+import {
+  getGuestPreferences,
+  getPreferencesSettings,
+  updateGuestPreferences,
+  PREFERENCE_CATEGORY_LABELS,
+  type GuestPreferenceProfile,
+  type PreferencesSettings,
+  type GuestPreference,
+} from '@/lib/data/guest-preferences-store';
 import Link from 'next/link';
 
 export default function GuestDashboardPage() {
@@ -36,6 +49,11 @@ export default function GuestDashboardPage() {
   const [showDeletionModal, setShowDeletionModal] = useState(false);
   const [deletionRequested, setDeletionRequested] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [guestPreferences, setGuestPreferences] = useState<GuestPreferenceProfile | null>(null);
+  const [preferencesSettings, setPreferencesSettingsState] = useState<PreferencesSettings | null>(null);
+  const [isEditingPreferences, setIsEditingPreferences] = useState(false);
+  const [editablePreferences, setEditablePreferences] = useState<Record<string, boolean>>({});
+  const [savingPreferences, setSavingPreferences] = useState(false);
 
   useEffect(() => {
     const org = getOrganizationBySlug(slug);
@@ -59,6 +77,22 @@ export default function GuestDashboardPage() {
     // Get guest's waitlist entries
     const guestWaitlist = getWaitlistByGuestEmail(guestSession.email, slug);
     setWaitlistEntries(guestWaitlist);
+
+    // Get guest preferences
+    const prefSettings = getPreferencesSettings(slug);
+    setPreferencesSettingsState(prefSettings);
+    if (prefSettings?.preferencesEnabled && prefSettings?.allowGuestPortalUpdate) {
+      const preferences = getGuestPreferences(guestSession.email, slug);
+      setGuestPreferences(preferences);
+      // Initialize editable preferences from current preferences
+      if (preferences) {
+        const prefMap: Record<string, boolean> = {};
+        preferences.preferences.forEach(p => {
+          prefMap[p.optionId] = !!p.value;
+        });
+        setEditablePreferences(prefMap);
+      }
+    }
 
     setIsLoading(false);
   }, [slug, router]);
@@ -110,6 +144,60 @@ export default function GuestDashboardPage() {
     URL.revokeObjectURL(url);
 
     setTimeout(() => setIsDownloading(false), 1000);
+  };
+
+  const handleStartEditPreferences = () => {
+    // Initialize editable preferences from current preferences
+    const prefMap: Record<string, boolean> = {};
+    if (guestPreferences) {
+      guestPreferences.preferences.forEach(p => {
+        prefMap[p.optionId] = !!p.value;
+      });
+    }
+    // Also add all available options that aren't selected
+    if (preferencesSettings) {
+      preferencesSettings.preferenceOptions.forEach(opt => {
+        if (opt.isActive && !(opt.id in prefMap)) {
+          prefMap[opt.id] = false;
+        }
+      });
+    }
+    setEditablePreferences(prefMap);
+    setIsEditingPreferences(true);
+  };
+
+  const handleCancelEditPreferences = () => {
+    setIsEditingPreferences(false);
+  };
+
+  const handleSavePreferences = () => {
+    if (!session || !preferencesSettings) return;
+    setSavingPreferences(true);
+
+    const newPreferences: GuestPreference[] = Object.entries(editablePreferences)
+      .filter(([, value]) => value)
+      .map(([optionId]) => ({
+        optionId,
+        value: true,
+        updatedAt: new Date().toISOString(),
+      }));
+
+    const updatedProfile = updateGuestPreferences(
+      session.email,
+      slug,
+      newPreferences,
+      guestPreferences?.generalNotes
+    );
+    setGuestPreferences(updatedProfile);
+    setIsEditingPreferences(false);
+    setSavingPreferences(false);
+  };
+
+  const togglePreference = (optionId: string) => {
+    setEditablePreferences(prev => ({
+      ...prev,
+      [optionId]: !prev[optionId]
+    }));
   };
 
   const handleRequestDeletion = () => {
@@ -448,6 +536,154 @@ export default function GuestDashboardPage() {
                   </div>
                 </Link>
               ))}
+            </div>
+          </section>
+        )}
+
+        {/* Guest Preferences Section */}
+        {preferencesSettings?.preferencesEnabled && preferencesSettings?.allowGuestPortalUpdate && (
+          <section className="mt-12">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Sliders className="h-5 w-5 text-gray-400" />
+                <h2 className="text-lg font-semibold text-gray-900">My Preferences</h2>
+              </div>
+              {!isEditingPreferences && (
+                <button
+                  onClick={handleStartEditPreferences}
+                  className="flex items-center gap-1 text-sm font-medium hover:opacity-80 transition-opacity"
+                  style={{ color: config?.primaryColor }}
+                >
+                  <Edit2 className="h-4 w-4" />
+                  Edit
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-gray-200 bg-white p-6">
+              {isEditingPreferences ? (
+                /* Edit Mode */
+                <div className="space-y-6">
+                  <p className="text-sm text-gray-600">
+                    Select your preferences to help us personalize your experience.
+                  </p>
+
+                  {/* Preference categories */}
+                  {(['site_location', 'environment', 'amenities', 'services', 'accessibility'] as const).map(category => {
+                    const options = preferencesSettings.preferenceOptions.filter(
+                      opt => opt.category === category && opt.isActive
+                    );
+                    if (options.length === 0) return null;
+
+                    return (
+                      <div key={category} className="space-y-2">
+                        <h4 className="text-sm font-medium text-gray-700">
+                          {PREFERENCE_CATEGORY_LABELS[category]}
+                        </h4>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {options.map(opt => (
+                            <label
+                              key={opt.id}
+                              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                                editablePreferences[opt.id]
+                                  ? 'border-purple-300 bg-purple-50'
+                                  : 'border-gray-200 hover:bg-gray-50'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => togglePreference(opt.id)}
+                                className={`h-5 w-5 rounded border flex items-center justify-center transition-colors ${
+                                  editablePreferences[opt.id]
+                                    ? 'bg-purple-600 border-purple-600 text-white'
+                                    : 'border-gray-300 bg-white'
+                                }`}
+                              >
+                                {editablePreferences[opt.id] && <Check className="h-3 w-3" />}
+                              </button>
+                              <div>
+                                <span className="text-sm font-medium text-gray-900">{opt.label}</span>
+                                {opt.description && (
+                                  <p className="text-xs text-gray-500">{opt.description}</p>
+                                )}
+                              </div>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                    <button
+                      onClick={handleCancelEditPreferences}
+                      className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleSavePreferences}
+                      disabled={savingPreferences}
+                      className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-lg transition-opacity disabled:opacity-50"
+                      style={{ backgroundColor: config?.primaryColor }}
+                    >
+                      {savingPreferences ? 'Saving...' : 'Save Preferences'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* View Mode */
+                <div>
+                  {guestPreferences && guestPreferences.preferences.filter(p => p.value).length > 0 ? (
+                    <div className="space-y-3">
+                      {(['site_location', 'environment', 'amenities', 'services', 'accessibility'] as const).map(category => {
+                        const prefs = guestPreferences.preferences
+                          .filter(p => {
+                            const opt = preferencesSettings.preferenceOptions.find(o => o.id === p.optionId);
+                            return opt?.category === category && p.value;
+                          })
+                          .map(p => preferencesSettings.preferenceOptions.find(o => o.id === p.optionId))
+                          .filter(Boolean);
+
+                        if (prefs.length === 0) return null;
+
+                        return (
+                          <div key={category} className="rounded-lg border border-purple-100 bg-purple-50 p-3">
+                            <h4 className="text-xs font-medium text-purple-700 uppercase tracking-wider mb-2">
+                              {PREFERENCE_CATEGORY_LABELS[category]}
+                            </h4>
+                            <div className="flex flex-wrap gap-2">
+                              {prefs.map((opt, idx) => (
+                                <span
+                                  key={idx}
+                                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm text-purple-800 border border-purple-200"
+                                >
+                                  <Heart className="h-3 w-3 text-purple-500" />
+                                  {opt?.label}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-6">
+                      <Heart className="mx-auto h-10 w-10 text-gray-300" />
+                      <p className="mt-3 text-sm text-gray-600">
+                        No preferences set yet. Tell us what you like for a personalized experience!
+                      </p>
+                      <button
+                        onClick={handleStartEditPreferences}
+                        className="mt-3 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                        Set My Preferences
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </section>
         )}

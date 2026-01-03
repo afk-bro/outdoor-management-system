@@ -18,10 +18,13 @@ import {
   Loader2,
   HeartPulse,
   User,
+  Heart,
+  Sliders,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getBookingVehicles, getVehicleTypeDisplayName, type BookingVehicles } from '@/lib/data/vehicle-store';
 import { getBookingEmergencyContacts, type BookingEmergencyContacts } from '@/lib/data/emergency-contact-store';
+import { getGuestPreferences, getPreferencesSettings, PREFERENCE_CATEGORY_LABELS, type GuestPreferenceProfile } from '@/lib/data/guest-preferences-store';
 
 // Form field definition
 interface FormField {
@@ -135,6 +138,8 @@ export default function CheckInPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [vehicleInfo, setVehicleInfo] = useState<BookingVehicles | null>(null);
   const [emergencyContactInfo, setEmergencyContactInfo] = useState<BookingEmergencyContacts | null>(null);
+  const [guestPreferences, setGuestPreferences] = useState<GuestPreferenceProfile | null>(null);
+  const [preferencesSettings, setPreferencesSettingsState] = useState<ReturnType<typeof getPreferencesSettings>>(null);
 
   useEffect(() => {
     const organization = getOrganizationBySlug(slug);
@@ -159,6 +164,16 @@ export default function CheckInPage() {
       const emergencyContacts = getBookingEmergencyContacts(confirmationNumber);
       if (emergencyContacts) {
         setEmergencyContactInfo(emergencyContacts);
+      }
+
+      // Fetch guest preferences
+      const prefSettings = getPreferencesSettings(slug);
+      setPreferencesSettingsState(prefSettings);
+      if (prefSettings?.preferencesEnabled && prefSettings?.showPreferencesInCheckin && bookingData.guestEmail) {
+        const preferences = getGuestPreferences(bookingData.guestEmail, slug);
+        if (preferences && preferences.preferences.length > 0) {
+          setGuestPreferences(preferences);
+        }
       }
     }
 
@@ -608,6 +623,59 @@ export default function CheckInPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Guest Preferences Section */}
+        {guestPreferences && guestPreferences.preferences.length > 0 && preferencesSettings && (
+          <div className="bg-white rounded-xl shadow-sm border border-purple-200 p-6 mb-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Sliders className="h-5 w-5 text-purple-600" />
+              <h2 className="font-semibold text-gray-900">Guest Preferences</h2>
+            </div>
+            <div className="space-y-3">
+              {/* Group preferences by category */}
+              {(() => {
+                const categories = ['site_location', 'environment', 'amenities', 'services', 'accessibility', 'custom'] as const;
+                const groupedPrefs = categories.map(cat => ({
+                  category: cat,
+                  label: PREFERENCE_CATEGORY_LABELS[cat],
+                  prefs: guestPreferences.preferences.filter(p => {
+                    const option = preferencesSettings.preferenceOptions.find(o => o.id === p.optionId);
+                    return option?.category === cat && p.value;
+                  }).map(p => {
+                    const option = preferencesSettings.preferenceOptions.find(o => o.id === p.optionId);
+                    return { ...p, option };
+                  })
+                })).filter(g => g.prefs.length > 0);
+
+                return groupedPrefs.map(group => (
+                  <div key={group.category} className="rounded-lg border border-purple-100 bg-purple-50 p-3">
+                    <h4 className="text-xs font-medium text-purple-700 uppercase tracking-wider mb-2">{group.label}</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {group.prefs.map((pref, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm text-purple-800 border border-purple-200"
+                          title={pref.notes || pref.option?.description}
+                        >
+                          <Heart className="h-3 w-3 text-purple-500" />
+                          {pref.option?.label || pref.optionId}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ));
+              })()}
+              {guestPreferences.generalNotes && (
+                <div className="mt-3 p-3 rounded-lg bg-purple-50 border border-purple-100">
+                  <p className="text-sm text-purple-800">
+                    <span className="font-medium">Staff Notes: </span>
+                    {guestPreferences.generalNotes}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         )}

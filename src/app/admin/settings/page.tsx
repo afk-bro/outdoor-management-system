@@ -73,6 +73,8 @@ import {
   Package,
   Car,
   HeartPulse,
+  Heart,
+  Sliders,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -87,6 +89,7 @@ const tabs = [
   { id: 'pets', name: 'Pets', icon: Dog },
   { id: 'vehicles', name: 'Vehicles', icon: Car },
   { id: 'emergency-contacts', name: 'Emergency Contacts', icon: HeartPulse },
+  { id: 'guest-preferences', name: 'Guest Preferences', icon: Sliders },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'languages', name: 'Languages', icon: Languages },
   { id: 'branding', name: 'Branding', icon: Palette },
@@ -1964,6 +1967,11 @@ export default function SettingsPage() {
           {/* Emergency Contacts Tab */}
           {activeTab === 'emergency-contacts' && (
             <EmergencyContactsSettingsTab />
+          )}
+
+          {/* Guest Preferences Tab */}
+          {activeTab === 'guest-preferences' && (
+            <GuestPreferencesSettingsTab />
           )}
 
           {/* Labels Tab */}
@@ -7996,6 +8004,432 @@ Please treat our facilities with care. We appreciate your cooperation!`,
               >
                 <ExternalLink className="h-4 w-4" />
                 View Report
+              </Link>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Guest Preferences Settings Tab Component
+function GuestPreferencesSettingsTab() {
+  const PREFERENCE_CATEGORIES = [
+    { id: 'site_location', label: 'Site Location', icon: MapPin },
+    { id: 'environment', label: 'Environment', icon: TreePine },
+    { id: 'amenities', label: 'Amenities', icon: Wifi },
+    { id: 'services', label: 'Services', icon: Sparkles },
+    { id: 'accessibility', label: 'Accessibility', icon: Accessibility },
+    { id: 'custom', label: 'Custom', icon: Tag },
+  ];
+
+  const [preferencesSettings, setPreferencesSettings] = useState({
+    preferencesEnabled: true,
+    showPreferencesInBooking: true,
+    showPreferencesInCheckin: true,
+    allowGuestPortalUpdate: true,
+    suggestResourcesBasedOnPreferences: true,
+    preferenceOptions: [
+      // Site Location Preferences
+      { id: 'pref-near-water', label: 'Near Water', description: 'Prefer sites close to lake, river, or beach', category: 'site_location', isActive: true },
+      { id: 'pref-near-restrooms', label: 'Near Restrooms', description: 'Prefer sites close to bathroom facilities', category: 'site_location', isActive: true },
+      { id: 'pref-near-entrance', label: 'Near Entrance', description: 'Prefer sites close to park entrance', category: 'site_location', isActive: true },
+      { id: 'pref-shaded', label: 'Shaded Site', description: 'Prefer sites with tree cover and shade', category: 'site_location', isActive: true },
+      { id: 'pref-sunny', label: 'Sunny Site', description: 'Prefer open sites with full sun exposure', category: 'site_location', isActive: true },
+      { id: 'pref-end-of-row', label: 'End of Row', description: 'Prefer end sites with only one neighbor', category: 'site_location', isActive: true },
+      // Environment Preferences
+      { id: 'pref-quiet-area', label: 'Quiet Area', description: 'Prefer quieter sections away from common areas', category: 'environment', isActive: true },
+      { id: 'pref-family-friendly', label: 'Family-Friendly', description: 'Prefer areas near playground and family activities', category: 'environment', isActive: true },
+      { id: 'pref-adults-only', label: 'Adults-Only', description: 'Prefer quieter adults-only sections if available', category: 'environment', isActive: true },
+      { id: 'pref-pet-friendly', label: 'Pet-Friendly', description: 'Prefer areas near dog park or pet amenities', category: 'environment', isActive: true },
+      // Amenities Preferences
+      { id: 'pref-full-hookups', label: 'Full Hookups', description: 'Require electric, water, and sewer connections', category: 'amenities', isActive: true },
+      { id: 'pref-50-amp', label: '50 Amp Electric', description: 'Require 50-amp electrical service', category: 'amenities', isActive: true },
+      { id: 'pref-wifi-strong', label: 'Strong WiFi', description: 'Prefer sites with best WiFi signal', category: 'amenities', isActive: true },
+      { id: 'pref-fire-pit', label: 'Fire Pit', description: 'Prefer sites with fire pit or fire ring', category: 'amenities', isActive: true },
+      { id: 'pref-picnic-table', label: 'Picnic Table', description: 'Prefer sites with picnic table', category: 'amenities', isActive: true },
+      // Services Preferences
+      { id: 'pref-early-checkin', label: 'Early Check-in', description: 'Would like early check-in when available', category: 'services', isActive: true },
+      { id: 'pref-late-checkout', label: 'Late Checkout', description: 'Would like late checkout when available', category: 'services', isActive: true },
+      { id: 'pref-firewood-delivery', label: 'Firewood Delivery', description: 'Would like firewood delivered to site', category: 'services', isActive: true },
+      // Accessibility Preferences
+      { id: 'pref-accessible-site', label: 'Accessible Site', description: 'Require ADA-compliant accessible site', category: 'accessibility', isActive: true },
+      { id: 'pref-level-ground', label: 'Level Ground', description: 'Prefer sites with level, flat ground', category: 'accessibility', isActive: true },
+      { id: 'pref-paved-pad', label: 'Paved Pad', description: 'Prefer paved or concrete site pad', category: 'accessibility', isActive: true },
+    ] as Array<{ id: string; label: string; description: string; category: string; isActive: boolean }>,
+  });
+  const [hasChanges, setHasChanges] = useState(false);
+  const [newPreference, setNewPreference] = useState({ label: '', description: '', category: 'custom' });
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  // Load settings from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_preferences_settings');
+      if (stored) {
+        try {
+          const allSettings = JSON.parse(stored);
+          const orgSettings = allSettings.find((s: { organizationSlug: string }) => s.organizationSlug === 'demo-campground');
+          if (orgSettings) {
+            setPreferencesSettings(prev => ({ ...prev, ...orgSettings }));
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+    }
+  }, []);
+
+  const handleChange = <K extends keyof typeof preferencesSettings>(key: K, value: typeof preferencesSettings[K]) => {
+    setPreferencesSettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const togglePreferenceActive = (prefId: string) => {
+    setPreferencesSettings(prev => ({
+      ...prev,
+      preferenceOptions: prev.preferenceOptions.map(p =>
+        p.id === prefId ? { ...p, isActive: !p.isActive } : p
+      ),
+    }));
+    setHasChanges(true);
+  };
+
+  const deletePreference = (prefId: string) => {
+    setPreferencesSettings(prev => ({
+      ...prev,
+      preferenceOptions: prev.preferenceOptions.filter(p => p.id !== prefId),
+    }));
+    setHasChanges(true);
+  };
+
+  const addPreference = () => {
+    if (!newPreference.label.trim()) return;
+    const newPref = {
+      id: `pref-custom-${Date.now()}`,
+      label: newPreference.label,
+      description: newPreference.description,
+      category: newPreference.category,
+      isActive: true,
+    };
+    setPreferencesSettings(prev => ({
+      ...prev,
+      preferenceOptions: [...prev.preferenceOptions, newPref],
+    }));
+    setNewPreference({ label: '', description: '', category: 'custom' });
+    setShowAddForm(false);
+    setHasChanges(true);
+  };
+
+  const handleSave = () => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_preferences_settings');
+      let allSettings = [];
+      try {
+        allSettings = stored ? JSON.parse(stored) : [];
+      } catch {
+        allSettings = [];
+      }
+
+      const orgSlug = 'demo-campground';
+      const existingIndex = allSettings.findIndex((s: { organizationSlug: string }) => s.organizationSlug === orgSlug);
+
+      const updatedSettings = { ...preferencesSettings, organizationSlug: orgSlug };
+
+      if (existingIndex >= 0) {
+        allSettings[existingIndex] = updatedSettings;
+      } else {
+        allSettings.push(updatedSettings);
+      }
+
+      localStorage.setItem('oms_preferences_settings', JSON.stringify(allSettings));
+      setHasChanges(false);
+      toast.success('Guest preferences settings saved successfully');
+    }
+  };
+
+  const preferencesByCategory = PREFERENCE_CATEGORIES.map(cat => ({
+    ...cat,
+    preferences: preferencesSettings.preferenceOptions.filter(p => p.category === cat.id),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Guest Preferences</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Track and apply guest preferences across bookings for personalized service
+          </p>
+        </div>
+        {hasChanges && (
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            Save Changes
+          </button>
+        )}
+      </div>
+
+      {/* Master Toggle */}
+      <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
+            <Heart className="h-5 w-5 text-purple-600" />
+          </div>
+          <div>
+            <h3 className="font-medium text-gray-900">Enable Guest Preferences</h3>
+            <p className="text-sm text-gray-500">Track and store guest preferences for personalized experiences</p>
+          </div>
+        </div>
+        <button
+          onClick={() => handleChange('preferencesEnabled', !preferencesSettings.preferencesEnabled)}
+          className={`relative h-6 w-11 rounded-full transition-colors ${
+            preferencesSettings.preferencesEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+              preferencesSettings.preferencesEnabled ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
+      {preferencesSettings.preferencesEnabled && (
+        <>
+          {/* Display Options */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-4">Display Options</h3>
+            <div className="space-y-4">
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Show in Resource Assignment</span>
+                  <p className="text-xs text-gray-500">Display guest preferences when assigning resources</p>
+                </div>
+                <button
+                  onClick={() => handleChange('showPreferencesInBooking', !preferencesSettings.showPreferencesInBooking)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    preferencesSettings.showPreferencesInBooking ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    preferencesSettings.showPreferencesInBooking ? 'translate-x-5' : 'translate-x-0.5'
+                  }`} />
+                </button>
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Show at Check-in</span>
+                  <p className="text-xs text-gray-500">Display preferences on check-in screen for staff</p>
+                </div>
+                <button
+                  onClick={() => handleChange('showPreferencesInCheckin', !preferencesSettings.showPreferencesInCheckin)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    preferencesSettings.showPreferencesInCheckin ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    preferencesSettings.showPreferencesInCheckin ? 'translate-x-5' : 'translate-x-0.5'
+                  }`} />
+                </button>
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Allow Guest Portal Updates</span>
+                  <p className="text-xs text-gray-500">Let guests update their preferences in the guest portal</p>
+                </div>
+                <button
+                  onClick={() => handleChange('allowGuestPortalUpdate', !preferencesSettings.allowGuestPortalUpdate)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    preferencesSettings.allowGuestPortalUpdate ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    preferencesSettings.allowGuestPortalUpdate ? 'translate-x-5' : 'translate-x-0.5'
+                  }`} />
+                </button>
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Suggest Resources Based on Preferences</span>
+                  <p className="text-xs text-gray-500">Highlight resources that match guest preferences during assignment</p>
+                </div>
+                <button
+                  onClick={() => handleChange('suggestResourcesBasedOnPreferences', !preferencesSettings.suggestResourcesBasedOnPreferences)}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${
+                    preferencesSettings.suggestResourcesBasedOnPreferences ? 'bg-[#06251c]' : 'bg-gray-300'
+                  }`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                    preferencesSettings.suggestResourcesBasedOnPreferences ? 'translate-x-5' : 'translate-x-0.5'
+                  }`} />
+                </button>
+              </label>
+            </div>
+          </div>
+
+          {/* Preference Categories */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-medium text-gray-900">Preference Options</h3>
+              <button
+                onClick={() => setShowAddForm(true)}
+                className="flex items-center gap-1 text-sm text-[#06251c] hover:text-[#0a3d2e] font-medium"
+              >
+                <Plus className="h-4 w-4" />
+                Add Custom Preference
+              </button>
+            </div>
+
+            {showAddForm && (
+              <div className="rounded-lg border border-purple-200 bg-purple-50 p-4">
+                <h4 className="font-medium text-gray-900 mb-3">Add New Preference</h4>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Label</label>
+                    <input
+                      type="text"
+                      value={newPreference.label}
+                      onChange={(e) => setNewPreference(prev => ({ ...prev, label: e.target.value }))}
+                      placeholder="e.g., Lake View"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <input
+                      type="text"
+                      value={newPreference.description}
+                      onChange={(e) => setNewPreference(prev => ({ ...prev, description: e.target.value }))}
+                      placeholder="Brief description"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                    <select
+                      value={newPreference.category}
+                      onChange={(e) => setNewPreference(prev => ({ ...prev, category: e.target.value }))}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                    >
+                      {PREFERENCE_CATEGORIES.map(cat => (
+                        <option key={cat.id} value={cat.id}>{cat.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 mt-4">
+                  <button
+                    onClick={() => { setShowAddForm(false); setNewPreference({ label: '', description: '', category: 'custom' }); }}
+                    className="px-3 py-1.5 text-sm text-gray-600 hover:text-gray-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={addPreference}
+                    disabled={!newPreference.label.trim()}
+                    className="px-3 py-1.5 text-sm bg-[#06251c] text-white rounded-lg hover:bg-[#0a3d2e] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Add Preference
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {preferencesByCategory.map(category => (
+              <div key={category.id} className="rounded-lg border border-gray-200 overflow-hidden">
+                <div className="bg-gray-50 px-4 py-3 flex items-center gap-2">
+                  <category.icon className="h-4 w-4 text-gray-500" />
+                  <h4 className="font-medium text-gray-900">{category.label}</h4>
+                  <span className="ml-auto text-xs text-gray-500">
+                    {category.preferences.filter(p => p.isActive).length} / {category.preferences.length} active
+                  </span>
+                </div>
+                {category.preferences.length === 0 ? (
+                  <div className="p-4 text-sm text-gray-500 text-center">
+                    No preferences in this category
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {category.preferences.map(pref => (
+                      <div key={pref.id} className="px-4 py-3 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => togglePreferenceActive(pref.id)}
+                            className={`h-5 w-5 rounded border flex items-center justify-center transition-colors ${
+                              pref.isActive
+                                ? 'bg-[#06251c] border-[#06251c] text-white'
+                                : 'border-gray-300 bg-white'
+                            }`}
+                          >
+                            {pref.isActive && <Check className="h-3 w-3" />}
+                          </button>
+                          <div>
+                            <span className={`text-sm font-medium ${pref.isActive ? 'text-gray-900' : 'text-gray-400'}`}>
+                              {pref.label}
+                            </span>
+                            {pref.description && (
+                              <p className={`text-xs ${pref.isActive ? 'text-gray-500' : 'text-gray-400'}`}>
+                                {pref.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        {pref.id.startsWith('pref-custom-') && (
+                          <button
+                            onClick={() => deletePreference(pref.id)}
+                            className="text-gray-400 hover:text-red-600 p-1"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Info Box */}
+          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+            <div className="flex items-start gap-3">
+              <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium">How Guest Preferences Work</p>
+                <ul className="mt-2 space-y-1 list-disc list-inside text-blue-700">
+                  <li>Preferences are stored in guest profiles and persist across bookings</li>
+                  <li>Staff can view preferences when assigning resources or during check-in</li>
+                  <li>Guests can update their preferences in the guest portal</li>
+                  <li>Preferences can help suggest the best matching resources</li>
+                  <li>Staff can add notes to preferences for more context</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          {/* Link to Guest Management */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-gray-900">Manage Guest Preferences</h3>
+                <p className="text-sm text-gray-500">
+                  View and edit individual guest preference profiles
+                </p>
+              </div>
+              <Link
+                href="/admin/guests"
+                className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Guest Management
               </Link>
             </div>
           </div>
