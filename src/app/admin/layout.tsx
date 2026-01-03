@@ -51,6 +51,7 @@ const navigation = [
   { name: 'Calendar', href: '/admin/calendar', icon: Calendar },
   { name: 'Bookings', href: '/admin/bookings', icon: BookOpen },
   { name: 'Waitlist', href: '/admin/waitlist', icon: Clock },
+  { name: 'Flex Time', href: '/admin/flex-time', icon: Clock },
   { name: 'Housekeeping', href: '/admin/housekeeping', icon: Sparkles },
   { name: 'Maintenance', href: '/admin/maintenance', icon: Wrench },
   { name: 'Resources', href: '/admin/resources', icon: Map },

@@ -23,6 +23,8 @@ import {
   Smartphone,
   Bell,
   BellOff,
+  Sunrise,
+  Sunset,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 
@@ -47,6 +49,22 @@ interface BookingData {
   extras: Array<{ name: string; quantity: number; price: number }>;
   createdAt: string;
   notes?: string;
+}
+
+// Flex time request type
+interface FlexTimeRequest {
+  id: string;
+  bookingId: string;
+  confirmationNumber: string;
+  guestName: string;
+  guestEmail: string;
+  type: 'early-check-in' | 'late-checkout';
+  requestedTime: string;
+  fee: number;
+  status: 'pending' | 'approved' | 'rejected';
+  requestDate: string;
+  processedDate?: string;
+  processedBy?: string;
 }
 
 // Mock booking database - in production this would come from Supabase
@@ -128,6 +146,12 @@ export default function GuestPortalPage() {
   const [cancelling, setCancelling] = useState(false);
   const [smsOptedOut, setSmsOptedOut] = useState(false);
   const [togglingSmsPref, setTogglingSmsPref] = useState(false);
+  const [showEarlyCheckInModal, setShowEarlyCheckInModal] = useState(false);
+  const [showLateCheckoutModal, setShowLateCheckoutModal] = useState(false);
+  const [selectedTime, setSelectedTime] = useState('');
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [existingRequests, setExistingRequests] = useState<FlexTimeRequest[]>([]);
+  const [requestSubmitted, setRequestSubmitted] = useState<'early-check-in' | 'late-checkout' | null>(null);
 
   useEffect(() => {
     // Load organization
@@ -140,6 +164,20 @@ export default function GuestPortalPage() {
     const bookingData = getBookingByConfirmation(confirmationNumber);
     if (bookingData) {
       setBooking(bookingData);
+    }
+
+    // Load existing flex time requests from localStorage
+    try {
+      const storedRequests = localStorage.getItem('oms-flex-time-requests');
+      if (storedRequests) {
+        const allRequests: FlexTimeRequest[] = JSON.parse(storedRequests);
+        const bookingRequests = allRequests.filter(
+          (req) => req.confirmationNumber === confirmationNumber
+        );
+        setExistingRequests(bookingRequests);
+      }
+    } catch {
+      console.error('Failed to load flex time requests');
     }
 
     setLoading(false);
@@ -297,6 +335,70 @@ END:VCALENDAR`;
     setBooking(prev => prev ? { ...prev, status: 'cancelled' } : null);
     setShowCancelModal(false);
     setCancelling(false);
+  };
+
+  // Handle flex time request submission
+  const handleSubmitFlexTimeRequest = async (type: 'early-check-in' | 'late-checkout') => {
+    if (!booking || !selectedTime) return;
+
+    setSubmittingRequest(true);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Determine fee based on type
+    const fee = type === 'early-check-in' ? 25 : 30; // Default fees from settings
+
+    const newRequest: FlexTimeRequest = {
+      id: `flex-${Date.now()}`,
+      bookingId: booking.confirmationNumber,
+      confirmationNumber: booking.confirmationNumber,
+      guestName: `${booking.guestFirstName} ${booking.guestLastName}`,
+      guestEmail: booking.guestEmail,
+      type,
+      requestedTime: selectedTime,
+      fee,
+      status: 'pending',
+      requestDate: new Date().toISOString(),
+    };
+
+    // Save to localStorage
+    try {
+      const storedRequests = localStorage.getItem('oms-flex-time-requests');
+      const allRequests: FlexTimeRequest[] = storedRequests ? JSON.parse(storedRequests) : [];
+      allRequests.push(newRequest);
+      localStorage.setItem('oms-flex-time-requests', JSON.stringify(allRequests));
+      setExistingRequests([...existingRequests, newRequest]);
+    } catch {
+      console.error('Failed to save flex time request');
+    }
+
+    setSubmittingRequest(false);
+    setShowEarlyCheckInModal(false);
+    setShowLateCheckoutModal(false);
+    setSelectedTime('');
+    setRequestSubmitted(type);
+
+    // Clear success message after 5 seconds
+    setTimeout(() => setRequestSubmitted(null), 5000);
+  };
+
+  // Get existing request status for a type
+  const getExistingRequest = (type: 'early-check-in' | 'late-checkout'): FlexTimeRequest | undefined => {
+    return existingRequests.find(req => req.type === type);
+  };
+
+  const earlyCheckInRequest = getExistingRequest('early-check-in');
+  const lateCheckoutRequest = getExistingRequest('late-checkout');
+
+  // Generate time options for early check-in (before standard check-in time)
+  const generateEarlyCheckInTimes = () => {
+    // Standard check-in is usually 3:00 PM, offer options starting from 10:00 AM
+    return ['10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '2:00 PM'];
+  };
+
+  // Generate time options for late checkout (after standard checkout time)
+  const generateLateCheckoutTimes = () => {
+    // Standard checkout is usually 11:00 AM, offer options up to 4:00 PM
+    return ['12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM'];
   };
 
   // Status display helpers
@@ -636,6 +738,130 @@ END:VCALENDAR`;
           </div>
         )}
 
+        {/* Flexible Check-In/Checkout Options */}
+        {booking.status !== 'cancelled' && ['pending', 'confirmed'].includes(booking.status) && (
+          <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <Clock className="h-5 w-5 text-gray-400" />
+              Flexible Check-In/Checkout
+            </h2>
+
+            {/* Success Message */}
+            {requestSubmitted && (
+              <div className="mb-4 rounded-lg bg-green-50 border border-green-200 p-4">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <p className="text-sm font-medium text-green-800">
+                    Your {requestSubmitted === 'early-check-in' ? 'early check-in' : 'late checkout'} request has been submitted!
+                  </p>
+                </div>
+                <p className="mt-1 text-sm text-green-700 ml-7">
+                  You&apos;ll receive a notification once it&apos;s been reviewed.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {/* Early Check-In */}
+              <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200 bg-gray-50">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-amber-100">
+                    <Sunrise className="h-5 w-5 text-amber-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">Early Check-In</p>
+                    <p className="text-sm text-gray-500">
+                      {earlyCheckInRequest ? (
+                        earlyCheckInRequest.status === 'approved' ? (
+                          <span className="text-green-600">Approved for {earlyCheckInRequest.requestedTime}</span>
+                        ) : earlyCheckInRequest.status === 'rejected' ? (
+                          <span className="text-red-600">Request not available</span>
+                        ) : (
+                          <span className="text-amber-600">Request pending - {earlyCheckInRequest.requestedTime}</span>
+                        )
+                      ) : (
+                        `Arrive before ${config.checkInTime} for an additional fee of $25`
+                      )}
+                    </p>
+                  </div>
+                </div>
+                {!earlyCheckInRequest ? (
+                  <button
+                    onClick={() => setShowEarlyCheckInModal(true)}
+                    className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                    style={{ backgroundColor: config.primaryColor, color: 'white' }}
+                  >
+                    Request
+                  </button>
+                ) : earlyCheckInRequest.status === 'approved' ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                    Approved - ${earlyCheckInRequest.fee}
+                  </span>
+                ) : earlyCheckInRequest.status === 'pending' ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                    Pending
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">
+                    Denied
+                  </span>
+                )}
+              </div>
+
+              {/* Late Checkout */}
+              <div className="flex items-center justify-between p-4 rounded-lg border border-gray-200 bg-gray-50">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-purple-100">
+                    <Sunset className="h-5 w-5 text-purple-600" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">Late Checkout</p>
+                    <p className="text-sm text-gray-500">
+                      {lateCheckoutRequest ? (
+                        lateCheckoutRequest.status === 'approved' ? (
+                          <span className="text-green-600">Approved for {lateCheckoutRequest.requestedTime}</span>
+                        ) : lateCheckoutRequest.status === 'rejected' ? (
+                          <span className="text-red-600">Request not available</span>
+                        ) : (
+                          <span className="text-amber-600">Request pending - {lateCheckoutRequest.requestedTime}</span>
+                        )
+                      ) : (
+                        `Depart after ${config.checkOutTime} for an additional fee of $30`
+                      )}
+                    </p>
+                  </div>
+                </div>
+                {!lateCheckoutRequest ? (
+                  <button
+                    onClick={() => setShowLateCheckoutModal(true)}
+                    className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                    style={{ backgroundColor: config.primaryColor, color: 'white' }}
+                  >
+                    Request
+                  </button>
+                ) : lateCheckoutRequest.status === 'approved' ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                    Approved - ${lateCheckoutRequest.fee}
+                  </span>
+                ) : lateCheckoutRequest.status === 'pending' ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                    Pending
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">
+                    Denied
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs text-gray-500">
+              Flexible check-in/checkout requests are subject to availability and approval.
+              Additional fees will be charged upon approval.
+            </p>
+          </div>
+        )}
+
         {/* Online Check-In */}
         {['confirmed', 'pending'].includes(booking.status) && daysUntilCheckIn <= 1 && daysUntilCheckIn >= 0 && (
           <div className="mt-6 bg-green-50 rounded-xl border border-green-200 p-6">
@@ -851,6 +1077,146 @@ END:VCALENDAR`;
                   className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 transition-colors disabled:opacity-50"
                 >
                   {cancelling ? 'Cancelling...' : 'Yes, Cancel'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Early Check-In Modal */}
+      {showEarlyCheckInModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '28rem' }}>
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="rounded-full bg-amber-100 p-2">
+                  <Sunrise className="h-6 w-6 text-amber-600" />
+                </div>
+                <h3 className="font-semibold text-lg text-gray-900">Request Early Check-In</h3>
+              </div>
+
+              <p className="text-gray-600 mb-4">
+                Request to check in before the standard time of {config.checkInTime}.
+                An additional fee of <strong>$25</strong> will apply if approved.
+              </p>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Preferred Check-In Time
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {generateEarlyCheckInTimes().map((time) => (
+                    <button
+                      key={time}
+                      onClick={() => setSelectedTime(time)}
+                      className={`px-4 py-3 rounded-lg border text-sm font-medium transition-colors ${
+                        selectedTime === time
+                          ? 'border-amber-500 bg-amber-50 text-amber-700'
+                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {time}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-amber-50 rounded-lg p-3 mb-4">
+                <p className="text-sm text-amber-800">
+                  <strong>Note:</strong> Approval depends on resource availability.
+                  You&apos;ll be notified of the decision via email.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowEarlyCheckInModal(false);
+                    setSelectedTime('');
+                  }}
+                  disabled={submittingRequest}
+                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => handleSubmitFlexTimeRequest('early-check-in')}
+                  disabled={submittingRequest || !selectedTime}
+                  className="flex-1 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors disabled:opacity-50"
+                  style={{ backgroundColor: config.primaryColor }}
+                >
+                  {submittingRequest ? 'Submitting...' : 'Submit Request'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Late Checkout Modal */}
+      {showLateCheckoutModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-xl shadow-xl mx-4 w-full" style={{ maxWidth: '28rem' }}>
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="rounded-full bg-purple-100 p-2">
+                  <Sunset className="h-6 w-6 text-purple-600" />
+                </div>
+                <h3 className="font-semibold text-lg text-gray-900">Request Late Checkout</h3>
+              </div>
+
+              <p className="text-gray-600 mb-4">
+                Request to check out after the standard time of {config.checkOutTime}.
+                An additional fee of <strong>$30</strong> will apply if approved.
+              </p>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Preferred Checkout Time
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {generateLateCheckoutTimes().map((time) => (
+                    <button
+                      key={time}
+                      onClick={() => setSelectedTime(time)}
+                      className={`px-4 py-3 rounded-lg border text-sm font-medium transition-colors ${
+                        selectedTime === time
+                          ? 'border-purple-500 bg-purple-50 text-purple-700'
+                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {time}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-purple-50 rounded-lg p-3 mb-4">
+                <p className="text-sm text-purple-800">
+                  <strong>Note:</strong> Approval depends on resource availability.
+                  You&apos;ll be notified of the decision via email.
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowLateCheckoutModal(false);
+                    setSelectedTime('');
+                  }}
+                  disabled={submittingRequest}
+                  className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => handleSubmitFlexTimeRequest('late-checkout')}
+                  disabled={submittingRequest || !selectedTime}
+                  className="flex-1 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors disabled:opacity-50"
+                  style={{ backgroundColor: config.primaryColor }}
+                >
+                  {submittingRequest ? 'Submitting...' : 'Submit Request'}
                 </button>
               </div>
             </div>

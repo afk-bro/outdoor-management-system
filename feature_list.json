@@ -1947,7 +1947,7 @@
       "Step 13: Verify fee added to booking",
       "Step 14: Verify guest notified of approval"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
