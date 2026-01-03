@@ -224,6 +224,22 @@ Thank you for choosing our campground!`,
   splitPaymentsAllowCustom: true,
   splitPaymentsShowSuggestions: true,
 
+  // Payment Retry
+  paymentRetryEnabled: true,
+  paymentRetryMaxAttempts: 3,
+  paymentRetrySchedule: [
+    { dayNumber: 1, label: '1 day after failure' },
+    { dayNumber: 3, label: '3 days after failure' },
+    { dayNumber: 7, label: '7 days after failure' },
+  ] as Array<{ dayNumber: number; label: string }>,
+  paymentRetryNotifyOnFailure: true,
+  paymentRetryNotifyOnRetry: true,
+  paymentRetryNotifyOnRecovery: true,
+  paymentRetryNotifyAdmin: true,
+  paymentRetryAdminEmail: 'admin@pinevalley.com',
+  paymentRetryFlagForReview: true,
+  paymentRetryAllowManual: true,
+
   // Operations / Housekeeping
   housekeepingEnabled: true,
   autoCreateTurnoverTasks: true,
@@ -4262,6 +4278,284 @@ export default function SettingsPage() {
                           across multiple cards at checkout. Each card is charged separately, and refunds are processed
                           proportionally to each card.
                         </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Payment Retry Section */}
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900 flex items-center gap-2">
+                        <RotateCcw className="h-4 w-4" />
+                        Automatic Payment Retry
+                      </div>
+                      <div className="text-sm text-gray-500">
+                        Automatically retry failed payments with exponential backoff
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.paymentRetryEnabled}
+                      onClick={() => handleChange('paymentRetryEnabled', !settings.paymentRetryEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.paymentRetryEnabled ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.paymentRetryEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.paymentRetryEnabled && (
+                    <div className="space-y-4 pt-4 border-t border-gray-100">
+                      {/* Max Retry Attempts */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Maximum Retry Attempts
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={settings.paymentRetryMaxAttempts}
+                            onChange={(e) => handleChange('paymentRetryMaxAttempts', parseInt(e.target.value))}
+                            className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          >
+                            <option value={1}>1 attempt</option>
+                            <option value={2}>2 attempts</option>
+                            <option value={3}>3 attempts</option>
+                            <option value={4}>4 attempts</option>
+                            <option value={5}>5 attempts</option>
+                          </select>
+                        </div>
+                        <p className="mt-1 text-xs text-gray-500">
+                          Number of times to retry before flagging for manual review
+                        </p>
+                      </div>
+
+                      {/* Retry Schedule */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Retry Schedule
+                        </label>
+                        <div className="space-y-2">
+                          {settings.paymentRetrySchedule.map((item, index) => (
+                            <div key={index} className="flex items-center gap-2">
+                              <span className="text-sm text-gray-600 w-20">
+                                Attempt {index + 1}:
+                              </span>
+                              <input
+                                type="number"
+                                min="1"
+                                max="30"
+                                value={item.dayNumber}
+                                onChange={(e) => {
+                                  const newSchedule = [...settings.paymentRetrySchedule];
+                                  newSchedule[index] = {
+                                    ...item,
+                                    dayNumber: parseInt(e.target.value) || 1,
+                                    label: `${parseInt(e.target.value) || 1} day${parseInt(e.target.value) !== 1 ? 's' : ''} after failure`,
+                                  };
+                                  handleChange('paymentRetrySchedule', newSchedule);
+                                }}
+                                className="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                              />
+                              <span className="text-sm text-gray-500">day(s) after failure</span>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-xs text-gray-500">
+                          Days after initial failure to attempt each retry
+                        </p>
+                      </div>
+
+                      {/* Notification Settings */}
+                      <div className="space-y-3 pt-4 border-t border-gray-100">
+                        <h4 className="text-sm font-medium text-gray-900">Email Notifications</h4>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">On Initial Failure</div>
+                            <div className="text-xs text-gray-500">Notify guest when payment first fails</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.paymentRetryNotifyOnFailure}
+                            onClick={() => handleChange('paymentRetryNotifyOnFailure', !settings.paymentRetryNotifyOnFailure)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.paymentRetryNotifyOnFailure ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.paymentRetryNotifyOnFailure ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">On Retry Attempts</div>
+                            <div className="text-xs text-gray-500">Notify guest before each retry</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.paymentRetryNotifyOnRetry}
+                            onClick={() => handleChange('paymentRetryNotifyOnRetry', !settings.paymentRetryNotifyOnRetry)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.paymentRetryNotifyOnRetry ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.paymentRetryNotifyOnRetry ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">On Payment Recovery</div>
+                            <div className="text-xs text-gray-500">Notify guest when retry succeeds</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.paymentRetryNotifyOnRecovery}
+                            onClick={() => handleChange('paymentRetryNotifyOnRecovery', !settings.paymentRetryNotifyOnRecovery)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.paymentRetryNotifyOnRecovery ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.paymentRetryNotifyOnRecovery ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">Notify Admin</div>
+                            <div className="text-xs text-gray-500">Send admin alerts for failed payments</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.paymentRetryNotifyAdmin}
+                            onClick={() => handleChange('paymentRetryNotifyAdmin', !settings.paymentRetryNotifyAdmin)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.paymentRetryNotifyAdmin ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.paymentRetryNotifyAdmin ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        {settings.paymentRetryNotifyAdmin && (
+                          <div className="ml-4">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Admin Email
+                            </label>
+                            <input
+                              type="email"
+                              value={settings.paymentRetryAdminEmail}
+                              onChange={(e) => handleChange('paymentRetryAdminEmail', e.target.value)}
+                              placeholder="admin@example.com"
+                              className="w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Other Options */}
+                      <div className="space-y-3 pt-4 border-t border-gray-100">
+                        <h4 className="text-sm font-medium text-gray-900">Additional Options</h4>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">Flag for Manual Review</div>
+                            <div className="text-xs text-gray-500">After max attempts, flag booking for review</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.paymentRetryFlagForReview}
+                            onClick={() => handleChange('paymentRetryFlagForReview', !settings.paymentRetryFlagForReview)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.paymentRetryFlagForReview ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.paymentRetryFlagForReview ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">Allow Manual Retry</div>
+                            <div className="text-xs text-gray-500">Let admin manually trigger retries</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.paymentRetryAllowManual}
+                            onClick={() => handleChange('paymentRetryAllowManual', !settings.paymentRetryAllowManual)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.paymentRetryAllowManual ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.paymentRetryAllowManual ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Info Box */}
+                      <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 p-3">
+                        <div className="flex gap-2">
+                          <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0" />
+                          <div>
+                            <p className="text-sm font-medium text-amber-800">How payment retry works:</p>
+                            <ol className="text-sm text-amber-700 mt-1 list-decimal list-inside space-y-1">
+                              <li>When a payment fails, the guest is notified and a retry is scheduled</li>
+                              <li>System automatically attempts to charge the card on scheduled days</li>
+                              <li>If successful, booking is confirmed and guest notified</li>
+                              <li>After max attempts, booking is flagged for manual review</li>
+                              <li>Admins can trigger manual retries or cancel the booking</li>
+                            </ol>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Link to Failed Payments Report */}
+                      <div className="mt-4 pt-4 border-t border-gray-100">
+                        <Link
+                          href="/admin/reports?type=failed-payments"
+                          className="inline-flex items-center gap-2 text-sm text-[#06251c] hover:text-[#06251c]/80"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                          View Failed Payments Report
+                        </Link>
                       </div>
                     </div>
                   )}

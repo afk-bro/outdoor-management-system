@@ -29,6 +29,11 @@ import {
   HeartPulse,
   Phone,
   Mail,
+  CreditCard,
+  RotateCcw,
+  CheckCircle,
+  XOctagon,
+  RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
@@ -41,6 +46,14 @@ import {
   generateDepositReport,
   formatDepositStatus,
 } from '@/lib/data/security-deposit-store';
+import {
+  getFailedPayments,
+  getPaymentRetrySettings,
+  getRetryStatistics,
+  formatRetryStatus,
+  getRetryStatusColor,
+  formatErrorCode,
+} from '@/lib/data/payment-retry-store';
 
 // Report types
 const reportTypes = [
@@ -108,6 +121,13 @@ const reportTypes = [
     description: 'Track security deposit holds, releases, and captures for all bookings',
     icon: DollarSign,
     color: '#f59e0b',
+  },
+  {
+    id: 'failed-payments',
+    name: 'Failed Payments',
+    description: 'Monitor failed payment retries, recovery rates, and pending collections',
+    icon: CreditCard,
+    color: '#ef4444',
   },
 ];
 
@@ -1815,6 +1835,11 @@ export default function ReportsPage() {
     return <SecurityDepositsReportView onBack={handleBack} handleExport={handleExport} />;
   }
 
+  // Failed Payments Report View
+  if (selectedReport === 'failed-payments') {
+    return <FailedPaymentsReportView onBack={handleBack} handleExport={handleExport} />;
+  }
+
   return null;
 }
 
@@ -2828,6 +2853,415 @@ function SecurityDepositsReportView({
               or all of the deposit amount. Held deposits should be reviewed promptly
               after checkout to avoid expiration.
             </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Failed Payments Report View Component
+function FailedPaymentsReportView({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Get failed payments and statistics
+  const failedPayments = getFailedPayments('demo-campground');
+  const stats = getRetryStatistics('demo-campground');
+  const settings = getPaymentRetrySettings('demo-campground');
+
+  // Filter payments
+  const filteredPayments = failedPayments.filter((payment) => {
+    const matchesSearch =
+      searchTerm === '' ||
+      payment.confirmationNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      payment.guestName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      payment.guestEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (payment.originalErrorCode && payment.originalErrorCode.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    const matchesStatus = statusFilter === 'all' || payment.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="border-b border-gray-200 bg-white px-4 py-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={onBack}
+              className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
+            >
+              <ArrowRight className="h-4 w-4 rotate-180" />
+              Back to Reports
+            </button>
+            <div className="flex items-center gap-2">
+              <div
+                className="h-10 w-10 rounded-lg flex items-center justify-center"
+                style={{ backgroundColor: '#ef4444' }}
+              >
+                <CreditCard className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold text-gray-900">
+                  Failed Payments Report
+                </h1>
+                <p className="text-sm text-gray-500">
+                  Payment retry status and recovery tracking
+                </p>
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => handleExport('csv')}
+            className="flex items-center gap-2 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+        {/* Summary Stats */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-200">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="h-10 w-10 rounded-lg bg-red-100 flex items-center justify-center">
+                <XOctagon className="h-5 w-5 text-red-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Pending Collection</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  ${stats.pendingAmount.toFixed(2)}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              {stats.pendingRetry} payment(s) awaiting retry
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-200">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
+                <CheckCircle className="h-5 w-5 text-green-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Recovered</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  ${stats.recoveredAmount.toFixed(2)}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              {stats.recovered} payment(s) successfully collected
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-200">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                <RotateCcw className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Recovery Rate</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats.recoveryRate.toFixed(1)}%
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              Of completed retry sequences
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-200">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="h-10 w-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                <AlertCircle className="h-5 w-5 text-orange-600" />
+              </div>
+              <div>
+                <p className="text-sm text-gray-500">Needs Review</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats.failedMaxAttempts}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              Exhausted automatic retries
+            </p>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="rounded-xl bg-white p-4 shadow-sm border border-gray-200">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <label htmlFor="search" className="sr-only">
+                Search
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <BarChart3 className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="text"
+                  id="search"
+                  placeholder="Search by confirmation #, guest name, email, or error..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="status" className="sr-only">
+                Status
+              </label>
+              <select
+                id="status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="block w-full sm:w-48 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              >
+                <option value="all">All Statuses</option>
+                <option value="pending_retry">Pending Retry</option>
+                <option value="retrying">Retrying</option>
+                <option value="recovered">Recovered</option>
+                <option value="failed_max_attempts">Max Attempts</option>
+                <option value="manual_review">Manual Review</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Failed Payments List */}
+        <div className="rounded-xl bg-white shadow-sm border border-gray-200 overflow-hidden">
+          <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+            <h2 className="text-sm font-semibold text-gray-900">
+              Failed Payments ({filteredPayments.length})
+            </h2>
+          </div>
+
+          {filteredPayments.length === 0 ? (
+            <div className="p-8 text-center">
+              <CreditCard className="mx-auto h-12 w-12 text-gray-400" />
+              <h3 className="mt-2 text-sm font-medium text-gray-900">
+                No failed payments found
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                {searchTerm || statusFilter !== 'all'
+                  ? 'Try adjusting your search or filter criteria.'
+                  : 'All payments are processing successfully!'}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-200">
+              {filteredPayments.map((payment) => (
+                <div key={payment.id} className="hover:bg-gray-50">
+                  {/* Summary Row */}
+                  <div
+                    className="px-4 py-4 cursor-pointer"
+                    onClick={() =>
+                      setExpandedId(expandedId === payment.id ? null : payment.id)
+                    }
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="text-left">
+                          <p className="font-medium text-gray-900">
+                            {payment.confirmationNumber}
+                          </p>
+                          <p className="text-sm text-gray-500">
+                            {payment.guestName}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="font-bold text-gray-900">
+                            ${payment.amount.toFixed(2)}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {new Date(payment.failedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium ${getRetryStatusColor(
+                            payment.status
+                          )}`}
+                        >
+                          {formatRetryStatus(payment.status)}
+                        </span>
+                        <ArrowRight
+                          className={`h-4 w-4 text-gray-400 transition-transform ${
+                            expandedId === payment.id ? 'rotate-90' : ''
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Expanded Details */}
+                  {expandedId === payment.id && (
+                    <div className="px-4 pb-4 bg-gray-50 border-t border-gray-100">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
+                        {/* Guest & Error Info */}
+                        <div className="space-y-3">
+                          <div>
+                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                              Guest
+                            </p>
+                            <p className="text-sm text-gray-900 mt-1">
+                              {payment.guestName}
+                            </p>
+                            <p className="text-sm text-gray-600">
+                              {payment.guestEmail}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                              Error
+                            </p>
+                            <p className="text-sm text-red-600 mt-1 font-medium">
+                              {formatErrorCode(payment.originalErrorCode)}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {payment.originalErrorMessage}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Retry History */}
+                        <div>
+                          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                            Retry History ({payment.currentAttempt}/
+                            {payment.maxAttempts})
+                          </p>
+                          <div className="space-y-2">
+                            {payment.retryAttempts.map((attempt) => (
+                              <div
+                                key={attempt.id}
+                                className={`flex items-center justify-between text-xs p-2 rounded ${
+                                  attempt.status === 'succeeded'
+                                    ? 'bg-green-50 border border-green-200'
+                                    : attempt.status === 'failed'
+                                    ? 'bg-red-50 border border-red-200'
+                                    : attempt.status === 'cancelled'
+                                    ? 'bg-gray-100 border border-gray-200'
+                                    : 'bg-blue-50 border border-blue-200'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">
+                                    #{attempt.attemptNumber}
+                                  </span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded ${
+                                      attempt.status === 'succeeded'
+                                        ? 'bg-green-100 text-green-700'
+                                        : attempt.status === 'failed'
+                                        ? 'bg-red-100 text-red-700'
+                                        : attempt.status === 'cancelled'
+                                        ? 'bg-gray-200 text-gray-700'
+                                        : 'bg-blue-100 text-blue-700'
+                                    }`}
+                                  >
+                                    {attempt.status}
+                                  </span>
+                                </div>
+                                <span className="text-gray-500">
+                                  {attempt.attemptedAt
+                                    ? new Date(
+                                        attempt.attemptedAt
+                                      ).toLocaleString()
+                                    : `Scheduled: ${new Date(
+                                        attempt.scheduledAt
+                                      ).toLocaleString()}`}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Next Retry / Resolution Info */}
+                      <div className="mt-4 pt-4 border-t border-gray-200">
+                        {payment.nextRetryAt &&
+                          (payment.status === 'pending_retry' ||
+                            payment.status === 'retrying') && (
+                            <div className="flex items-center gap-2 text-sm text-blue-700">
+                              <RefreshCw className="h-4 w-4" />
+                              Next retry scheduled for{' '}
+                              {new Date(payment.nextRetryAt).toLocaleString()}
+                            </div>
+                          )}
+                        {payment.resolvedAt && (
+                          <div
+                            className={`flex items-center gap-2 text-sm ${
+                              payment.status === 'recovered'
+                                ? 'text-green-700'
+                                : 'text-gray-600'
+                            }`}
+                          >
+                            <CheckCircle className="h-4 w-4" />
+                            Resolved on{' '}
+                            {new Date(payment.resolvedAt).toLocaleString()}
+                            {payment.resolvedBy && ` by ${payment.resolvedBy}`}
+                          </div>
+                        )}
+                        {payment.resolutionNotes && (
+                          <p className="mt-1 text-sm text-gray-500 italic">
+                            &quot;{payment.resolutionNotes}&quot;
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Link to Booking */}
+                      <div className="mt-4">
+                        <Link
+                          href={`/admin/bookings?id=${payment.bookingId}`}
+                          className="inline-flex items-center gap-2 text-sm text-red-600 hover:text-red-700"
+                        >
+                          View Booking Details
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Info Box */}
+        <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+          <div className="flex gap-3">
+            <RotateCcw className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h4 className="font-medium text-blue-800">About Payment Retries</h4>
+              <p className="mt-1 text-sm text-blue-700">
+                When a payment fails, the system automatically schedules retry attempts
+                based on your configured schedule (currently{' '}
+                {settings?.retrySchedule
+                  ?.map((s) => `${s.dayNumber} day${s.dayNumber > 1 ? 's' : ''}`)
+                  .join(', ') || '1, 3, 7 days'}
+                ). After {settings?.maxRetryAttempts || 3} failed attempts, payments are
+                flagged for manual review. You can trigger manual retries, mark payments
+                as resolved, or cancel them from the booking detail page.
+              </p>
+            </div>
           </div>
         </div>
       </div>

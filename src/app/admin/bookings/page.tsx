@@ -43,6 +43,9 @@ import {
   ShieldAlert,
   Check,
   Unlock,
+  RotateCcw,
+  Ban,
+  RefreshCw,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
@@ -71,6 +74,17 @@ import {
   formatDepositStatus,
   type SecurityDeposit,
 } from '@/lib/data/security-deposit-store';
+import {
+  getFailedPaymentsByBooking,
+  getPaymentRetrySettings,
+  triggerManualRetry,
+  cancelFailedPayment,
+  markAsResolved,
+  formatRetryStatus,
+  getRetryStatusColor,
+  formatErrorCode,
+  type FailedPayment,
+} from '@/lib/data/payment-retry-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -2572,6 +2586,9 @@ export default function BookingsPage() {
               {/* Security Deposit Information */}
               <BookingSecurityDepositInfo confirmationNumber={selectedBooking.confirmationNumber} />
 
+              {/* Payment Retry Information */}
+              <BookingPaymentRetryInfo bookingId={selectedBooking.id} />
+
               {/* Resource & Dates */}
               <div className="rounded-lg border border-gray-200 bg-white p-4">
                 <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
@@ -5017,6 +5034,498 @@ function BookingSecurityDepositInfo({ confirmationNumber }: { confirmationNumber
                 className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
               >
                 {isLoading ? 'Processing...' : `Capture $${captureAmount.toFixed(2)}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// Payment Retry Information Component for Booking Details
+function BookingPaymentRetryInfo({ bookingId }: { bookingId: string }) {
+  const [failedPayments, setFailedPayments] = useState<FailedPayment[]>([]);
+  const [showRetryModal, setShowRetryModal] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showResolveModal, setShowResolveModal] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState<FailedPayment | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [resolveNotes, setResolveNotes] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const payments = getFailedPaymentsByBooking(bookingId);
+    setFailedPayments(payments);
+  }, [bookingId]);
+
+  const settings = getPaymentRetrySettings('demo-campground');
+
+  // Handle manual retry
+  const handleRetry = () => {
+    if (!selectedPayment) return;
+    setIsLoading(true);
+    const result = triggerManualRetry(selectedPayment.id);
+    if (result) {
+      setFailedPayments((prev) =>
+        prev.map((p) => (p.id === result.id ? result : p))
+      );
+      if (result.status === 'recovered') {
+        toast.success('Payment recovered successfully!');
+      } else {
+        toast.info('Retry attempted. Check status for result.');
+      }
+    } else {
+      toast.error('Failed to trigger retry');
+    }
+    setShowRetryModal(false);
+    setSelectedPayment(null);
+    setIsLoading(false);
+  };
+
+  // Handle cancel
+  const handleCancel = () => {
+    if (!selectedPayment) return;
+    setIsLoading(true);
+    const result = cancelFailedPayment(selectedPayment.id, cancelReason);
+    if (result) {
+      setFailedPayments((prev) =>
+        prev.map((p) => (p.id === result.id ? result : p))
+      );
+      toast.success('Payment cancelled successfully');
+    } else {
+      toast.error('Failed to cancel payment');
+    }
+    setShowCancelModal(false);
+    setSelectedPayment(null);
+    setCancelReason('');
+    setIsLoading(false);
+  };
+
+  // Handle resolve
+  const handleResolve = () => {
+    if (!selectedPayment) return;
+    setIsLoading(true);
+    const result = markAsResolved(selectedPayment.id, resolveNotes, 'admin@demo.com');
+    if (result) {
+      setFailedPayments((prev) =>
+        prev.map((p) => (p.id === result.id ? result : p))
+      );
+      toast.success('Payment marked as resolved');
+    } else {
+      toast.error('Failed to mark as resolved');
+    }
+    setShowResolveModal(false);
+    setSelectedPayment(null);
+    setResolveNotes('');
+    setIsLoading(false);
+  };
+
+  // Check if payment retry is enabled
+  if (!settings?.enabled) {
+    return null;
+  }
+
+  // Don't render if no failed payments
+  if (failedPayments.length === 0) {
+    return null;
+  }
+
+  return (
+    <>
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
+          <RotateCcw className="h-4 w-4 text-red-600" />
+          Failed Payments & Retries
+        </h3>
+
+        <div className="space-y-3">
+          {failedPayments.map((payment) => (
+            <div
+              key={payment.id}
+              className="rounded-lg bg-white border border-red-100 overflow-hidden"
+            >
+              {/* Payment Summary Row */}
+              <div
+                className="p-3 cursor-pointer hover:bg-red-50/50 transition-colors"
+                onClick={() =>
+                  setExpandedPaymentId(
+                    expandedPaymentId === payment.id ? null : payment.id
+                  )
+                }
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-red-500" />
+                    <span className="font-medium text-gray-900">
+                      ${payment.amount.toFixed(2)}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs font-medium ${getRetryStatusColor(
+                        payment.status
+                      )}`}
+                    >
+                      {formatRetryStatus(payment.status)}
+                    </span>
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 text-gray-400 transition-transform ${
+                      expandedPaymentId === payment.id ? 'rotate-180' : ''
+                    }`}
+                  />
+                </div>
+                <div className="mt-1 text-xs text-gray-500">
+                  Failed on{' '}
+                  {new Date(payment.failedAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                  {' • '}
+                  {formatErrorCode(payment.originalErrorCode)}
+                </div>
+              </div>
+
+              {/* Expanded Details */}
+              {expandedPaymentId === payment.id && (
+                <div className="px-3 pb-3 space-y-3 border-t border-red-100">
+                  {/* Error Details */}
+                  <div className="pt-3">
+                    <p className="text-xs font-medium text-gray-700 mb-1">
+                      Error Details
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      {payment.originalErrorMessage || 'Unknown error occurred'}
+                    </p>
+                  </div>
+
+                  {/* Retry History */}
+                  <div>
+                    <p className="text-xs font-medium text-gray-700 mb-2">
+                      Retry History ({payment.currentAttempt}/{payment.maxAttempts})
+                    </p>
+                    <div className="space-y-2">
+                      {payment.retryAttempts.map((attempt) => (
+                        <div
+                          key={attempt.id}
+                          className={`flex items-center gap-2 text-xs p-2 rounded ${
+                            attempt.status === 'succeeded'
+                              ? 'bg-green-50'
+                              : attempt.status === 'failed'
+                              ? 'bg-red-50'
+                              : attempt.status === 'cancelled'
+                              ? 'bg-gray-50'
+                              : 'bg-blue-50'
+                          }`}
+                        >
+                          <span className="w-16 font-medium">
+                            Attempt {attempt.attemptNumber}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-xs ${
+                              attempt.status === 'succeeded'
+                                ? 'bg-green-100 text-green-700'
+                                : attempt.status === 'failed'
+                                ? 'bg-red-100 text-red-700'
+                                : attempt.status === 'cancelled'
+                                ? 'bg-gray-100 text-gray-700'
+                                : 'bg-blue-100 text-blue-700'
+                            }`}
+                          >
+                            {attempt.status}
+                          </span>
+                          <span className="text-gray-500">
+                            {attempt.attemptedAt
+                              ? new Date(attempt.attemptedAt).toLocaleString(
+                                  'en-US',
+                                  {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  }
+                                )
+                              : `Scheduled: ${new Date(
+                                  attempt.scheduledAt
+                                ).toLocaleString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}`}
+                          </span>
+                          {attempt.errorMessage && (
+                            <span className="text-red-600">
+                              - {attempt.errorMessage}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Next Retry Info */}
+                  {payment.nextRetryAt &&
+                    (payment.status === 'pending_retry' ||
+                      payment.status === 'retrying') && (
+                      <div className="rounded-lg bg-blue-50 border border-blue-200 p-2 text-xs">
+                        <p className="text-blue-800">
+                          <span className="font-medium">Next retry:</span>{' '}
+                          {new Date(payment.nextRetryAt).toLocaleString('en-US', {
+                            weekday: 'short',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      </div>
+                    )}
+
+                  {/* Resolution Info */}
+                  {payment.resolvedAt && (
+                    <div
+                      className={`rounded-lg p-2 text-xs ${
+                        payment.status === 'recovered'
+                          ? 'bg-green-50 border border-green-200'
+                          : 'bg-gray-50 border border-gray-200'
+                      }`}
+                    >
+                      <p
+                        className={
+                          payment.status === 'recovered'
+                            ? 'text-green-800'
+                            : 'text-gray-700'
+                        }
+                      >
+                        <span className="font-medium">Resolved:</span>{' '}
+                        {new Date(payment.resolvedAt).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                        {payment.resolvedBy && ` by ${payment.resolvedBy}`}
+                      </p>
+                      {payment.resolutionNotes && (
+                        <p
+                          className={`mt-1 ${
+                            payment.status === 'recovered'
+                              ? 'text-green-700'
+                              : 'text-gray-600'
+                          }`}
+                        >
+                          {payment.resolutionNotes}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Action Buttons */}
+                  {(payment.status === 'pending_retry' ||
+                    payment.status === 'retrying' ||
+                    payment.status === 'failed_max_attempts' ||
+                    payment.status === 'manual_review') && (
+                    <div className="flex gap-2 pt-2 border-t border-red-100">
+                      {settings?.allowManualRetry && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedPayment(payment);
+                            setShowRetryModal(true);
+                          }}
+                          className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Retry Now
+                        </button>
+                      )}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedPayment(payment);
+                          setShowResolveModal(true);
+                        }}
+                        className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-green-700 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
+                      >
+                        <Check className="h-3 w-3" />
+                        Mark Resolved
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedPayment(payment);
+                          setShowCancelModal(true);
+                        }}
+                        className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-red-700 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
+                      >
+                        <Ban className="h-3 w-3" />
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Retry Confirmation Modal */}
+      {showRetryModal && selectedPayment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+          onClick={() => {
+            setShowRetryModal(false);
+            setSelectedPayment(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+              <RefreshCw className="h-5 w-5 text-blue-600" />
+              Retry Payment
+            </h3>
+            <p className="mt-2 text-sm text-gray-600">
+              Are you sure you want to manually retry this payment of{' '}
+              <strong>${selectedPayment.amount.toFixed(2)}</strong>?
+            </p>
+            <p className="mt-2 text-xs text-gray-500">
+              This will immediately attempt to charge the card on file.
+            </p>
+            <div className="mt-6 flex gap-3 justify-end">
+              <button
+                onClick={() => {
+                  setShowRetryModal(false);
+                  setSelectedPayment(null);
+                }}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleRetry}
+                disabled={isLoading}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                {isLoading ? 'Processing...' : 'Retry Now'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Confirmation Modal */}
+      {showCancelModal && selectedPayment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+          onClick={() => {
+            setShowCancelModal(false);
+            setSelectedPayment(null);
+            setCancelReason('');
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+              <Ban className="h-5 w-5 text-red-600" />
+              Cancel Payment Retries
+            </h3>
+            <p className="mt-2 text-sm text-gray-600">
+              This will cancel all scheduled retries for this payment. The guest
+              will not be charged.
+            </p>
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Reason (optional)
+              </label>
+              <textarea
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Why are you cancelling this payment?"
+                rows={3}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+              />
+            </div>
+            <div className="mt-6 flex gap-3 justify-end">
+              <button
+                onClick={() => {
+                  setShowCancelModal(false);
+                  setSelectedPayment(null);
+                  setCancelReason('');
+                }}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Keep Retrying
+              </button>
+              <button
+                onClick={handleCancel}
+                disabled={isLoading}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {isLoading ? 'Cancelling...' : 'Cancel Retries'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Resolve Modal */}
+      {showResolveModal && selectedPayment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+          onClick={() => {
+            setShowResolveModal(false);
+            setSelectedPayment(null);
+            setResolveNotes('');
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+              <Check className="h-5 w-5 text-green-600" />
+              Mark as Resolved
+            </h3>
+            <p className="mt-2 text-sm text-gray-600">
+              Mark this payment as resolved manually. Use this if payment was
+              collected through other means (cash, different card, etc.).
+            </p>
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Resolution Notes
+              </label>
+              <textarea
+                value={resolveNotes}
+                onChange={(e) => setResolveNotes(e.target.value)}
+                placeholder="How was this payment resolved?"
+                rows={3}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+              />
+            </div>
+            <div className="mt-6 flex gap-3 justify-end">
+              <button
+                onClick={() => {
+                  setShowResolveModal(false);
+                  setSelectedPayment(null);
+                  setResolveNotes('');
+                }}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleResolve}
+                disabled={isLoading}
+                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+              >
+                {isLoading ? 'Saving...' : 'Mark Resolved'}
               </button>
             </div>
           </div>
