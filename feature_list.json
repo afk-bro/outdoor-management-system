@@ -2532,7 +2532,7 @@
       "Step 9: Info persists in guest profile",
       "Step 10: Guest can update via portal"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

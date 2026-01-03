@@ -16,9 +16,12 @@ import {
   Car,
   Phone,
   Loader2,
+  HeartPulse,
+  User,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getBookingVehicles, getVehicleTypeDisplayName, type BookingVehicles } from '@/lib/data/vehicle-store';
+import { getBookingEmergencyContacts, type BookingEmergencyContacts } from '@/lib/data/emergency-contact-store';
 
 // Form field definition
 interface FormField {
@@ -131,6 +134,7 @@ export default function CheckInPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [vehicleInfo, setVehicleInfo] = useState<BookingVehicles | null>(null);
+  const [emergencyContactInfo, setEmergencyContactInfo] = useState<BookingEmergencyContacts | null>(null);
 
   useEffect(() => {
     const organization = getOrganizationBySlug(slug);
@@ -150,6 +154,11 @@ export default function CheckInPage() {
       const vehicles = getBookingVehicles(confirmationNumber);
       if (vehicles) {
         setVehicleInfo(vehicles);
+      }
+      // Fetch any emergency contacts
+      const emergencyContacts = getBookingEmergencyContacts(confirmationNumber);
+      if (emergencyContacts) {
+        setEmergencyContactInfo(emergencyContacts);
       }
     }
 
@@ -558,6 +567,45 @@ export default function CheckInPage() {
                       </p>
                     </div>
                   )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Emergency Contacts Section */}
+        {emergencyContactInfo && emergencyContactInfo.contacts.length > 0 && (
+          <div className="bg-white rounded-xl shadow-sm border border-red-200 p-6 mb-6">
+            <div className="flex items-center gap-2 mb-4">
+              <HeartPulse className="h-5 w-5 text-red-600" />
+              <h2 className="font-semibold text-gray-900">
+                Emergency Contacts ({emergencyContactInfo.contacts.length})
+              </h2>
+            </div>
+            <div className="space-y-3">
+              {emergencyContactInfo.contacts.map((contact, index) => (
+                <div key={contact.id || index} className="flex items-start gap-3 p-3 rounded-lg border border-red-100 bg-red-50">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 flex-shrink-0">
+                    <User className="h-4 w-4 text-red-700" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">{contact.name}</p>
+                    <p className="text-sm text-gray-600">{contact.relationship}</p>
+                    <div className="mt-1 flex flex-wrap gap-2 text-sm text-gray-500">
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="h-3 w-3" />
+                        {contact.phone}
+                      </span>
+                      {contact.alternatePhone && (
+                        <span className="text-gray-400">
+                          Alt: {contact.alternatePhone}
+                        </span>
+                      )}
+                    </div>
+                    {contact.notes && (
+                      <p className="mt-1 text-xs text-gray-400 italic">{contact.notes}</p>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

@@ -56,6 +56,17 @@ export interface BookingVehicle {
   notes?: string;
 }
 
+// Emergency contact information type
+export interface BookingEmergencyContact {
+  id: string;
+  name: string;
+  relationship: string;
+  phone: string;
+  alternatePhone?: string;
+  email?: string;
+  notes?: string;
+}
+
 export interface BookingState {
   // Step 1: Dates
   checkInDate: string;
@@ -86,6 +97,9 @@ export interface BookingState {
   // Vehicle Information
   hasVehicles: boolean;
   vehicles: BookingVehicle[];
+  // Emergency Contact Information
+  hasEmergencyContacts: boolean;
+  emergencyContacts: BookingEmergencyContact[];
   // Booking Source (captured from UTM parameters)
   bookingSource: string;
   utmMedium?: string;
@@ -114,6 +128,8 @@ const initialBookingState: BookingState = {
   pets: [],
   hasVehicles: false,
   vehicles: [],
+  hasEmergencyContacts: false,
+  emergencyContacts: [],
   bookingSource: 'direct',
   utmMedium: undefined,
   utmCampaign: undefined,

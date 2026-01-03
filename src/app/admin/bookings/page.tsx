@@ -39,6 +39,7 @@ import {
   Upload,
   File,
   Maximize2,
+  HeartPulse,
 } from 'lucide-react';
 import { useLabels, useOrgSettings } from '@/lib/context/org-settings';
 import { formatDateInTimezone, getTimezoneDisplay } from '@/lib/utils';
@@ -58,6 +59,7 @@ import {
 import { getActiveBookingSources } from '@/lib/data/booking-sources-store';
 import { getBookingPets, getBookingsWithPets, type BookingPets } from '@/lib/data/pet-store';
 import { getBookingVehicles, getBookingsWithVehicles, getVehicleTypeDisplayName, type BookingVehicles } from '@/lib/data/vehicle-store';
+import { getBookingEmergencyContacts, type BookingEmergencyContacts } from '@/lib/data/emergency-contact-store';
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -2553,6 +2555,9 @@ export default function BookingsPage() {
               {/* Vehicle Information */}
               <BookingVehicleInfo confirmationNumber={selectedBooking.confirmationNumber} />
 
+              {/* Emergency Contact Information */}
+              <BookingEmergencyContactInfo confirmationNumber={selectedBooking.confirmationNumber} />
+
               {/* Resource & Dates */}
               <div className="rounded-lg border border-gray-200 bg-white p-4">
                 <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
@@ -4613,6 +4618,66 @@ function BookingVehicleInfo({ confirmationNumber }: { confirmationNumber: string
             ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// Emergency Contact Information Component for Booking Details
+function BookingEmergencyContactInfo({ confirmationNumber }: { confirmationNumber: string }) {
+  const [contactInfo, setContactInfo] = useState<BookingEmergencyContacts | null>(null);
+
+  useEffect(() => {
+    const contacts = getBookingEmergencyContacts(confirmationNumber);
+    setContactInfo(contacts);
+  }, [confirmationNumber]);
+
+  // Don't render if no emergency contacts
+  if (!contactInfo || contactInfo.contacts.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <HeartPulse className="h-4 w-4 text-red-600" />
+        Emergency Contacts ({contactInfo.contacts.length})
+      </h3>
+      <div className="space-y-2">
+        {contactInfo.contacts.map((contact, index) => (
+          <div key={contact.id || index} className="flex items-start justify-between rounded-lg bg-white p-3 border border-red-100">
+            <div className="flex items-start gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100">
+                <User className="h-4 w-4 text-red-700" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">{contact.name}</p>
+                <p className="text-xs text-gray-600">{contact.relationship}</p>
+                <div className="mt-1 flex flex-wrap gap-2 text-xs text-gray-500">
+                  <span className="inline-flex items-center gap-1">
+                    <Phone className="h-3 w-3" />
+                    {contact.phone}
+                  </span>
+                  {contact.alternatePhone && (
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="h-3 w-3" />
+                      Alt: {contact.alternatePhone}
+                    </span>
+                  )}
+                  {contact.email && (
+                    <span className="inline-flex items-center gap-1">
+                      <Mail className="h-3 w-3" />
+                      {contact.email}
+                    </span>
+                  )}
+                </div>
+                {contact.notes && (
+                  <p className="mt-1 text-xs text-gray-400 italic">{contact.notes}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

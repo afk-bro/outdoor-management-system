@@ -26,12 +26,16 @@ import {
   Tag,
   Percent,
   Car,
+  HeartPulse,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import { getGapsForOrganization, getGapFillStats, getPromotedGaps, type GapNight } from '@/lib/data/mock-data';
 import { getDetailedVehicleLog, getVehicleTypeDisplayName } from '@/lib/data/vehicle-store';
+import { getAllBookingEmergencyContacts, type BookingEmergencyContacts, type EmergencyContact } from '@/lib/data/emergency-contact-store';
 
 // Report types
 const reportTypes = [
@@ -85,6 +89,13 @@ const reportTypes = [
     description: 'Security log of all vehicles registered for current and upcoming stays',
     icon: Car,
     color: '#0ea5e9',
+  },
+  {
+    id: 'emergency-contacts',
+    name: 'Emergency Contacts',
+    description: 'View and export emergency contact information for all active guests',
+    icon: AlertCircle,
+    color: '#ef4444',
   },
 ];
 
@@ -1782,6 +1793,11 @@ export default function ReportsPage() {
     return <VehicleLogReportView onBack={handleBack} />;
   }
 
+  // Emergency Contacts Report View
+  if (selectedReport === 'emergency-contacts') {
+    return <EmergencyContactsReportView onBack={handleBack} handleExport={handleExport} />;
+  }
+
   return null;
 }
 
@@ -2282,6 +2298,241 @@ function VehicleLogReportView({ onBack }: { onBack: () => void }) {
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+// Emergency Contacts Report Component
+function EmergencyContactsReportView({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const currentOrg = useCurrentOrganization();
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Load emergency contacts
+  const emergencyContacts = getAllBookingEmergencyContacts(currentOrg.slug);
+
+  // Filter contacts by search term
+  const filteredContacts = emergencyContacts.filter(booking => {
+    const lowerSearch = searchTerm.toLowerCase();
+    if (!lowerSearch) return true;
+
+    // Check if confirmation number matches
+    if (booking.confirmationNumber.toLowerCase().includes(lowerSearch)) return true;
+
+    // Check if any contact name matches
+    return booking.contacts.some(c =>
+      c.name.toLowerCase().includes(lowerSearch) ||
+      c.phone.toLowerCase().includes(lowerSearch) ||
+      (c.email && c.email.toLowerCase().includes(lowerSearch))
+    );
+  });
+
+  const totalContacts = emergencyContacts.reduce((sum, b) => sum + b.contacts.length, 0);
+  const bookingsWithContacts = emergencyContacts.length;
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <button
+            onClick={onBack}
+            className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+          >
+            ← Back to Reports
+          </button>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Emergency Contacts Report
+          </h1>
+          <p className="mt-1 text-gray-600">
+            View and export emergency contact information for all guests
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => handleExport('csv')}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
+              <HeartPulse className="h-5 w-5 text-red-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Contacts</p>
+              <p className="text-2xl font-bold text-gray-900">{totalContacts}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <Calendar className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Bookings with Contacts</p>
+              <p className="text-2xl font-bold text-gray-900">{bookingsWithContacts}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <Users className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Avg Contacts/Booking</p>
+              <p className="text-2xl font-bold text-gray-900">
+                {bookingsWithContacts > 0
+                  ? (totalContacts / bookingsWithContacts).toFixed(1)
+                  : '0'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Search by confirmation number, name, phone, or email..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-lg border border-gray-300 px-4 py-2 pl-10 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+          />
+          <svg
+            className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
+          </svg>
+        </div>
+      </div>
+
+      {/* Contacts List */}
+      <div className="mt-6 space-y-4">
+        {filteredContacts.length > 0 ? (
+          filteredContacts.map((booking) => (
+            <div key={booking.confirmationNumber} className="rounded-xl border border-gray-200 bg-white p-5">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
+                    <HeartPulse className="h-5 w-5 text-red-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900">{booking.confirmationNumber}</h3>
+                    <p className="text-sm text-gray-500">
+                      {booking.contacts.length} emergency contact{booking.contacts.length !== 1 ? 's' : ''}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href={`/admin/bookings?booking=${booking.confirmationNumber}`}
+                  className="text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                >
+                  View Booking →
+                </Link>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {booking.contacts.map((contact, index) => (
+                  <div
+                    key={contact.id || index}
+                    className="rounded-lg border border-red-100 bg-red-50 p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-100 flex-shrink-0">
+                        <Users className="h-4 w-4 text-red-700" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900">{contact.name}</p>
+                        <p className="text-sm text-gray-600">{contact.relationship}</p>
+                        <div className="mt-2 space-y-1 text-sm text-gray-500">
+                          <p className="flex items-center gap-2">
+                            <Phone className="h-3.5 w-3.5" />
+                            {contact.phone}
+                          </p>
+                          {contact.alternatePhone && (
+                            <p className="flex items-center gap-2 text-gray-400">
+                              <Phone className="h-3.5 w-3.5" />
+                              Alt: {contact.alternatePhone}
+                            </p>
+                          )}
+                          {contact.email && (
+                            <p className="flex items-center gap-2 truncate">
+                              <Mail className="h-3.5 w-3.5" />
+                              {contact.email}
+                            </p>
+                          )}
+                        </div>
+                        {contact.notes && (
+                          <p className="mt-2 text-xs text-gray-400 italic">{contact.notes}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-xl border border-gray-200 bg-white p-12 text-center">
+            <HeartPulse className="mx-auto h-12 w-12 text-gray-300" />
+            <h3 className="mt-4 font-medium text-gray-900">No Emergency Contacts Found</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              {searchTerm
+                ? 'No contacts match your search criteria.'
+                : 'Emergency contacts will appear here when guests provide them during booking.'}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Important Notice */}
+      <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <h4 className="font-medium text-amber-800">Emergency Use Only</h4>
+            <p className="mt-1 text-sm text-amber-700">
+              This information should only be used in case of emergency. Handle all
+              personal information according to your privacy policy and applicable
+              data protection regulations.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

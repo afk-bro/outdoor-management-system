@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus, Dog, Plus, Trash2, PawPrint, FileCheck, Car, Truck } from 'lucide-react';
+import { User, Mail, Phone, MapPin, MessageSquare, AlertCircle, Lock, Eye, EyeOff, UserPlus, Dog, Plus, Trash2, PawPrint, FileCheck, Car, Truck, HeartPulse, Edit2 } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
-import { BookingState, BookingPet, BookingVehicle } from '../BookingWizard';
+import { BookingState, BookingPet, BookingVehicle, BookingEmergencyContact } from '../BookingWizard';
 import { getGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
 import { getPetSettings, getGuestPetProfile, calculatePetFee } from '@/lib/data/pet-store';
 import { getVehicleSettings, getGuestVehicleProfile, getVehicleTypeDisplayName, vehicleTypeRequiresLength } from '@/lib/data/vehicle-store';
+import { getEmergencyContactSettings, getGuestEmergencyProfile, RELATIONSHIP_OPTIONS } from '@/lib/data/emergency-contact-store';
 
 interface Step5GuestDetailsProps {
   config: OrganizationConfig;
@@ -328,6 +329,14 @@ export function Step5GuestDetails({
 
       {/* Vehicle Information Section */}
       <VehicleSection
+        bookingState={bookingState}
+        updateBookingState={updateBookingState}
+        errors={errors}
+        slug={slug}
+      />
+
+      {/* Emergency Contact Section */}
+      <EmergencyContactSection
         bookingState={bookingState}
         updateBookingState={updateBookingState}
         errors={errors}
@@ -1336,6 +1345,402 @@ function VehicleSection({ bookingState, updateBookingState, errors, slug }: Vehi
             <div className="mt-2 flex items-center gap-1 text-sm text-red-600">
               <AlertCircle className="h-4 w-4" />
               {errors.vehicles}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Emergency Contact Section Component
+interface EmergencyContactSectionProps {
+  bookingState: BookingState;
+  updateBookingState: (updates: Partial<BookingState>) => void;
+  errors: Record<string, string>;
+  slug: string;
+}
+
+function EmergencyContactSection({ bookingState, updateBookingState, errors, slug }: EmergencyContactSectionProps) {
+  const [emergencySettings, setEmergencySettings] = useState<{
+    emergencyContactEnabled: boolean;
+    emergencyContactRequired: boolean;
+    minContacts: number;
+    maxContacts: number;
+    requireRelationship: boolean;
+    requireAlternatePhone: boolean;
+    requireEmail: boolean;
+    emergencyPolicyText: string;
+  } | null>(null);
+  const [showContactForm, setShowContactForm] = useState(false);
+  const [editingContactIndex, setEditingContactIndex] = useState<number | null>(null);
+  const [contactForm, setContactForm] = useState<Omit<BookingEmergencyContact, 'id'>>({
+    name: '',
+    relationship: '',
+    phone: '',
+    alternatePhone: '',
+    email: '',
+    notes: '',
+  });
+
+  // Load emergency settings
+  useEffect(() => {
+    const settings = getEmergencyContactSettings(slug);
+    if (settings) {
+      setEmergencySettings(settings);
+    }
+  }, [slug]);
+
+  // Load saved contacts from guest profile when email changes
+  useEffect(() => {
+    if (bookingState.guestEmail && bookingState.guestEmail.includes('@') && emergencySettings?.emergencyContactEnabled) {
+      const profile = getGuestEmergencyProfile(bookingState.guestEmail, slug);
+      if (profile && profile.contacts.length > 0 && bookingState.emergencyContacts.length === 0) {
+        updateBookingState({
+          hasEmergencyContacts: true,
+          emergencyContacts: profile.contacts.map(c => ({
+            id: c.id || `ec-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            name: c.name,
+            relationship: c.relationship,
+            phone: c.phone,
+            alternatePhone: c.alternatePhone,
+            email: c.email,
+            notes: c.notes,
+          })),
+        });
+      }
+    }
+  }, [bookingState.guestEmail, slug, emergencySettings?.emergencyContactEnabled, bookingState.emergencyContacts.length, updateBookingState]);
+
+  if (!emergencySettings?.emergencyContactEnabled) {
+    return null;
+  }
+
+  const handleToggleEmergencyContacts = () => {
+    if (bookingState.hasEmergencyContacts) {
+      updateBookingState({
+        hasEmergencyContacts: false,
+        emergencyContacts: [],
+      });
+    } else {
+      updateBookingState({ hasEmergencyContacts: true });
+    }
+  };
+
+  const handleAddContact = () => {
+    if (!contactForm.name || !contactForm.phone) return;
+
+    const newContact: BookingEmergencyContact = {
+      id: `ec-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      name: contactForm.name,
+      relationship: contactForm.relationship,
+      phone: contactForm.phone,
+      alternatePhone: contactForm.alternatePhone || undefined,
+      email: contactForm.email || undefined,
+      notes: contactForm.notes || undefined,
+    };
+
+    if (editingContactIndex !== null) {
+      // Update existing contact
+      const updatedContacts = [...bookingState.emergencyContacts];
+      updatedContacts[editingContactIndex] = { ...newContact, id: bookingState.emergencyContacts[editingContactIndex]?.id || newContact.id };
+      updateBookingState({ emergencyContacts: updatedContacts });
+    } else {
+      // Add new contact
+      updateBookingState({
+        emergencyContacts: [...bookingState.emergencyContacts, newContact],
+      });
+    }
+
+    // Reset form
+    setContactForm({
+      name: '',
+      relationship: '',
+      phone: '',
+      alternatePhone: '',
+      email: '',
+      notes: '',
+    });
+    setShowContactForm(false);
+    setEditingContactIndex(null);
+  };
+
+  const handleEditContact = (index: number) => {
+    const contact = bookingState.emergencyContacts[index];
+    if (contact) {
+      setContactForm({
+        name: contact.name,
+        relationship: contact.relationship,
+        phone: contact.phone,
+        alternatePhone: contact.alternatePhone || '',
+        email: contact.email || '',
+        notes: contact.notes || '',
+      });
+      setEditingContactIndex(index);
+      setShowContactForm(true);
+    }
+  };
+
+  const handleRemoveContact = (index: number) => {
+    const updatedContacts = bookingState.emergencyContacts.filter((_, i) => i !== index);
+    updateBookingState({
+      emergencyContacts: updatedContacts,
+      hasEmergencyContacts: updatedContacts.length > 0,
+    });
+  };
+
+  const canAddMoreContacts = bookingState.emergencyContacts.length < emergencySettings.maxContacts;
+  const isRequired = emergencySettings.emergencyContactRequired;
+
+  return (
+    <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+            <HeartPulse className="h-5 w-5 text-red-600" />
+          </div>
+          <div>
+            <h3 className="font-medium text-gray-900">
+              Emergency Contact{' '}
+              {isRequired && <span className="text-red-500">*</span>}
+            </h3>
+            <p className="text-sm text-gray-500">
+              {isRequired
+                ? 'Required for your safety during your stay'
+                : 'Optional: Add emergency contacts for your stay'}
+            </p>
+          </div>
+        </div>
+        {!isRequired && (
+          <button
+            type="button"
+            onClick={handleToggleEmergencyContacts}
+            className={`relative h-6 w-11 rounded-full transition-colors ${
+              bookingState.hasEmergencyContacts ? 'bg-red-600' : 'bg-gray-300'
+            }`}
+            aria-label={bookingState.hasEmergencyContacts ? 'Remove emergency contacts' : 'Add emergency contacts'}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                bookingState.hasEmergencyContacts ? 'translate-x-5' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        )}
+      </div>
+
+      {(bookingState.hasEmergencyContacts || isRequired) && (
+        <>
+          {/* Policy Text */}
+          {emergencySettings.emergencyPolicyText && (
+            <div className="mt-4 rounded-lg bg-red-50 border border-red-200 p-3">
+              <div className="text-sm text-red-800 whitespace-pre-line">
+                {emergencySettings.emergencyPolicyText}
+              </div>
+            </div>
+          )}
+
+          {/* Existing Contacts List */}
+          {bookingState.emergencyContacts.length > 0 && (
+            <div className="mt-4 space-y-3">
+              {bookingState.emergencyContacts.map((contact, index) => (
+                <div
+                  key={contact.id}
+                  className="flex items-start justify-between rounded-lg border border-gray-200 bg-gray-50 p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                      <User className="h-5 w-5 text-red-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-gray-900">{contact.name}</p>
+                      <p className="text-sm text-gray-600">{contact.relationship}</p>
+                      <p className="text-sm text-gray-600">{contact.phone}</p>
+                      {contact.alternatePhone && (
+                        <p className="text-sm text-gray-500">Alt: {contact.alternatePhone}</p>
+                      )}
+                      {contact.email && (
+                        <p className="text-sm text-gray-500">{contact.email}</p>
+                      )}
+                      {contact.notes && (
+                        <p className="text-xs text-gray-400 mt-1">{contact.notes}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEditContact(index)}
+                      className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
+                      aria-label="Edit contact"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveContact(index)}
+                      className="p-2 text-gray-400 hover:text-red-600 transition-colors"
+                      aria-label="Remove contact"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Add Contact Form */}
+          {showContactForm ? (
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4">
+              <h4 className="font-medium text-gray-900 mb-4">
+                {editingContactIndex !== null ? 'Edit Emergency Contact' : 'Add Emergency Contact'}
+              </h4>
+
+              <div className="space-y-4">
+                {/* Name */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={contactForm.name}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Jane Doe"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+
+                {/* Relationship */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Relationship {emergencySettings.requireRelationship && <span className="text-red-500">*</span>}
+                  </label>
+                  <select
+                    value={contactForm.relationship}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, relationship: e.target.value }))}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  >
+                    <option value="">Select relationship...</option>
+                    {RELATIONSHIP_OPTIONS.map((rel) => (
+                      <option key={rel} value={rel}>{rel}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Phone */}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Phone Number <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={contactForm.phone}
+                      onChange={(e) => setContactForm(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="(555) 123-4567"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Alternate Phone {emergencySettings.requireAlternatePhone && <span className="text-red-500">*</span>}
+                    </label>
+                    <input
+                      type="tel"
+                      value={contactForm.alternatePhone}
+                      onChange={(e) => setContactForm(prev => ({ ...prev, alternatePhone: e.target.value }))}
+                      placeholder="(555) 987-6543"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Email */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Email {emergencySettings.requireEmail && <span className="text-red-500">*</span>}
+                  </label>
+                  <input
+                    type="email"
+                    value={contactForm.email}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, email: e.target.value }))}
+                    placeholder="jane.doe@example.com"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={contactForm.notes}
+                    onChange={(e) => setContactForm(prev => ({ ...prev, notes: e.target.value }))}
+                    placeholder="e.g., Best time to reach, special instructions..."
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+              </div>
+
+              {/* Form Actions */}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowContactForm(false);
+                    setEditingContactIndex(null);
+                    setContactForm({
+                      name: '',
+                      relationship: '',
+                      phone: '',
+                      alternatePhone: '',
+                      email: '',
+                      notes: '',
+                    });
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddContact}
+                  disabled={!contactForm.name || !contactForm.phone || (emergencySettings.requireRelationship && !contactForm.relationship)}
+                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {editingContactIndex !== null ? 'Update Contact' : 'Add Contact'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            canAddMoreContacts && (
+              <button
+                type="button"
+                onClick={() => setShowContactForm(true)}
+                className="w-full mt-4 flex items-center justify-center gap-2 py-3 px-4 rounded-lg border-2 border-dashed border-red-300 text-red-700 hover:bg-red-100 transition-colors"
+              >
+                <Plus className="h-5 w-5" />
+                Add Emergency Contact
+              </button>
+            )
+          )}
+
+          {!canAddMoreContacts && bookingState.emergencyContacts.length > 0 && (
+            <p className="text-sm text-red-700 text-center mt-2">
+              Maximum of {emergencySettings.maxContacts} emergency contacts allowed
+            </p>
+          )}
+
+          {/* Validation Error */}
+          {errors.emergencyContacts && (
+            <div className="mt-2 flex items-center gap-1 text-sm text-red-600">
+              <AlertCircle className="h-4 w-4" />
+              {errors.emergencyContacts}
             </div>
           )}
         </>

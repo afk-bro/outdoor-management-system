@@ -72,6 +72,7 @@ import {
   CloudSnow,
   Package,
   Car,
+  HeartPulse,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -85,6 +86,7 @@ const tabs = [
   { id: 'operations', name: 'Operations', icon: Sparkles },
   { id: 'pets', name: 'Pets', icon: Dog },
   { id: 'vehicles', name: 'Vehicles', icon: Car },
+  { id: 'emergency-contacts', name: 'Emergency Contacts', icon: HeartPulse },
   { id: 'labels', name: 'UI Labels', icon: Tag },
   { id: 'languages', name: 'Languages', icon: Languages },
   { id: 'branding', name: 'Branding', icon: Palette },
@@ -1956,6 +1958,11 @@ export default function SettingsPage() {
           {/* Vehicles Tab */}
           {activeTab === 'vehicles' && (
             <VehiclesSettingsTab />
+          )}
+
+          {/* Emergency Contacts Tab */}
+          {activeTab === 'emergency-contacts' && (
+            <EmergencyContactsSettingsTab />
           )}
 
           {/* Labels Tab */}
@@ -7196,6 +7203,295 @@ function VehiclesSettingsTab() {
                   Vehicle information is saved to guest profiles for future bookings.
                 </p>
               </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// Emergency Contacts Settings Tab Component
+function EmergencyContactsSettingsTab() {
+  const [emergencySettings, setEmergencySettings] = useState({
+    emergencyContactEnabled: true,
+    emergencyContactRequired: true,
+    minContacts: 1,
+    maxContacts: 2,
+    requireRelationship: true,
+    requireAlternatePhone: false,
+    requireEmail: false,
+    emergencyPolicyText: `Emergency Contact Policy:
+
+We require emergency contact information to ensure guest safety during your stay.
+
+• At least one emergency contact is required
+• Contact must be someone not traveling with you
+• We will only use this information in case of emergency
+• Information is stored securely and not shared with third parties`,
+  });
+  const [hasChanges, setHasChanges] = useState(false);
+
+  // Load settings from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_emergency_contact_settings');
+      if (stored) {
+        try {
+          const allSettings = JSON.parse(stored);
+          const orgSettings = allSettings.find((s: { organizationSlug: string }) => s.organizationSlug === 'demo-campground');
+          if (orgSettings) {
+            setEmergencySettings(prev => ({ ...prev, ...orgSettings }));
+          }
+        } catch {
+          // Use defaults
+        }
+      }
+    }
+  }, []);
+
+  const handleChange = <K extends keyof typeof emergencySettings>(key: K, value: typeof emergencySettings[K]) => {
+    setEmergencySettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const handleSave = () => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('oms_emergency_contact_settings');
+      let allSettings = [];
+      try {
+        allSettings = stored ? JSON.parse(stored) : [];
+      } catch {
+        allSettings = [];
+      }
+
+      const orgSlug = 'demo-campground';
+      const existingIndex = allSettings.findIndex((s: { organizationSlug: string }) => s.organizationSlug === orgSlug);
+
+      const updatedSettings = { ...emergencySettings, organizationSlug: orgSlug };
+
+      if (existingIndex >= 0) {
+        allSettings[existingIndex] = updatedSettings;
+      } else {
+        allSettings.push(updatedSettings);
+      }
+
+      localStorage.setItem('oms_emergency_contact_settings', JSON.stringify(allSettings));
+      setHasChanges(false);
+      toast.success('Emergency contact settings saved successfully');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Emergency Contact Settings</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Configure emergency contact requirements for guest safety
+          </p>
+        </div>
+        {hasChanges && (
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e] transition-colors"
+          >
+            <Save className="h-4 w-4" />
+            Save Changes
+          </button>
+        )}
+      </div>
+
+      {/* Master Toggle */}
+      <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
+            <HeartPulse className="h-5 w-5 text-red-600" />
+          </div>
+          <div>
+            <h3 className="font-medium text-gray-900">Collect Emergency Contacts</h3>
+            <p className="text-sm text-gray-500">Request emergency contact information from guests during booking</p>
+          </div>
+        </div>
+        <button
+          onClick={() => handleChange('emergencyContactEnabled', !emergencySettings.emergencyContactEnabled)}
+          className={`relative h-6 w-11 rounded-full transition-colors ${
+            emergencySettings.emergencyContactEnabled ? 'bg-[#06251c]' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+              emergencySettings.emergencyContactEnabled ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
+      {emergencySettings.emergencyContactEnabled && (
+        <>
+          {/* Required Toggle */}
+          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
+                <AlertCircle className="h-5 w-5 text-amber-600" />
+              </div>
+              <div>
+                <h3 className="font-medium text-gray-900">Require Emergency Contact</h3>
+                <p className="text-sm text-gray-500">Guests must provide at least one emergency contact to complete booking</p>
+              </div>
+            </div>
+            <button
+              onClick={() => handleChange('emergencyContactRequired', !emergencySettings.emergencyContactRequired)}
+              className={`relative h-6 w-11 rounded-full transition-colors ${
+                emergencySettings.emergencyContactRequired ? 'bg-[#06251c]' : 'bg-gray-300'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform shadow-sm ${
+                  emergencySettings.emergencyContactRequired ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Contact Limits */}
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Minimum Contacts Required
+              </label>
+              <select
+                value={emergencySettings.minContacts}
+                onChange={(e) => handleChange('minContacts', parseInt(e.target.value))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              >
+                {[1, 2].map(num => (
+                  <option key={num} value={num}>{num} contact{num > 1 ? 's' : ''}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500">
+                Number of emergency contacts guests must provide
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Maximum Contacts Allowed
+              </label>
+              <select
+                value={emergencySettings.maxContacts}
+                onChange={(e) => handleChange('maxContacts', parseInt(e.target.value))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              >
+                {[1, 2, 3, 4, 5].map(num => (
+                  <option key={num} value={num}>{num} contact{num > 1 ? 's' : ''}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500">
+                Maximum number of emergency contacts guests can add
+              </p>
+            </div>
+          </div>
+
+          {/* Required Fields */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-medium text-gray-900 mb-3">Required Information</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Name and phone are always required. Select additional required fields:
+            </p>
+            <div className="space-y-3">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={emergencySettings.requireRelationship}
+                  onChange={(e) => handleChange('requireRelationship', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Relationship</span>
+                  <p className="text-xs text-gray-500">Require guests to specify their relationship to the contact</p>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={emergencySettings.requireAlternatePhone}
+                  onChange={(e) => handleChange('requireAlternatePhone', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Alternate Phone Number</span>
+                  <p className="text-xs text-gray-500">Require a second phone number for each contact</p>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={emergencySettings.requireEmail}
+                  onChange={(e) => handleChange('requireEmail', e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                />
+                <div>
+                  <span className="text-sm font-medium text-gray-900">Email Address</span>
+                  <p className="text-xs text-gray-500">Require an email address for each contact</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Policy Text */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Emergency Contact Policy (Displayed to Guests)
+            </label>
+            <textarea
+              value={emergencySettings.emergencyPolicyText}
+              onChange={(e) => handleChange('emergencyPolicyText', e.target.value)}
+              rows={8}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+              placeholder="Enter your emergency contact policy..."
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              This policy will be shown to guests when they add emergency contacts to their booking
+            </p>
+          </div>
+
+          {/* Info Box */}
+          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+            <div className="flex items-start gap-3">
+              <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800">
+                <p className="font-medium mb-1">Emergency Contact Information</p>
+                <p>
+                  When emergency contacts are enabled, guests will be prompted to provide contact information during
+                  the booking process. This information is displayed on booking details and check-in screens, and can
+                  be exported for emergency response scenarios. Contact information is saved to guest profiles for future bookings.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Emergency Report Link */}
+          <div className="rounded-lg bg-gray-50 border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
+                  <FileText className="h-5 w-5 text-gray-600" />
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900">Emergency Contact Report</h3>
+                  <p className="text-sm text-gray-500">View and export emergency contacts for all active guests</p>
+                </div>
+              </div>
+              <Link
+                href="/admin/reports"
+                className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <ExternalLink className="h-4 w-4" />
+                View Report
+              </Link>
             </div>
           </div>
         </>
