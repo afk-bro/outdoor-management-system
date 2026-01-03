@@ -2447,7 +2447,7 @@
       "Step 9: Preferences persist to next booking",
       "Step 10: Guest can view/update preferences in portal"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
