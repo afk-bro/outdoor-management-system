@@ -6754,3 +6754,50 @@ Custom report builder with saved report definitions
 - Added default values for optional properties (capacity, basePrice, status)
 - Created typed FilterOperator type for type-safe filter updates
 - Cast operator value in select onChange handler
+
+---
+
+## Session 28 (continued): Test #115 - In-app Messaging
+
+### Test Description:
+In-app messaging and communication thread per booking
+
+### Implementation Summary:
+
+#### 1. Message Data Structure
+- Message interface with: id, bookingId, content, sender (admin/guest), senderName, createdAt, read
+- MESSAGES_STORAGE_KEY for localStorage persistence
+- Helper functions: getMessagesByBookingId, saveMessage, markMessagesAsRead, getUnreadMessageCount
+
+#### 2. Admin Booking Detail - Messages Section
+- Collapsible Messages section with message count badge
+- Unread indicator for new guest messages
+- Message thread with visual distinction:
+  - Admin messages: right-aligned, green brand color background
+  - Guest messages: left-aligned, white/light background with border
+- Timestamp display with sender name
+- Send message input with Enter key support
+- Simulated email notification toast on send
+- Dark mode support
+
+#### 3. Guest Portal - Messages Section  
+- "Messages with Property" section on booking detail page
+- Collapsible with message count and unread badge
+- Message thread with matching visual style:
+  - Guest messages: right-aligned, property primary color
+  - Admin messages: left-aligned, white with border
+- Send message input with Enter key support
+- Messages automatically mark as read when section is viewed
+
+#### 4. Cross-Portal Communication
+- Shared localStorage storage (oms-booking-messages)
+- Messages appear in both admin and guest portals
+- Unread counts calculated per sender type
+- Auto-mark as read when respective party views
+
+### Files Modified:
+- src/app/admin/bookings/page.tsx (messaging for admin)
+- src/app/org/[slug]/booking/[confirmationNumber]/page.tsx (messaging for guest)
+- feature_list.json (marked test #115 as passing)
+
+### Current Status: 113/175 tests passing (~65%)

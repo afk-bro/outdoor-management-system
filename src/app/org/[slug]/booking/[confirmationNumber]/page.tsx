@@ -31,6 +31,7 @@ import {
   Maximize2,
   Trash2,
   ChevronDown,
+  MessageSquare,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 
@@ -143,6 +144,78 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// Message interface for booking communication
+interface Message {
+  id: string;
+  bookingId: string;
+  content: string;
+  sender: 'admin' | 'guest';
+  senderName: string;
+  createdAt: Date;
+  read: boolean;
+}
+
+const MESSAGES_STORAGE_KEY = 'oms-booking-messages';
+
+function getMessagesByBookingId(bookingId: string): Message[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Message[];
+      return all
+        .filter((m: Message) => m.bookingId === bookingId)
+        .map((m: Message) => ({ ...m, createdAt: new Date(m.createdAt) }))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    }
+  } catch {
+    // Ignore errors
+  }
+  return [];
+}
+
+function saveMessage(message: Message): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    const all = stored ? JSON.parse(stored) : [];
+    all.push(message);
+    localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore errors
+  }
+}
+
+function markMessagesAsRead(bookingId: string, sender: 'admin' | 'guest'): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Message[];
+      const updated = all.map((m: Message) =>
+        m.bookingId === bookingId && m.sender !== sender ? { ...m, read: true } : m
+      );
+      localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(updated));
+    }
+  } catch {
+    // Ignore errors
+  }
+}
+
+function getUnreadMessageCount(bookingId: string, forSender: 'admin' | 'guest'): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Message[];
+      return all.filter((m: Message) => m.bookingId === bookingId && m.sender !== forSender && !m.read).length;
+    }
+  } catch {
+    // Ignore errors
+  }
+  return 0;
+}
+
 // Mock booking database - in production this would come from Supabase
 const mockBookings: Record<string, BookingData> = {
   'BK-2025-001234': {
@@ -236,6 +309,12 @@ export default function GuestPortalPage() {
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
+  // Messaging state
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [showMessages, setShowMessages] = useState(false);
+  const [newMessageContent, setNewMessageContent] = useState('');
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+
   useEffect(() => {
     // Load organization
     const organization = getOrganizationBySlug(slug);
@@ -266,6 +345,12 @@ export default function GuestPortalPage() {
     // Load attachments for this booking
     const bookingAttachments = getAttachmentsByBookingId(`booking-${confirmationNumber}`);
     setAttachments(bookingAttachments);
+
+    // Load messages for this booking
+    const bookingMessages = getMessagesByBookingId(`booking-${confirmationNumber}`);
+    setMessages(bookingMessages);
+    // Mark admin messages as read when guest views
+    markMessagesAsRead(`booking-${confirmationNumber}`, 'guest');
 
     setLoading(false);
   }, [slug, confirmationNumber]);
@@ -343,6 +428,33 @@ export default function GuestPortalPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Handle sending a message from guest
+  const handleGuestSendMessage = () => {
+    if (!booking || !newMessageContent.trim()) return;
+
+    setIsSendingMessage(true);
+
+    try {
+      const newMessage: Message = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        bookingId: `booking-${confirmationNumber}`,
+        content: newMessageContent.trim(),
+        sender: 'guest',
+        senderName: `${booking.guestFirstName} ${booking.guestLastName}`,
+        createdAt: new Date(),
+        read: false,
+      };
+
+      saveMessage(newMessage);
+      setMessages((prev) => [...prev, newMessage]);
+      setNewMessageContent('');
+    } catch {
+      alert('Failed to send message. Please try again.');
+    } finally {
+      setIsSendingMessage(false);
+    }
   };
 
   if (loading) {
@@ -1252,6 +1364,91 @@ END:VCALENDAR`;
                   ))}
                 </div>
               )}
+            </div>
+          )}
+        </div>
+
+        {/* Messages Section */}
+        <div className="bg-white rounded-xl shadow-lg p-6 mt-6">
+          <button
+            onClick={() => setShowMessages(!showMessages)}
+            className="flex w-full items-center justify-between"
+          >
+            <h2 className="font-semibold text-gray-900 flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              Messages with Property
+              {messages.length > 0 && (
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                  {messages.length}
+                </span>
+              )}
+              {getUnreadMessageCount(`booking-${confirmationNumber}`, 'guest') > 0 && (
+                <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-medium text-white">
+                  {getUnreadMessageCount(`booking-${confirmationNumber}`, 'guest')} new
+                </span>
+              )}
+            </h2>
+            <ChevronDown className={`h-5 w-5 text-gray-400 transition-transform ${showMessages ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showMessages && (
+            <div className="mt-4 space-y-4">
+              {/* Message Thread */}
+              <div className="max-h-64 overflow-y-auto space-y-3 border border-gray-100 rounded-lg p-4 bg-gray-50">
+                {messages.length === 0 ? (
+                  <p className="text-center text-sm text-gray-500 py-4">
+                    No messages yet. Send a message to the property!
+                  </p>
+                ) : (
+                  messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${msg.sender === 'guest' ? 'items-end' : 'items-start'}`}
+                    >
+                      <div
+                        className={`max-w-[85%] rounded-lg px-3 py-2 ${
+                          msg.sender === 'guest'
+                            ? 'text-white'
+                            : 'bg-white border border-gray-200 text-gray-900'
+                        }`}
+                        style={msg.sender === 'guest' ? { backgroundColor: config.primaryColor } : {}}
+                      >
+                        <p className="text-sm">{msg.content}</p>
+                      </div>
+                      <p className="text-xs text-gray-400 mt-1">
+                        {msg.sender === 'guest' ? 'You' : 'Property'} • {msg.createdAt.toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Send Message Input */}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newMessageContent}
+                  onChange={(e) => setNewMessageContent(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleGuestSendMessage()}
+                  placeholder="Type a message..."
+                  className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-gray-900 focus:outline-none focus:ring-1 focus:ring-gray-900"
+                  disabled={isSendingMessage}
+                />
+                <button
+                  onClick={handleGuestSendMessage}
+                  disabled={!newMessageContent.trim() || isSendingMessage}
+                  className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{ backgroundColor: config.primaryColor }}
+                >
+                  {isSendingMessage ? 'Sending...' : 'Send'}
+                </button>
+              </div>
             </div>
           )}
         </div>

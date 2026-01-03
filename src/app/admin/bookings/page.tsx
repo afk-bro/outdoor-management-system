@@ -187,6 +187,79 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+// Message interface for booking communication
+interface Message {
+  id: string;
+  bookingId: string;
+  content: string;
+  sender: 'admin' | 'guest';
+  senderName: string;
+  createdAt: Date;
+  read: boolean;
+}
+
+const MESSAGES_STORAGE_KEY = 'oms-booking-messages';
+
+// Helper functions for message storage
+function getMessagesByBookingId(bookingId: string): Message[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Message[];
+      return all
+        .filter((m: Message) => m.bookingId === bookingId)
+        .map((m: Message) => ({ ...m, createdAt: new Date(m.createdAt) }))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    }
+  } catch {
+    // Ignore errors
+  }
+  return [];
+}
+
+function saveMessage(message: Message): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    const all = stored ? JSON.parse(stored) : [];
+    all.push(message);
+    localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore errors
+  }
+}
+
+function markMessagesAsRead(bookingId: string, sender: 'admin' | 'guest'): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Message[];
+      const updated = all.map((m: Message) =>
+        m.bookingId === bookingId && m.sender !== sender ? { ...m, read: true } : m
+      );
+      localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(updated));
+    }
+  } catch {
+    // Ignore errors
+  }
+}
+
+function getUnreadMessageCount(bookingId: string, forSender: 'admin' | 'guest'): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const stored = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (stored) {
+      const all = JSON.parse(stored) as Message[];
+      return all.filter((m: Message) => m.bookingId === bookingId && m.sender !== forSender && !m.read).length;
+    }
+  } catch {
+    // Ignore errors
+  }
+  return 0;
+}
+
 // Mock bookings data - now unused, using organization-filtered data from mock-data.ts
 // Kept for reference of expected data structure
 // @ts-expect-error - keeping for reference
@@ -781,12 +854,22 @@ export default function BookingsPage() {
   const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
   const [showAttachments, setShowAttachments] = useState(false);
 
-  // Load attachments when selectedBooking changes
+  // Messaging state
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [showMessages, setShowMessages] = useState(false);
+  const [newMessageContent, setNewMessageContent] = useState('');
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+
+  // Load attachments and messages when selectedBooking changes
   useEffect(() => {
     if (selectedBooking) {
       setAttachments(getAttachmentsByBookingId(selectedBooking.id));
+      setMessages(getMessagesByBookingId(selectedBooking.id));
+      // Mark guest messages as read when admin views
+      markMessagesAsRead(selectedBooking.id, 'admin');
     } else {
       setAttachments([]);
+      setMessages([]);
     }
   }, [selectedBooking]);
 
@@ -859,6 +942,36 @@ export default function BookingsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Handle sending a message
+  const handleSendMessage = async () => {
+    if (!selectedBooking || !newMessageContent.trim()) return;
+
+    setIsSendingMessage(true);
+
+    try {
+      const newMessage: Message = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        bookingId: selectedBooking.id,
+        content: newMessageContent.trim(),
+        sender: 'admin',
+        senderName: 'Admin',
+        createdAt: new Date(),
+        read: false,
+      };
+
+      saveMessage(newMessage);
+      setMessages((prev) => [...prev, newMessage]);
+      setNewMessageContent('');
+
+      // Simulate email notification to guest
+      toast.success(`Message sent to ${selectedBooking.guestFirstName}. Email notification sent.`);
+    } catch {
+      toast.error('Failed to send message');
+    } finally {
+      setIsSendingMessage(false);
+    }
   };
 
   // Context menu state
@@ -2712,6 +2825,100 @@ export default function BookingsPage() {
                         ))}
                       </div>
                     )}
+                  </div>
+                )}
+              </div>
+
+              {/* Messages Section */}
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                <button
+                  onClick={() => setShowMessages(!showMessages)}
+                  className="flex w-full items-center justify-between"
+                >
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+                    <MessageSquare className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                    Messages
+                    {messages.length > 0 && (
+                      <span className="rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300">
+                        {messages.length}
+                      </span>
+                    )}
+                    {getUnreadMessageCount(selectedBooking.id, 'admin') > 0 && (
+                      <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-medium text-white">
+                        {getUnreadMessageCount(selectedBooking.id, 'admin')} new
+                      </span>
+                    )}
+                  </h3>
+                  <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${showMessages ? 'rotate-180' : ''}`} />
+                </button>
+
+                {showMessages && (
+                  <div className="mt-4 space-y-4">
+                    {/* Message Thread */}
+                    <div className="max-h-64 overflow-y-auto space-y-3 border border-gray-100 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-900">
+                      {messages.length === 0 ? (
+                        <p className="text-center text-sm text-gray-500 dark:text-gray-400 py-4">
+                          No messages yet. Start the conversation!
+                        </p>
+                      ) : (
+                        messages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={`flex flex-col ${msg.sender === 'admin' ? 'items-end' : 'items-start'}`}
+                          >
+                            <div
+                              className={`max-w-[85%] rounded-lg px-3 py-2 ${
+                                msg.sender === 'admin'
+                                  ? 'bg-[#06251c] text-white'
+                                  : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100'
+                              }`}
+                            >
+                              <p className="text-sm">{msg.content}</p>
+                            </div>
+                            <p className={`text-xs mt-1 ${msg.sender === 'admin' ? 'text-gray-500' : 'text-gray-400'}`}>
+                              {msg.senderName} • {msg.createdAt.toLocaleString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: 'numeric',
+                                minute: '2-digit',
+                                hour12: true,
+                              })}
+                            </p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Send Message Input */}
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newMessageContent}
+                        onChange={(e) => setNewMessageContent(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
+                        placeholder="Type a message..."
+                        className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        disabled={isSendingMessage}
+                      />
+                      <button
+                        onClick={handleSendMessage}
+                        disabled={!newMessageContent.trim() || isSendingMessage}
+                        className="flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isSendingMessage ? (
+                          'Sending...'
+                        ) : (
+                          <>
+                            <Mail className="h-4 w-4" />
+                            Send
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Guest will receive an email notification with your message.
+                    </p>
                   </div>
                 )}
               </div>

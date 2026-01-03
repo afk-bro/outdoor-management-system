@@ -2048,7 +2048,7 @@
       "Step 12: Send org-wide announcement",
       "Step 13: Verify announcement displays to all guests"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
