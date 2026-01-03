@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, Gift, X as XIcon } from 'lucide-react';
+import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, Gift, X as XIcon, Plus, Trash2, Users } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
 import { mockResources } from './Step3ResourceSelect';
 import { mockExtras } from './Step4Extras';
 import { validatePromoCode, applyPromoCode, PromoCode } from '@/lib/data/promo-codes-store';
+import { detectCardBrand, getCardBrandDisplayName, generateSuggestedSplits } from '@/lib/data/split-payment-store';
 
 // Gift card type and helper functions
 interface GiftCard {
@@ -118,6 +119,41 @@ function getDepositSettings() {
   return { requireDeposit: true, depositType: 'percent', depositPercent: 50, depositFixedAmount: 100, balanceDueDays: 7 };
 }
 
+// Helper to get split payment settings from localStorage
+function getSplitPaymentSettings() {
+  if (typeof window === 'undefined') {
+    return { enabled: false, maxCards: 4, minAmount: 10, allowCustom: true, showSuggestions: true };
+  }
+
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return {
+        enabled: parsed.splitPaymentsEnabled ?? false,
+        maxCards: parsed.splitPaymentsMaxCards ?? 4,
+        minAmount: parsed.splitPaymentsMinAmount ?? 10,
+        allowCustom: parsed.splitPaymentsAllowCustom ?? true,
+        showSuggestions: parsed.splitPaymentsShowSuggestions ?? true,
+      };
+    }
+  } catch {
+    // Ignore errors
+  }
+  return { enabled: false, maxCards: 4, minAmount: 10, allowCustom: true, showSuggestions: true };
+}
+
+// Split payment card interface
+interface SplitCard {
+  id: string;
+  cardNumber: string;
+  cardExpiry: string;
+  cardCvc: string;
+  cardName: string;
+  amount: number;
+  errors: Record<string, string>;
+}
+
 interface Step6PaymentProps {
   config: OrganizationConfig;
   bookingState: BookingState;
@@ -164,10 +200,16 @@ export function Step6Payment({
   const [isApplyingGiftCard, setIsApplyingGiftCard] = useState(false);
   const [giftCardsEnabled, setGiftCardsEnabled] = useState(false);
 
-  // Load deposit settings and gift card settings on mount
+  // Split payment state
+  const [splitPaymentSettings, setSplitPaymentSettings] = useState(getSplitPaymentSettings);
+  const [useSplitPayment, setUseSplitPayment] = useState(false);
+  const [splitCards, setSplitCards] = useState<SplitCard[]>([]);
+
+  // Load deposit settings, gift card settings, and split payment settings on mount
   useEffect(() => {
     setDepositSettings(getDepositSettings());
     setGiftCardsEnabled(isGiftCardsEnabled());
+    setSplitPaymentSettings(getSplitPaymentSettings());
   }, []);
 
   // Get selected resource type
@@ -404,23 +446,242 @@ export function Step6Payment({
     setGiftCardError('');
   };
 
+  // Split payment helpers
+  const createEmptyCard = (): SplitCard => ({
+    id: `card-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    cardNumber: '',
+    cardExpiry: '',
+    cardCvc: '',
+    cardName: '',
+    amount: 0,
+    errors: {},
+  });
+
+  const handleEnableSplitPayment = () => {
+    if (!useSplitPayment) {
+      // Initialize with 2 cards when enabling split payment
+      const amountPerCard = Math.floor((amountToCharge / 2) * 100) / 100;
+      const remainder = Math.round((amountToCharge - amountPerCard) * 100) / 100;
+      setSplitCards([
+        { ...createEmptyCard(), amount: amountPerCard },
+        { ...createEmptyCard(), amount: remainder },
+      ]);
+      // Clear single card details
+      setCardNumber('');
+      setCardExpiry('');
+      setCardCvc('');
+      setCardName('');
+      setCardErrors({});
+    } else {
+      // Disable split payment and clear split cards
+      setSplitCards([]);
+    }
+    setUseSplitPayment(!useSplitPayment);
+  };
+
+  const handleAddSplitCard = () => {
+    if (splitCards.length >= splitPaymentSettings.maxCards) return;
+
+    // Redistribute amounts equally
+    const newCardCount = splitCards.length + 1;
+    const amountPerCard = Math.floor((amountToCharge / newCardCount) * 100) / 100;
+
+    const newCards = splitCards.map(card => ({
+      ...card,
+      amount: amountPerCard,
+    }));
+
+    // Add remainder to last new card
+    const totalAllocated = amountPerCard * newCardCount;
+    const remainder = Math.round((amountToCharge - totalAllocated + amountPerCard) * 100) / 100;
+
+    newCards.push({ ...createEmptyCard(), amount: remainder });
+    setSplitCards(newCards);
+  };
+
+  const handleRemoveSplitCard = (cardId: string) => {
+    if (splitCards.length <= 2) return;
+
+    const removedCard = splitCards.find(c => c.id === cardId);
+    const remainingCards = splitCards.filter(c => c.id !== cardId);
+
+    // Redistribute the removed card's amount
+    if (removedCard && remainingCards.length > 0) {
+      const amountToDistribute = removedCard.amount / remainingCards.length;
+      const updatedCards = remainingCards.map(card => ({
+        ...card,
+        amount: Math.round((card.amount + amountToDistribute) * 100) / 100,
+      }));
+
+      // Fix rounding errors on last card
+      const totalAllocated = updatedCards.reduce((sum, c) => sum + c.amount, 0);
+      const diff = Math.round((amountToCharge - totalAllocated) * 100) / 100;
+      if (Math.abs(diff) > 0.001 && updatedCards.length > 0) {
+        const lastCard = updatedCards[updatedCards.length - 1];
+        if (lastCard) {
+          lastCard.amount += diff;
+        }
+      }
+
+      setSplitCards(updatedCards);
+    }
+  };
+
+  const handleSplitCardChange = (cardId: string, field: keyof SplitCard, value: string | number) => {
+    setSplitCards(cards => cards.map(card => {
+      if (card.id !== cardId) return card;
+
+      const updated = { ...card, [field]: value };
+
+      // Clear field error when user types
+      if (card.errors[field]) {
+        updated.errors = { ...card.errors };
+        delete updated.errors[field];
+      }
+
+      return updated;
+    }));
+  };
+
+  const handleSplitAmountChange = (cardId: string, newAmount: number) => {
+    const cardIndex = splitCards.findIndex(c => c.id === cardId);
+    if (cardIndex < 0) return;
+
+    // Ensure amount is within valid range
+    const clampedAmount = Math.max(
+      splitPaymentSettings.minAmount,
+      Math.min(newAmount, amountToCharge - (splitPaymentSettings.minAmount * (splitCards.length - 1)))
+    );
+
+    // Calculate remaining amount to distribute
+    const otherCardsTotal = splitCards.reduce((sum, c, i) =>
+      i === cardIndex ? sum : sum + c.amount, 0
+    );
+    const remainingAmount = amountToCharge - clampedAmount;
+
+    // Distribute remaining amount proportionally among other cards
+    const updatedCards = splitCards.map((card, i) => {
+      if (i === cardIndex) {
+        return { ...card, amount: Math.round(clampedAmount * 100) / 100 };
+      }
+
+      // Proportional distribution
+      const proportion = otherCardsTotal > 0 ? card.amount / otherCardsTotal : 1 / (splitCards.length - 1);
+      return { ...card, amount: Math.round(remainingAmount * proportion * 100) / 100 };
+    });
+
+    // Fix rounding errors
+    const totalAllocated = updatedCards.reduce((sum, c) => sum + c.amount, 0);
+    const diff = Math.round((amountToCharge - totalAllocated) * 100) / 100;
+    if (Math.abs(diff) > 0.001) {
+      const lastOtherCard = updatedCards.findIndex((_, i) => i !== cardIndex);
+      if (lastOtherCard >= 0) {
+        const cardToUpdate = updatedCards[lastOtherCard];
+        if (cardToUpdate) {
+          cardToUpdate.amount += diff;
+        }
+      }
+    }
+
+    setSplitCards(updatedCards);
+  };
+
+  const applySuggestedSplit = (amounts: number[]) => {
+    if (amounts.length !== splitCards.length) return;
+
+    setSplitCards(cards => cards.map((card, i) => ({
+      ...card,
+      amount: amounts[i] ?? card.amount,
+    })));
+  };
+
+  const validateSplitCards = (): boolean => {
+    let isValid = true;
+
+    const updatedCards = splitCards.map(card => {
+      const errors: Record<string, string> = {};
+
+      // Validate card number
+      const cleanNumber = card.cardNumber.replace(/\s/g, '');
+      if (!cleanNumber) {
+        errors.cardNumber = 'Required';
+        isValid = false;
+      } else if (cleanNumber.length < 13 || cleanNumber.length > 19) {
+        errors.cardNumber = 'Invalid';
+        isValid = false;
+      }
+
+      // Validate expiry
+      if (!card.cardExpiry) {
+        errors.cardExpiry = 'Required';
+        isValid = false;
+      } else {
+        const [month, year] = card.cardExpiry.split('/');
+        const currentYear = new Date().getFullYear() % 100;
+        const currentMonth = new Date().getMonth() + 1;
+        if (!month || !year || parseInt(month) < 1 || parseInt(month) > 12) {
+          errors.cardExpiry = 'Invalid';
+          isValid = false;
+        } else if (parseInt(year) < currentYear || (parseInt(year) === currentYear && parseInt(month) < currentMonth)) {
+          errors.cardExpiry = 'Expired';
+          isValid = false;
+        }
+      }
+
+      // Validate CVC
+      if (!card.cardCvc) {
+        errors.cardCvc = 'Required';
+        isValid = false;
+      } else if (card.cardCvc.length < 3) {
+        errors.cardCvc = 'Invalid';
+        isValid = false;
+      }
+
+      // Validate name
+      if (!card.cardName.trim()) {
+        errors.cardName = 'Required';
+        isValid = false;
+      }
+
+      // Validate amount
+      if (card.amount < splitPaymentSettings.minAmount) {
+        errors.amount = `Min $${splitPaymentSettings.minAmount}`;
+        isValid = false;
+      }
+
+      return { ...card, errors };
+    });
+
+    setSplitCards(updatedCards);
+
+    // Also validate total amount
+    const totalAllocated = updatedCards.reduce((sum, c) => sum + c.amount, 0);
+    if (Math.abs(totalAllocated - amountToCharge) > 0.01) {
+      setPaymentError(`Total must equal $${amountToCharge.toFixed(2)}`);
+      isValid = false;
+    }
+
+    return isValid;
+  };
+
   // Handle payment submission
   const handlePayment = async () => {
     setPaymentError('');
 
-    if (!validateCard()) {
-      return;
+    // Validate based on payment mode
+    if (useSplitPayment) {
+      if (!validateSplitCards()) {
+        return;
+      }
+    } else {
+      if (!validateCard()) {
+        return;
+      }
     }
 
     setIsProcessing(true);
 
     try {
-      // Simulate payment processing delay
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      // In demo mode, accept test card numbers
-      const cleanCardNumber = cardNumber.replace(/\s/g, '');
-
       // Check for test card numbers (Stripe test cards)
       const testCards = [
         '4242424242424242', // Success
@@ -434,14 +695,40 @@ export function Step6Payment({
         '4000000000009995', // Insufficient funds
       ];
 
-      if (declineCards.includes(cleanCardNumber)) {
-        throw new Error('Your card was declined. Please try a different card.');
-      }
+      if (useSplitPayment) {
+        // Process each split card
+        for (let i = 0; i < splitCards.length; i++) {
+          const card = splitCards[i];
+          if (!card) continue;
 
-      // Accept test cards or any card starting with 4 (visa) in demo mode
-      if (!testCards.includes(cleanCardNumber) && !cleanCardNumber.startsWith('4')) {
-        // Still accept but show demo notice
-        console.log('Demo mode: Accepting non-test card');
+          const cleanCardNumber = card.cardNumber.replace(/\s/g, '');
+
+          // Simulate processing delay for each card
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          if (declineCards.includes(cleanCardNumber)) {
+            throw new Error(`Card ${i + 1} (****${cleanCardNumber.slice(-4)}) was declined. Please try a different card.`);
+          }
+
+          // Accept test cards or any card starting with 4 (visa) in demo mode
+          if (!testCards.includes(cleanCardNumber) && !cleanCardNumber.startsWith('4')) {
+            console.log(`Demo mode: Accepting non-test card ${i + 1}`);
+          }
+        }
+      } else {
+        // Single card payment
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+
+        const cleanCardNumber = cardNumber.replace(/\s/g, '');
+
+        if (declineCards.includes(cleanCardNumber)) {
+          throw new Error('Your card was declined. Please try a different card.');
+        }
+
+        // Accept test cards or any card starting with 4 (visa) in demo mode
+        if (!testCards.includes(cleanCardNumber) && !cleanCardNumber.startsWith('4')) {
+          console.log('Demo mode: Accepting non-test card');
+        }
       }
 
       // If a promo code was applied, increment its usage count
@@ -648,7 +935,247 @@ export function Step6Payment({
             </div>
           )}
 
-          {/* Card Form */}
+          {/* Split Payment Toggle */}
+          {splitPaymentSettings.enabled && amountToCharge >= splitPaymentSettings.minAmount * 2 && (
+            <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Users className="h-5 w-5 text-indigo-500" />
+                  <div>
+                    <div className="font-medium text-gray-900">Split Payment</div>
+                    <div className="text-sm text-gray-500">
+                      Divide payment across multiple cards
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleEnableSplitPayment}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                    useSplitPayment ? 'bg-indigo-600' : 'bg-gray-200'
+                  }`}
+                  style={useSplitPayment ? { backgroundColor: config.primaryColor } : {}}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      useSplitPayment ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Split Payment Cards */}
+          {useSplitPayment && (
+            <div className="mb-6 space-y-4">
+              {/* Suggested Splits */}
+              {splitPaymentSettings.showSuggestions && splitCards.length === 2 && (
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3">
+                  <div className="text-xs font-medium text-indigo-700 mb-2">Quick Splits:</div>
+                  <div className="flex flex-wrap gap-2">
+                    {generateSuggestedSplits(amountToCharge, splitCards.length).map((suggestion, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => applySuggestedSplit(suggestion.amounts)}
+                        className="text-xs px-3 py-1.5 rounded-full border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-100 transition-colors"
+                      >
+                        {suggestion.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Card Forms */}
+              {splitCards.map((card, index) => {
+                const cardBrand = detectCardBrand(card.cardNumber);
+                return (
+                  <div key={card.id} className="rounded-xl border border-gray-200 bg-white p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="h-5 w-5 text-gray-400" />
+                        <span className="font-medium text-gray-900">Card {index + 1}</span>
+                        {cardBrand !== 'unknown' && (
+                          <span className="text-xs text-gray-500">
+                            ({getCardBrandDisplayName(cardBrand)})
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {/* Amount Input */}
+                        {splitPaymentSettings.allowCustom ? (
+                          <div className="relative">
+                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+                            <input
+                              type="number"
+                              value={card.amount}
+                              onChange={(e) => handleSplitAmountChange(card.id, parseFloat(e.target.value) || 0)}
+                              min={splitPaymentSettings.minAmount}
+                              step="0.01"
+                              className={`w-24 rounded-lg border pl-6 pr-2 py-1.5 text-sm font-medium text-right ${
+                                card.errors.amount ? 'border-red-300' : 'border-gray-300'
+                              }`}
+                            />
+                            {card.errors.amount && (
+                              <span className="absolute -bottom-4 left-0 text-xs text-red-500">{card.errors.amount}</span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-sm font-semibold text-gray-900">${card.amount.toFixed(2)}</span>
+                        )}
+
+                        {/* Remove Button */}
+                        {splitCards.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSplitCard(card.id)}
+                            className="p-1 text-gray-400 hover:text-red-500 transition-colors"
+                            aria-label="Remove card"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Card Number */}
+                    <div className="mb-3">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={card.cardNumber}
+                          onChange={(e) => handleSplitCardChange(card.id, 'cardNumber', formatCardNumber(e.target.value))}
+                          placeholder="4242 4242 4242 4242"
+                          maxLength={19}
+                          className={`block w-full rounded-lg border py-2.5 px-3 font-mono text-sm ${
+                            card.errors.cardNumber ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        />
+                      </div>
+                      {card.errors.cardNumber && (
+                        <p className="mt-1 text-xs text-red-500">{card.errors.cardNumber}</p>
+                      )}
+                    </div>
+
+                    {/* Expiry, CVC, Name */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <input
+                          type="text"
+                          value={card.cardExpiry}
+                          onChange={(e) => handleSplitCardChange(card.id, 'cardExpiry', formatExpiry(e.target.value))}
+                          placeholder="MM/YY"
+                          maxLength={5}
+                          className={`block w-full rounded-lg border py-2 px-3 font-mono text-sm ${
+                            card.errors.cardExpiry ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        />
+                        {card.errors.cardExpiry && (
+                          <p className="mt-0.5 text-xs text-red-500">{card.errors.cardExpiry}</p>
+                        )}
+                      </div>
+                      <div>
+                        <input
+                          type="text"
+                          value={card.cardCvc}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/[^0-9]/g, '').substring(0, 4);
+                            handleSplitCardChange(card.id, 'cardCvc', v);
+                          }}
+                          placeholder="CVC"
+                          maxLength={4}
+                          className={`block w-full rounded-lg border py-2 px-3 font-mono text-sm ${
+                            card.errors.cardCvc ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        />
+                        {card.errors.cardCvc && (
+                          <p className="mt-0.5 text-xs text-red-500">{card.errors.cardCvc}</p>
+                        )}
+                      </div>
+                      <div>
+                        <input
+                          type="text"
+                          value={card.cardName}
+                          onChange={(e) => handleSplitCardChange(card.id, 'cardName', e.target.value)}
+                          placeholder="Name on Card"
+                          className={`block w-full rounded-lg border py-2 px-3 text-sm ${
+                            card.errors.cardName ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        />
+                        {card.errors.cardName && (
+                          <p className="mt-0.5 text-xs text-red-500">{card.errors.cardName}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Add Card Button */}
+              {splitCards.length < splitPaymentSettings.maxCards && (
+                <button
+                  type="button"
+                  onClick={handleAddSplitCard}
+                  className="w-full flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 py-3 text-sm font-medium text-gray-600 hover:border-gray-400 hover:text-gray-700 transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Another Card
+                </button>
+              )}
+
+              {/* Split Summary */}
+              <div className="rounded-lg bg-gray-50 border border-gray-200 p-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Total to charge:</span>
+                  <span className="font-semibold text-gray-900">${amountToCharge.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm mt-1">
+                  <span className="text-gray-600">Allocated:</span>
+                  <span className={`font-medium ${
+                    Math.abs(splitCards.reduce((sum, c) => sum + c.amount, 0) - amountToCharge) < 0.01
+                      ? 'text-green-600'
+                      : 'text-amber-600'
+                  }`}>
+                    ${splitCards.reduce((sum, c) => sum + c.amount, 0).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Pay Button for Split */}
+              <button
+                type="button"
+                onClick={handlePayment}
+                disabled={isProcessing}
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-4 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:scale-[1.02] hover:shadow-xl focus:outline-none focus:ring-4 disabled:cursor-not-allowed disabled:opacity-70"
+                style={{
+                  backgroundColor: config.primaryColor,
+                  '--tw-ring-color': `${config.primaryColor}30`,
+                } as React.CSSProperties}
+              >
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Processing {splitCards.length} cards...
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-5 w-5" />
+                    Pay ${amountToCharge.toFixed(2)} with {splitCards.length} Cards
+                  </>
+                )}
+              </button>
+
+              {/* Security Note */}
+              <p className="text-center text-xs text-gray-500">
+                Each card is charged separately. Refunds are processed proportionally.
+              </p>
+            </div>
+          )}
+
+          {/* Single Card Form */}
+          {!useSplitPayment && (
           <div className="rounded-xl border border-gray-200 bg-white p-6">
             <div className="flex items-center gap-2 mb-6">
               <Lock className="h-4 w-4 text-gray-400" />
@@ -825,6 +1352,7 @@ export function Step6Payment({
               details.
             </p>
           </div>
+          )}
         </div>
 
         {/* Order Summary */}

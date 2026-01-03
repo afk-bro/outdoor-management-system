@@ -217,6 +217,13 @@ Thank you for choosing our campground!`,
   acceptCard: true,
   taxRate: 8.0,
 
+  // Split Payments
+  splitPaymentsEnabled: true,
+  splitPaymentsMaxCards: 4,
+  splitPaymentsMinAmount: 10,
+  splitPaymentsAllowCustom: true,
+  splitPaymentsShowSuggestions: true,
+
   // Operations / Housekeeping
   housekeepingEnabled: true,
   autoCreateTurnoverTasks: true,
@@ -4128,6 +4135,136 @@ export default function SettingsPage() {
                   <p className="mt-1 text-xs text-gray-500">
                     Applied to all bookings (e.g., sales tax, lodging tax)
                   </p>
+                </div>
+
+                {/* Split Payments Section */}
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900">Split Payments</div>
+                      <div className="text-sm text-gray-500">
+                        Allow guests to split payment across multiple cards
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.splitPaymentsEnabled}
+                      onClick={() => handleChange('splitPaymentsEnabled', !settings.splitPaymentsEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.splitPaymentsEnabled ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.splitPaymentsEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.splitPaymentsEnabled && (
+                    <div className="space-y-4 pt-4 border-t border-gray-100">
+                      {/* Max Cards */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Maximum Cards
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={settings.splitPaymentsMaxCards}
+                            onChange={(e) => handleChange('splitPaymentsMaxCards', parseInt(e.target.value))}
+                            className="rounded-lg border border-gray-300 px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          >
+                            <option value={2}>2 cards</option>
+                            <option value={3}>3 cards</option>
+                            <option value={4}>4 cards</option>
+                            <option value={5}>5 cards</option>
+                          </select>
+                        </div>
+                        <p className="mt-1 text-xs text-gray-500">
+                          Maximum number of cards a guest can split payment across
+                        </p>
+                      </div>
+
+                      {/* Minimum Amount Per Card */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Minimum Amount Per Card
+                        </label>
+                        <div className="relative" style={{ maxWidth: '10rem' }}>
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={settings.splitPaymentsMinAmount}
+                            onChange={(e) => handleChange('splitPaymentsMinAmount', parseInt(e.target.value) || 10)}
+                            className="w-full rounded-lg border border-gray-300 pl-8 pr-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                        </div>
+                        <p className="mt-1 text-xs text-gray-500">
+                          Each card must be charged at least this amount
+                        </p>
+                      </div>
+
+                      {/* Additional Options */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">Allow Custom Amounts</div>
+                            <div className="text-xs text-gray-500">Let guests enter specific amounts per card</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.splitPaymentsAllowCustom}
+                            onClick={() => handleChange('splitPaymentsAllowCustom', !settings.splitPaymentsAllowCustom)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.splitPaymentsAllowCustom ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.splitPaymentsAllowCustom ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-700">Show Suggested Splits</div>
+                            <div className="text-xs text-gray-500">Display 50/50, equal split options</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={settings.splitPaymentsShowSuggestions}
+                            onClick={() => handleChange('splitPaymentsShowSuggestions', !settings.splitPaymentsShowSuggestions)}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                              settings.splitPaymentsShowSuggestions ? 'bg-[#06251c]' : 'bg-gray-200'
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                settings.splitPaymentsShowSuggestions ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Info Box */}
+                      <div className="mt-4 rounded-lg bg-blue-50 border border-blue-200 p-3">
+                        <p className="text-sm text-blue-800">
+                          <span className="font-medium">How it works:</span> Guests can choose to split their payment
+                          across multiple cards at checkout. Each card is charged separately, and refunds are processed
+                          proportionally to each card.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
