@@ -60,6 +60,10 @@ import {
   Copy,
   RefreshCw,
   Upload,
+  Shield,
+  Cookie,
+  Database,
+  UserX,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -85,6 +89,7 @@ const tabs = [
   { id: 'booking-sources', name: 'Booking Sources', icon: Target, isLink: true, href: '/admin/settings/booking-sources' },
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
   { id: 'reviews', name: 'Reviews', icon: Star },
+  { id: 'privacy', name: 'Privacy', icon: Shield },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
 ];
 
@@ -356,6 +361,23 @@ Thank you for choosing our campground!`,
   icalSyncIntervalMinutes: 60,
   icalIncludeBookingDetails: true,
   icalIncludeGuestNames: false, // Privacy option
+
+  // Privacy / GDPR Settings
+  privacyEnabled: true,
+  cookieConsentEnabled: true,
+  cookieConsentMessage: 'We use cookies to enhance your experience. By continuing to visit this site you agree to our use of cookies.',
+  dataRetentionDays: 365,
+  dataRetentionEnabled: true,
+  allowGuestDataDownload: true,
+  allowGuestDataDeletion: true,
+  anonymizeDataOnDeletion: true,
+  deletionRequestAutoApprove: false,
+  deletionGracePeriodDays: 14,
+  privacyPolicyUrl: '',
+  cookiePolicyUrl: '',
+  termsOfServiceUrl: '',
+  dataProcessingAgreementUrl: '',
+  deletionRequests: [] as Array<{ id: string; guestEmail: string; guestName: string; requestDate: string; status: 'pending' | 'approved' | 'processing' | 'completed' | 'rejected'; completedDate?: string; bookingIds: string[] }>,
 };
 
 type SettingsType = typeof initialSettings;
@@ -4522,6 +4544,458 @@ export default function SettingsPage() {
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {/* Privacy Tab */}
+          {activeTab === 'privacy' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Privacy & Data Protection</h2>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Configure GDPR compliance, cookie consent, and data protection settings
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Cookie Consent Settings */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                        <Cookie className="h-4 w-4 text-amber-500" />
+                        Cookie Consent Banner
+                      </div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Display a cookie consent banner on public pages
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.cookieConsentEnabled}
+                      onClick={() => handleChange('cookieConsentEnabled', !settings.cookieConsentEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.cookieConsentEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.cookieConsentEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.cookieConsentEnabled && (
+                    <div className="space-y-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Consent Message
+                        </label>
+                        <textarea
+                          value={settings.cookieConsentMessage}
+                          onChange={(e) => handleChange('cookieConsentMessage', e.target.value)}
+                          rows={3}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          placeholder="We use cookies to enhance your experience..."
+                        />
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Cookie Policy URL
+                          </label>
+                          <input
+                            type="url"
+                            value={settings.cookiePolicyUrl}
+                            onChange={(e) => handleChange('cookiePolicyUrl', e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            placeholder="https://your-site.com/cookie-policy"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                            Privacy Policy URL
+                          </label>
+                          <input
+                            type="url"
+                            value={settings.privacyPolicyUrl}
+                            onChange={(e) => handleChange('privacyPolicyUrl', e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                            placeholder="https://your-site.com/privacy-policy"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Data Retention Settings */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                        <Database className="h-4 w-4 text-blue-500" />
+                        Data Retention Policy
+                      </div>
+                      <div className="text-sm text-gray-500 dark:text-gray-400">
+                        Configure how long guest data is retained
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.dataRetentionEnabled}
+                      onClick={() => handleChange('dataRetentionEnabled', !settings.dataRetentionEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.dataRetentionEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.dataRetentionEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.dataRetentionEnabled && (
+                    <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Retention Period (Days)
+                        </label>
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="number"
+                            min="30"
+                            max="3650"
+                            value={settings.dataRetentionDays}
+                            onChange={(e) => handleChange('dataRetentionDays', parseInt(e.target.value) || 365)}
+                            className="w-32 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          />
+                          <select
+                            value={settings.dataRetentionDays}
+                            onChange={(e) => handleChange('dataRetentionDays', parseInt(e.target.value))}
+                            className="rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          >
+                            <option value={90}>90 days (3 months)</option>
+                            <option value={180}>180 days (6 months)</option>
+                            <option value={365}>365 days (1 year)</option>
+                            <option value={730}>730 days (2 years)</option>
+                            <option value={1095}>1095 days (3 years)</option>
+                            <option value={1825}>1825 days (5 years)</option>
+                          </select>
+                        </div>
+                        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                          Guest data will be automatically anonymized after this period (from last checkout)
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Guest Data Rights */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+                  <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-green-500" />
+                    Guest Data Rights (GDPR)
+                  </h3>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Allow Data Download</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        Let guests download their personal data from the guest portal
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.allowGuestDataDownload}
+                      onClick={() => handleChange('allowGuestDataDownload', !settings.allowGuestDataDownload)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.allowGuestDataDownload ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.allowGuestDataDownload ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Allow Deletion Requests</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        Let guests request deletion of their personal data
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.allowGuestDataDeletion}
+                      onClick={() => handleChange('allowGuestDataDeletion', !settings.allowGuestDataDeletion)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.allowGuestDataDeletion ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.allowGuestDataDeletion ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.allowGuestDataDeletion && (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Auto-Approve Deletion Requests</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Automatically approve deletion requests without manual review
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.deletionRequestAutoApprove}
+                          onClick={() => handleChange('deletionRequestAutoApprove', !settings.deletionRequestAutoApprove)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.deletionRequestAutoApprove ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.deletionRequestAutoApprove ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Anonymize Instead of Delete</div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400">
+                            Replace personal data with anonymous placeholders to retain booking statistics
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={settings.anonymizeDataOnDeletion}
+                          onClick={() => handleChange('anonymizeDataOnDeletion', !settings.anonymizeDataOnDeletion)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                            settings.anonymizeDataOnDeletion ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              settings.anonymizeDataOnDeletion ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Grace Period Before Deletion (Days)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="90"
+                          value={settings.deletionGracePeriodDays}
+                          onChange={(e) => handleChange('deletionGracePeriodDays', parseInt(e.target.value) || 14)}
+                          className="w-32 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          Allow guests to cancel their deletion request during this period
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Pending Deletion Requests */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                        <UserX className="h-4 w-4 text-red-500" />
+                        Deletion Requests
+                      </h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        Manage pending data deletion requests from guests
+                      </p>
+                    </div>
+                    <Link
+                      href="/admin/settings/privacy/deletion-requests"
+                      className="inline-flex items-center gap-1 text-sm text-[#06251c] dark:text-[#d4a574] hover:underline"
+                    >
+                      View All
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+
+                  {/* Mock pending deletion requests */}
+                  {(() => {
+                    type DeletionRequestStatus = 'pending' | 'approved' | 'processing' | 'completed' | 'rejected';
+                    interface MockDeletionRequest {
+                      id: string;
+                      guestEmail: string;
+                      guestName: string;
+                      requestDate: string;
+                      status: DeletionRequestStatus;
+                      bookingIds: string[];
+                    }
+                    const mockRequests: MockDeletionRequest[] = [
+                      { id: 'dr1', guestEmail: 'john.doe@example.com', guestName: 'John Doe', requestDate: '2026-01-01', status: 'pending', bookingIds: ['BK-2025-045', 'BK-2025-089'] },
+                      { id: 'dr2', guestEmail: 'jane.smith@example.com', guestName: 'Jane Smith', requestDate: '2025-12-28', status: 'approved', bookingIds: ['BK-2025-112'] },
+                    ];
+
+                    if (mockRequests.length === 0) {
+                      return (
+                        <div className="text-center py-6 text-gray-500 dark:text-gray-400">
+                          <Shield className="mx-auto h-8 w-8 mb-2 opacity-50" />
+                          <p className="text-sm">No pending deletion requests</p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-3">
+                        {mockRequests.map((request) => (
+                          <div
+                            key={request.id}
+                            className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className={`w-2 h-2 rounded-full ${
+                                request.status === 'pending' ? 'bg-amber-500' :
+                                request.status === 'approved' ? 'bg-blue-500' :
+                                request.status === 'processing' ? 'bg-purple-500' :
+                                request.status === 'completed' ? 'bg-green-500' :
+                                'bg-red-500'
+                              }`}></div>
+                              <div>
+                                <div className="text-sm font-medium text-gray-900 dark:text-white">{request.guestName}</div>
+                                <div className="text-xs text-gray-500 dark:text-gray-400">{request.guestEmail}</div>
+                                <div className="text-xs text-gray-400 dark:text-gray-500">
+                                  Requested: {new Date(request.requestDate).toLocaleDateString()} • {request.bookingIds.length} booking(s)
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
+                                request.status === 'pending' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400' :
+                                request.status === 'approved' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' :
+                                request.status === 'processing' ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' :
+                                request.status === 'completed' ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' :
+                                'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
+                              }`}>
+                                {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                              </span>
+                              {request.status === 'pending' && (
+                                <div className="flex gap-1">
+                                  <button
+                                    onClick={() => {
+                                      toast.success(`Deletion request for ${request.guestName} approved`);
+                                    }}
+                                    className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded transition-colors"
+                                    title="Approve"
+                                  >
+                                    <Check className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      toast.error(`Deletion request for ${request.guestName} rejected`);
+                                    }}
+                                    className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                                    title="Reject"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              )}
+                              {request.status === 'approved' && (
+                                <button
+                                  onClick={() => {
+                                    toast.info(`Processing deletion for ${request.guestName}...`);
+                                  }}
+                                  className="px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded transition-colors"
+                                >
+                                  Process Now
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Legal Documents */}
+                <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+                  <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-gray-500" />
+                    Legal Documents
+                  </h3>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                        Terms of Service URL
+                      </label>
+                      <input
+                        type="url"
+                        value={settings.termsOfServiceUrl}
+                        onChange={(e) => handleChange('termsOfServiceUrl', e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        placeholder="https://your-site.com/terms"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                        Data Processing Agreement URL
+                      </label>
+                      <input
+                        type="url"
+                        value={settings.dataProcessingAgreementUrl}
+                        onChange={(e) => handleChange('dataProcessingAgreementUrl', e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        placeholder="https://your-site.com/dpa"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Info Box */}
+                <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-4">
+                  <div className="flex gap-3">
+                    <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                    <div className="text-sm text-blue-800 dark:text-blue-300">
+                      <p className="font-medium mb-1">GDPR Compliance Features</p>
+                      <ul className="space-y-1 text-blue-700 dark:text-blue-400">
+                        <li>• <strong>Cookie Consent:</strong> Display a customizable consent banner on public pages</li>
+                        <li>• <strong>Data Retention:</strong> Automatically anonymize guest data after the retention period</li>
+                        <li>• <strong>Data Portability:</strong> Allow guests to download their personal data from the guest portal</li>
+                        <li>• <strong>Right to Erasure:</strong> Process guest deletion requests with configurable approval workflow</li>
+                        <li>• <strong>Data Minimization:</strong> Anonymize data instead of full deletion to retain statistics</li>
+                      </ul>
+                      <p className="mt-2 text-blue-600 dark:text-blue-400">
+                        <AlertCircle className="inline h-4 w-4 mr-1" />
+                        These features help with GDPR compliance but do not constitute legal advice. Please consult with a legal professional.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>

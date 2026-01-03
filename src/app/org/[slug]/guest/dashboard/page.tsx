@@ -11,7 +11,11 @@ import {
   Plus,
   ChevronRight,
   History,
-  CalendarCheck
+  CalendarCheck,
+  Shield,
+  Download,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
 import { getGuestSession, clearGuestSession, getBookingsForGuest, GuestBooking } from '@/lib/data/guest-accounts-store';
@@ -25,6 +29,9 @@ export default function GuestDashboardPage() {
   const [session, setSession] = useState<ReturnType<typeof getGuestSession>>(null);
   const [bookings, setBookings] = useState<GuestBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showDeletionModal, setShowDeletionModal] = useState(false);
+  const [deletionRequested, setDeletionRequested] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
     const org = getOrganizationBySlug(slug);
@@ -51,6 +58,73 @@ export default function GuestDashboardPage() {
     clearGuestSession(slug);
     router.push(`/org/${slug}`);
   };
+
+  const handleDownloadData = () => {
+    if (!session) return;
+    setIsDownloading(true);
+
+    // Create a JSON export of all guest data
+    const guestData = {
+      exportDate: new Date().toISOString(),
+      organization: config?.name,
+      personalInfo: {
+        firstName: session.firstName,
+        lastName: session.lastName,
+        email: session.email,
+      },
+      bookings: bookings.map(b => ({
+        confirmationNumber: b.confirmationNumber,
+        resourceName: b.resourceName,
+        resourceType: b.resourceType,
+        checkInDate: b.checkInDate,
+        checkOutDate: b.checkOutDate,
+        status: b.status,
+        totalAmount: b.totalAmount,
+        createdAt: b.createdAt,
+      })),
+      dataExportInfo: {
+        purpose: 'GDPR Data Portability Request',
+        format: 'JSON',
+        generatedBy: 'OMS Guest Portal',
+      }
+    };
+
+    // Create and download the file
+    const blob = new Blob([JSON.stringify(guestData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `my-data-${slug}-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    setTimeout(() => setIsDownloading(false), 1000);
+  };
+
+  const handleRequestDeletion = () => {
+    // In a real app, this would send a request to the backend
+    setDeletionRequested(true);
+    setShowDeletionModal(false);
+    // Store in localStorage to persist the state
+    if (session) {
+      localStorage.setItem(`deletion-request-${slug}-${session.email}`, JSON.stringify({
+        requestDate: new Date().toISOString(),
+        status: 'pending',
+      }));
+    }
+  };
+
+  // Check if deletion was already requested
+  useEffect(() => {
+    if (session) {
+      const stored = localStorage.getItem(`deletion-request-${slug}-${session.email}`);
+      if (stored) {
+        setDeletionRequested(true);
+      }
+    }
+  }, [session, slug]);
 
   // Separate upcoming and past bookings
   const today = new Date();
@@ -271,6 +345,72 @@ export default function GuestDashboardPage() {
           </section>
         )}
 
+        {/* Privacy & Data Section */}
+        <section className="mt-12">
+          <div className="flex items-center gap-2 mb-4">
+            <Shield className="h-5 w-5 text-gray-400" />
+            <h2 className="text-lg font-semibold text-gray-900">Privacy & Data</h2>
+          </div>
+
+          <div className="rounded-lg border border-gray-200 bg-white p-6 space-y-4">
+            <p className="text-sm text-gray-600">
+              Manage your personal data in accordance with GDPR and data protection regulations.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              {/* Download My Data Button */}
+              <button
+                onClick={handleDownloadData}
+                disabled={isDownloading}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDownloading ? (
+                  <>
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600"></div>
+                    Preparing...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4" />
+                    Download My Data
+                  </>
+                )}
+              </button>
+
+              {/* Request Data Deletion Button */}
+              {!deletionRequested ? (
+                <button
+                  onClick={() => setShowDeletionModal(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Request Data Deletion
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-sm text-amber-700">
+                  <AlertTriangle className="h-4 w-4" />
+                  Deletion request pending
+                </div>
+              )}
+            </div>
+
+            {deletionRequested && (
+              <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 mt-4">
+                <div className="flex gap-3">
+                  <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-amber-800">
+                    <p className="font-medium">Your data deletion request is pending</p>
+                    <p className="mt-1 text-amber-700">
+                      Your request has been submitted and is being reviewed. You will be notified via email
+                      once the deletion is processed. This typically takes 14 days.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* Mobile New Booking Button */}
         <div className="fixed bottom-6 right-6 sm:hidden">
           <Link
@@ -282,6 +422,59 @@ export default function GuestDashboardPage() {
           </Link>
         </div>
       </main>
+
+      {/* Deletion Confirmation Modal */}
+      {showDeletionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white shadow-xl">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                  <AlertTriangle className="h-5 w-5 text-red-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Request Data Deletion</h3>
+                  <p className="text-sm text-gray-500">This action cannot be undone</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <p className="text-sm text-gray-600">
+                  By requesting data deletion, you are asking us to permanently remove all your personal
+                  data associated with your account, including:
+                </p>
+                <ul className="text-sm text-gray-600 list-disc list-inside space-y-1">
+                  <li>Your personal information (name, email, phone)</li>
+                  <li>Booking history and reservation details</li>
+                  <li>Payment information</li>
+                  <li>Communication history</li>
+                </ul>
+                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
+                  <p className="text-sm text-amber-800">
+                    <strong>Note:</strong> Some data may be retained for legal or accounting purposes
+                    as required by law. The deletion process may take up to 14 days to complete.
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 flex gap-3">
+                <button
+                  onClick={() => setShowDeletionModal(false)}
+                  className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleRequestDeletion}
+                  className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-700"
+                >
+                  Confirm Deletion Request
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

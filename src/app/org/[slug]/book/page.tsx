@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getOrganizationBySlug } from '@/lib/data/mock-organizations';
 import { BookingWizard } from '@/components/booking/BookingWizard';
+import CookieConsent from '@/components/privacy/CookieConsent';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -30,5 +31,12 @@ export default async function BookingWizardPage({ params }: Props) {
     notFound();
   }
 
-  return <BookingWizard config={org.config} slug={slug} />;
+  return (
+    <>
+      <BookingWizard config={org.config} slug={slug} />
+      <CookieConsent
+        message="We use cookies to enhance your experience. By continuing to visit this site you agree to our use of cookies."
+      />
+    </>
+  );
 }

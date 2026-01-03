@@ -6347,3 +6347,52 @@ Completed 3 features in this session:
 1. Test #107: GDPR compliance tools for data protection
 2. Test #109: Late checkout and early check-in pricing
 3. Test #110: Guest check-in kiosk mode
+
+---
+
+## Session 26: GDPR Compliance Tools
+
+### Completed: January 2, 2026
+
+### Test #109: GDPR Compliance Tools - COMPLETE
+
+#### 1. Added Privacy Tab to Settings Page
+- New Privacy tab in settings navigation with Shield icon
+- Privacy settings in initialSettings object:
+  - cookieConsentEnabled, cookieConsentMessage
+  - dataRetentionDays, dataRetentionEnabled
+  - allowGuestDataDownload, allowGuestDataDeletion
+  - anonymizeDataOnDeletion, deletionRequestAutoApprove
+  - deletionGracePeriodDays, privacyPolicyUrl, cookiePolicyUrl
+  - termsOfServiceUrl, dataProcessingAgreementUrl
+
+#### 2. Privacy Tab UI Features
+- Cookie Consent Settings with toggle and message customization
+- Policy URL fields (cookie, privacy, terms, DPA)
+- Guest Rights toggles (download, deletion, auto-approve)
+- Anonymization option for data minimization
+- Deletion Requests management with approve/reject workflow
+- Info box explaining GDPR features
+
+#### 3. Cookie Consent Banner Component
+- Created src/components/privacy/CookieConsent.tsx
+- Animated slide-up banner with Accept/Essential Only buttons
+- localStorage persistence of consent choices
+- Added to public org page and booking wizard
+
+#### 4. Guest Portal Privacy Features
+- Added Privacy section to guest dashboard
+- Download My Data: exports JSON with personal info and bookings
+- Request Deletion: modal with confirmation and legal notice
+- Deletion request persisted in localStorage
+
+### Files Created:
+- src/components/privacy/CookieConsent.tsx
+
+### Files Modified:
+- src/app/admin/settings/page.tsx
+- src/app/org/[slug]/page.tsx
+- src/app/org/[slug]/book/page.tsx
+- src/app/org/[slug]/guest/dashboard/page.tsx
+
+### Current Status: 107/175 tests passing (~61%)

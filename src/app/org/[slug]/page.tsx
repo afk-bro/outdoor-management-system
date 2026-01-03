@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Calendar, MapPin, Phone, Mail, Clock, ArrowRight, Tent, Anchor, Trees } from 'lucide-react';
 import { getOrganizationBySlug, getAllOrganizations } from '@/lib/data/mock-organizations';
+import CookieConsent from '@/components/privacy/CookieConsent';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -231,6 +232,11 @@ export default async function OrganizationPage({ params }: Props) {
           <p className="mt-2">Powered by OMS</p>
         </div>
       </footer>
+
+      {/* Cookie Consent Banner */}
+      <CookieConsent
+        message="We use cookies to enhance your experience. By continuing to visit this site you agree to our use of cookies."
+      />
     </div>
   );
 }

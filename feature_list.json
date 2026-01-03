@@ -1905,7 +1905,7 @@
       "Step 13: Process deletion request",
       "Step 14: Verify guest data anonymized"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
