@@ -2068,7 +2068,7 @@
       "Step 12: Check gift card shows remaining balance",
       "Step 13: Verify partial redemption works"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

@@ -95,6 +95,7 @@ const tabs = [
   { id: 'reviews', name: 'Reviews', icon: Star },
   { id: 'privacy', name: 'Privacy', icon: Shield },
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
+  { id: 'gift-cards', name: 'Gift Cards', icon: CreditCard },
 ];
 
 // Mock organization settings
@@ -430,6 +431,34 @@ Thank you for choosing our campground!`,
   termsOfServiceUrl: '',
   dataProcessingAgreementUrl: '',
   deletionRequests: [] as Array<{ id: string; guestEmail: string; guestName: string; requestDate: string; status: 'pending' | 'approved' | 'processing' | 'completed' | 'rejected'; completedDate?: string; bookingIds: string[] }>,
+
+  // Gift Cards Settings
+  giftCardsEnabled: true,
+  giftCards: [] as Array<{
+    id: string;
+    code: string;
+    initialValue: number;
+    currentBalance: number;
+    currency: string;
+    status: 'active' | 'redeemed' | 'expired' | 'disabled';
+    createdAt: string;
+    expiresAt?: string;
+    recipientEmail?: string;
+    recipientName?: string;
+    purchaserEmail?: string;
+    purchaserName?: string;
+    redemptions: Array<{
+      id: string;
+      amount: number;
+      bookingId: string;
+      bookingConfirmation: string;
+      redeemedAt: string;
+    }>;
+  }>,
+  giftCardExpirationDays: 365,
+  giftCardMinValue: 25,
+  giftCardMaxValue: 500,
+  giftCardCodePrefix: 'GC-',
 };
 
 type SettingsType = typeof initialSettings;
@@ -5562,6 +5591,313 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Gift Cards Tab */}
+          {activeTab === 'gift-cards' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Gift Cards</h2>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={settings.giftCardsEnabled}
+                    onChange={(e) => handleChange('giftCardsEnabled', e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-[#06251c] focus:ring-[#06251c]"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Enable Gift Cards</span>
+                </label>
+              </div>
+
+              {settings.giftCardsEnabled && (
+                <div className="space-y-6">
+                  {/* Gift Card Settings */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">Gift Card Settings</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Code Prefix
+                        </label>
+                        <input
+                          type="text"
+                          value={settings.giftCardCodePrefix}
+                          onChange={(e) => handleChange('giftCardCodePrefix', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          placeholder="GC-"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Expiration (days)
+                        </label>
+                        <input
+                          type="number"
+                          value={settings.giftCardExpirationDays}
+                          onChange={(e) => handleChange('giftCardExpirationDays', parseInt(e.target.value) || 365)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          min={30}
+                          max={3650}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Minimum Value ($)
+                        </label>
+                        <input
+                          type="number"
+                          value={settings.giftCardMinValue}
+                          onChange={(e) => handleChange('giftCardMinValue', parseInt(e.target.value) || 25)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          min={1}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Maximum Value ($)
+                        </label>
+                        <input
+                          type="number"
+                          value={settings.giftCardMaxValue}
+                          onChange={(e) => handleChange('giftCardMaxValue', parseInt(e.target.value) || 500)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          min={1}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Create Gift Card Form */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
+                      <Plus className="h-4 w-4" />
+                      Create Gift Card
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Value ($) *
+                        </label>
+                        <input
+                          type="number"
+                          id="new-gc-value"
+                          defaultValue={100}
+                          min={settings.giftCardMinValue}
+                          max={settings.giftCardMaxValue}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Recipient Email
+                        </label>
+                        <input
+                          type="email"
+                          id="new-gc-email"
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          placeholder="Optional"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Recipient Name
+                        </label>
+                        <input
+                          type="text"
+                          id="new-gc-name"
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                          placeholder="Optional"
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <button
+                          onClick={() => {
+                            const valueEl = document.getElementById('new-gc-value') as HTMLInputElement;
+                            const emailEl = document.getElementById('new-gc-email') as HTMLInputElement;
+                            const nameEl = document.getElementById('new-gc-name') as HTMLInputElement;
+
+                            const value = parseInt(valueEl?.value || '100');
+                            if (value < settings.giftCardMinValue || value > settings.giftCardMaxValue) {
+                              toast.error(`Value must be between $${settings.giftCardMinValue} and $${settings.giftCardMaxValue}`);
+                              return;
+                            }
+
+                            // Generate unique code
+                            const code = `${settings.giftCardCodePrefix}${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+                            const expiresAt = new Date();
+                            expiresAt.setDate(expiresAt.getDate() + settings.giftCardExpirationDays);
+
+                            const newCard = {
+                              id: `gc-${Date.now()}`,
+                              code,
+                              initialValue: value,
+                              currentBalance: value,
+                              currency: 'USD',
+                              status: 'active' as const,
+                              createdAt: new Date().toISOString(),
+                              expiresAt: expiresAt.toISOString(),
+                              recipientEmail: emailEl?.value || undefined,
+                              recipientName: nameEl?.value || undefined,
+                              redemptions: [],
+                            };
+
+                            setSettings(prev => ({
+                              ...prev,
+                              giftCards: [...prev.giftCards, newCard],
+                            }));
+
+                            // Clear form
+                            if (valueEl) valueEl.value = '100';
+                            if (emailEl) emailEl.value = '';
+                            if (nameEl) nameEl.value = '';
+
+                            toast.success(`Gift card created: ${code}`);
+                          }}
+                          className="w-full rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#06251c]/90 flex items-center justify-center gap-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Create Gift Card
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Gift Cards List */}
+                  <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                      Gift Cards ({settings.giftCards.length})
+                    </h3>
+
+                    {settings.giftCards.length === 0 ? (
+                      <div className="text-center py-8">
+                        <CreditCard className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-500 dark:text-gray-400">No gift cards created yet</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 max-h-96 overflow-y-auto">
+                        {settings.giftCards.map((card) => (
+                          <div
+                            key={card.id}
+                            className="flex items-center justify-between p-3 rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900"
+                          >
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="font-mono text-sm font-medium text-gray-900 dark:text-gray-100">
+                                  {card.code}
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(card.code);
+                                    toast.success('Code copied to clipboard');
+                                  }}
+                                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                </button>
+                                <span className={`text-xs px-2 py-0.5 rounded-full ${
+                                  card.status === 'active' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
+                                  card.status === 'redeemed' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' :
+                                  card.status === 'expired' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' :
+                                  'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
+                                }`}>
+                                  {card.status}
+                                </span>
+                              </div>
+                              <div className="text-sm text-gray-600 dark:text-gray-400">
+                                <span className="font-medium text-gray-900 dark:text-gray-200">
+                                  ${card.currentBalance.toFixed(2)}
+                                </span>
+                                {card.currentBalance !== card.initialValue && (
+                                  <span className="text-gray-400"> / ${card.initialValue.toFixed(2)}</span>
+                                )}
+                                {card.recipientName && (
+                                  <span className="ml-2">• For: {card.recipientName}</span>
+                                )}
+                                {card.expiresAt && (
+                                  <span className="ml-2">
+                                    • Expires: {new Date(card.expiresAt).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                              {card.redemptions.length > 0 && (
+                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                  {card.redemptions.length} redemption(s)
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {card.status === 'active' && (
+                                <button
+                                  onClick={() => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      giftCards: prev.giftCards.map(c =>
+                                        c.id === card.id ? { ...c, status: 'disabled' as const } : c
+                                      ),
+                                    }));
+                                    toast.success('Gift card disabled');
+                                  }}
+                                  className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                                >
+                                  Disable
+                                </button>
+                              )}
+                              {card.status === 'disabled' && (
+                                <button
+                                  onClick={() => {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      giftCards: prev.giftCards.map(c =>
+                                        c.id === card.id ? { ...c, status: 'active' as const } : c
+                                      ),
+                                    }));
+                                    toast.success('Gift card re-enabled');
+                                  }}
+                                  className="text-xs text-green-600 hover:text-green-700 dark:text-green-400"
+                                >
+                                  Enable
+                                </button>
+                              )}
+                              <button
+                                onClick={() => {
+                                  if (confirm('Are you sure you want to delete this gift card? This cannot be undone.')) {
+                                    setSettings(prev => ({
+                                      ...prev,
+                                      giftCards: prev.giftCards.filter(c => c.id !== card.id),
+                                    }));
+                                    toast.success('Gift card deleted');
+                                  }
+                                }}
+                                className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Info Box */}
+                  <div className="rounded-lg bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 p-4">
+                    <div className="flex gap-3">
+                      <Info className="h-5 w-5 text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5" />
+                      <div className="text-sm text-purple-800 dark:text-purple-300">
+                        <p className="font-medium mb-1">Gift Card Features</p>
+                        <ul className="space-y-1 text-purple-700 dark:text-purple-400">
+                          <li>• <strong>Unique Codes:</strong> Auto-generated codes with your custom prefix</li>
+                          <li>• <strong>Partial Redemption:</strong> Guests can use gift cards across multiple bookings</li>
+                          <li>• <strong>Balance Tracking:</strong> Remaining balance shown to guests during checkout</li>
+                          <li>• <strong>Expiration:</strong> Cards expire after the configured number of days</li>
+                          <li>• <strong>Email Delivery:</strong> Optional - send gift card code to recipient via email</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

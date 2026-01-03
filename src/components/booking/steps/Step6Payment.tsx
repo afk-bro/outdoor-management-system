@@ -1,13 +1,98 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, X as XIcon } from 'lucide-react';
+import { CreditCard, Lock, AlertCircle, Check, Loader2, Info, Calendar, Tag, Gift, X as XIcon } from 'lucide-react';
 import { OrganizationConfig } from '@/lib/data/mock-organizations';
 import { BookingState } from '../BookingWizard';
 import { mockResourceTypes } from './Step2ResourceType';
 import { mockResources } from './Step3ResourceSelect';
 import { mockExtras } from './Step4Extras';
 import { validatePromoCode, applyPromoCode, PromoCode } from '@/lib/data/promo-codes-store';
+
+// Gift card type and helper functions
+interface GiftCard {
+  id: string;
+  code: string;
+  initialValue: number;
+  currentBalance: number;
+  currency: string;
+  status: 'active' | 'redeemed' | 'expired' | 'disabled';
+  createdAt: string;
+  expiresAt?: string;
+  recipientEmail?: string;
+  recipientName?: string;
+  redemptions: Array<{
+    id: string;
+    amount: number;
+    bookingId: string;
+    bookingConfirmation: string;
+    redeemedAt: string;
+  }>;
+}
+
+function getGiftCardsFromSettings(): GiftCard[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return parsed.giftCards || [];
+    }
+  } catch {
+    // Ignore errors
+  }
+  return [];
+}
+
+function isGiftCardsEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      return parsed.giftCardsEnabled ?? false;
+    }
+  } catch {
+    // Ignore errors
+  }
+  return false;
+}
+
+export function updateGiftCardBalance(cardId: string, amount: number, bookingId: string, bookingConfirmation: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const stored = localStorage.getItem('oms_org_settings');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      const giftCards = parsed.giftCards || [];
+      const updatedCards = giftCards.map((card: GiftCard) => {
+        if (card.id === cardId) {
+          const newBalance = card.currentBalance - amount;
+          return {
+            ...card,
+            currentBalance: newBalance,
+            status: newBalance <= 0 ? 'redeemed' : card.status,
+            redemptions: [
+              ...card.redemptions,
+              {
+                id: `redemption-${Date.now()}`,
+                amount,
+                bookingId,
+                bookingConfirmation,
+                redeemedAt: new Date().toISOString(),
+              },
+            ],
+          };
+        }
+        return card;
+      });
+      parsed.giftCards = updatedCards;
+      localStorage.setItem('oms_org_settings', JSON.stringify(parsed));
+    }
+  } catch {
+    // Ignore errors
+  }
+}
 
 // Helper to get deposit settings from localStorage
 function getDepositSettings() {
@@ -69,9 +154,20 @@ export function Step6Payment({
   const [promoError, setPromoError] = useState('');
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
 
-  // Load deposit settings on mount
+  // Gift card state
+  const [giftCardInput, setGiftCardInput] = useState('');
+  const [appliedGiftCard, setAppliedGiftCard] = useState<{
+    card: GiftCard;
+    amountToUse: number;
+  } | null>(null);
+  const [giftCardError, setGiftCardError] = useState('');
+  const [isApplyingGiftCard, setIsApplyingGiftCard] = useState(false);
+  const [giftCardsEnabled, setGiftCardsEnabled] = useState(false);
+
+  // Load deposit settings and gift card settings on mount
   useEffect(() => {
     setDepositSettings(getDepositSettings());
+    setGiftCardsEnabled(isGiftCardsEnabled());
   }, []);
 
   // Get selected resource type
@@ -110,12 +206,16 @@ export function Step6Payment({
   const discountedSubtotal = subtotal - discount;
   const taxRate = 0.08; // 8% tax
   const taxes = discountedSubtotal * taxRate;
-  const total = discountedSubtotal + taxes;
+  const totalBeforeGiftCard = discountedSubtotal + taxes;
+
+  // Apply gift card credit
+  const giftCardCredit = appliedGiftCard?.amountToUse || 0;
+  const total = Math.max(0, totalBeforeGiftCard - giftCardCredit);
 
   // Calculate deposit amount
   const { requireDeposit, depositType, depositPercent, depositFixedAmount, balanceDueDays } = depositSettings;
   let depositAmount = total; // Default to full amount if no deposit
-  if (requireDeposit) {
+  if (requireDeposit && total > 0) {
     if (depositType === 'percent') {
       depositAmount = total * (depositPercent / 100);
     } else {
@@ -248,6 +348,60 @@ export function Step6Payment({
   const handleRemovePromoCode = () => {
     setAppliedPromo(null);
     setPromoError('');
+  };
+
+  // Handle applying gift card
+  const handleApplyGiftCard = async () => {
+    if (!giftCardInput.trim()) {
+      setGiftCardError('Please enter a gift card code');
+      return;
+    }
+
+    setIsApplyingGiftCard(true);
+    setGiftCardError('');
+
+    // Simulate a brief delay for UX
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const giftCards = getGiftCardsFromSettings();
+    const card = giftCards.find(c => c.code.toUpperCase() === giftCardInput.trim().toUpperCase());
+
+    setIsApplyingGiftCard(false);
+
+    if (!card) {
+      setGiftCardError('Gift card not found');
+      return;
+    }
+
+    if (card.status !== 'active') {
+      setGiftCardError(`Gift card is ${card.status}`);
+      return;
+    }
+
+    if (card.currentBalance <= 0) {
+      setGiftCardError('Gift card has no remaining balance');
+      return;
+    }
+
+    if (card.expiresAt && new Date(card.expiresAt) < new Date()) {
+      setGiftCardError('Gift card has expired');
+      return;
+    }
+
+    // Calculate how much to apply (max is the remaining total after promo discount)
+    const amountToUse = Math.min(card.currentBalance, totalBeforeGiftCard);
+
+    setAppliedGiftCard({
+      card,
+      amountToUse,
+    });
+    setGiftCardInput('');
+  };
+
+  // Handle removing gift card
+  const handleRemoveGiftCard = () => {
+    setAppliedGiftCard(null);
+    setGiftCardError('');
   };
 
   // Handle payment submission
@@ -403,6 +557,88 @@ export function Step6Payment({
               Try: <span className="font-mono">WELCOME10</span> for 10% off
             </p>
           </div>
+
+          {/* Gift Card Section */}
+          {giftCardsEnabled && (
+            <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Gift className="h-4 w-4 text-gray-500" />
+                <span className="text-sm font-medium text-gray-700">Have a gift card?</span>
+              </div>
+
+              {appliedGiftCard ? (
+                <div className="flex items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3">
+                  <div className="flex items-center gap-2">
+                    <Check className="h-5 w-5 text-purple-600" />
+                    <div>
+                      <span className="font-medium text-purple-800">{appliedGiftCard.card.code}</span>
+                      <span className="ml-2 text-sm text-purple-600">
+                        -${appliedGiftCard.amountToUse.toFixed(2)} applied
+                      </span>
+                      {appliedGiftCard.card.currentBalance > appliedGiftCard.amountToUse && (
+                        <span className="ml-2 text-xs text-purple-500">
+                          (${(appliedGiftCard.card.currentBalance - appliedGiftCard.amountToUse).toFixed(2)} remaining)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveGiftCard}
+                    className="rounded-full p-1 text-purple-600 hover:bg-purple-100 transition-colors"
+                    aria-label="Remove gift card"
+                  >
+                    <XIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={giftCardInput}
+                      onChange={(e) => {
+                        setGiftCardInput(e.target.value.toUpperCase());
+                        setGiftCardError('');
+                      }}
+                      placeholder="Enter gift card code"
+                      className={`block w-full rounded-lg border py-2.5 px-3 text-sm uppercase shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                        giftCardError
+                          ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                          : 'border-gray-300 focus:border-[var(--org-primary)] focus:ring-[var(--org-primary)]/20'
+                      }`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleApplyGiftCard();
+                        }
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleApplyGiftCard}
+                    disabled={isApplyingGiftCard || !giftCardInput.trim()}
+                    className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{ backgroundColor: config.primaryColor }}
+                  >
+                    {isApplyingGiftCard ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      'Apply'
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {giftCardError && (
+                <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4" />
+                  {giftCardError}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Payment Error */}
           {(paymentError || errors.payment) && (
@@ -685,6 +921,19 @@ export function Step6Payment({
                 <span className="text-gray-600">Taxes & fees (8%)</span>
                 <span className="text-gray-900">${taxes.toFixed(2)}</span>
               </div>
+
+              {/* Gift Card Credit */}
+              {appliedGiftCard && (
+                <div className="flex justify-between items-center">
+                  <span className="text-purple-600 flex items-center gap-1">
+                    <Gift className="h-3 w-3" />
+                    Gift Card
+                  </span>
+                  <span className="text-purple-600 font-medium">
+                    -${appliedGiftCard.amountToUse.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
               {/* Total */}
               <div className="flex justify-between border-t border-gray-200 pt-3">

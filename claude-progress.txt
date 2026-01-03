@@ -6801,3 +6801,73 @@ In-app messaging and communication thread per booking
 - feature_list.json (marked test #115 as passing)
 
 ### Current Status: 113/175 tests passing (~65%)
+
+---
+
+## Session 28 (continued): Test #116 - Gift Cards System
+
+### Test Description:
+Gift cards and credit system for bookings
+
+### Implementation Summary:
+
+#### 1. Gift Cards Settings Tab
+- Added "Gift Cards" tab to Settings page
+- Master toggle to enable/disable gift cards system
+- Configurable settings:
+  - Code prefix (default: GC-)
+  - Expiration days (default: 365)
+  - Minimum value ($25)
+  - Maximum value ($500)
+
+#### 2. Gift Card Creation
+- Create Gift Card form with:
+  - Value input (validated against min/max)
+  - Optional recipient email
+  - Optional recipient name
+- Auto-generated unique codes (prefix + timestamp + random)
+- Expiration date calculated automatically
+- Toast notification with generated code
+
+#### 3. Gift Cards Management
+- Gift Cards list with:
+  - Code display with copy button
+  - Status badge (active/redeemed/expired/disabled)
+  - Current balance / initial value
+  - Recipient name if provided
+  - Expiration date
+  - Redemption count
+- Enable/Disable toggle
+- Delete button with confirmation
+- Max height with scroll for long lists
+
+#### 4. Gift Card Redemption in Booking Wizard
+- Gift card section in Step6Payment (after promo code)
+- Only shows when gift cards are enabled
+- Code input with Enter key support
+- Validation checks:
+  - Card existence
+  - Active status
+  - Remaining balance > 0
+  - Not expired
+- Applied gift card shows:
+  - Code
+  - Amount applied
+  - Remaining balance after use (if partial)
+- Remove gift card button
+- Gift card credit displayed in Order Summary
+- Total adjusted to reflect gift card credit
+- Handles $0 due (fully covered by gift card)
+
+#### 5. Helper Functions
+- GiftCard interface for type safety
+- getGiftCardsFromSettings() - reads from localStorage
+- isGiftCardsEnabled() - checks enabled status
+- updateGiftCardBalance() - updates card after redemption (exported for external use)
+
+### Files Modified:
+- src/app/admin/settings/page.tsx (gift cards tab + settings)
+- src/components/booking/steps/Step6Payment.tsx (gift card redemption)
+- feature_list.json (marked test #116 as passing)
+
+### Current Status: 114/175 tests passing (~65%)
