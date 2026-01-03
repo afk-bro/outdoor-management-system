@@ -170,6 +170,15 @@ const reportTypes = [
     icon: Gift,
     color: '#a855f7',
   },
+  {
+    id: 'no-show',
+    name: 'No-Show Analysis',
+    description: 'Track and analyze booking no-shows by segment, source, and lead time',
+    icon: XOctagon,
+    color: '#dc2626',
+    isLink: true,
+    href: '/admin/reports/no-show',
+  },
 ];
 
 // Mock occupancy data for current year

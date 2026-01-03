@@ -2925,7 +2925,7 @@
       "Step 9: Identify patterns (e.g., high no-show day-of bookings)",
       "Step 10: Revenue impact calculation from no-shows"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
