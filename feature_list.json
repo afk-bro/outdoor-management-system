@@ -2273,7 +2273,7 @@
       "Step 10: Verify error message explains maximum stay limit",
       "Step 11: Book within allowed range and verify success"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

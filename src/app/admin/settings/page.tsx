@@ -93,6 +93,7 @@ const tabs = [
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
   { id: 'booking-sources', name: 'Booking Sources', icon: Target, isLink: true, href: '/admin/settings/booking-sources' },
+  { id: 'booking-rules', name: 'Booking Rules', icon: Clock, isLink: true, href: '/admin/settings/booking-rules' },
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
   { id: 'reviews', name: 'Reviews', icon: Star },
   { id: 'privacy', name: 'Privacy', icon: Shield },

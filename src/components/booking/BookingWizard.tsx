@@ -16,6 +16,7 @@ import { Step6Payment } from './steps/Step6Payment';
 import { Step7Confirmation } from './steps/Step7Confirmation';
 import { createGuestAccount, addGuestBooking, setGuestSession, getGuestByEmail } from '@/lib/data/guest-accounts-store';
 import { getSourceFromUTM } from '@/lib/data/booking-sources-store';
+import { validateStayDuration } from '@/lib/data/booking-rules-store';
 
 // Session storage key for wizard state
 const WIZARD_STATE_KEY = 'booking_wizard_state';
@@ -275,6 +276,17 @@ export function BookingWizard({ config, slug }: BookingWizardProps) {
         const checkOut = new Date(bookingState.checkOutDate);
         if (checkOut <= checkIn) {
           newErrors.checkOutDate = `${effectiveConfig.labels.checkOutLabel} must be after ${effectiveConfig.labels.checkInLabel.toLowerCase()}`;
+        } else {
+          // Validate stay duration against booking rules
+          const stayValidation = validateStayDuration(
+            slug,
+            new Date(bookingState.checkInDate + 'T00:00:00'),
+            new Date(bookingState.checkOutDate + 'T00:00:00'),
+            bookingState.resourceTypeId || undefined
+          );
+          if (!stayValidation.valid && stayValidation.error) {
+            newErrors.checkOutDate = stayValidation.error;
+          }
         }
       }
       if (bookingState.adults < 1) {
