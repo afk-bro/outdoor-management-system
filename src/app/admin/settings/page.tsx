@@ -117,6 +117,29 @@ const initialSettings = {
   depositFixedAmount: 100,
   balanceDueDays: 7,
 
+  // Early Check-in / Late Checkout
+  earlyCheckInEnabled: true,
+  earlyCheckInFee: 25,
+  earlyCheckInMinHours: 2,
+  lateCheckoutEnabled: true,
+  lateCheckoutFee: 30,
+  lateCheckoutMaxHours: 4,
+  flexTimeRequiresApproval: true,
+  flexTimeRequests: [] as Array<{
+    id: string;
+    bookingId: string;
+    confirmationNumber: string;
+    guestName: string;
+    guestEmail: string;
+    type: 'early-check-in' | 'late-checkout';
+    requestedTime: string;
+    fee: number;
+    status: 'pending' | 'approved' | 'rejected';
+    requestDate: string;
+    processedDate?: string;
+    processedBy?: string;
+  }>,
+
   // Labels
   resourceSingular: 'Site',
   resourcePlural: 'Sites',
@@ -1188,6 +1211,160 @@ export default function SettingsPage() {
                       />
                     </button>
                   </div>
+                </div>
+              </div>
+
+              {/* Early Check-in / Late Checkout Section */}
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 mt-6">
+                <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-blue-500" />
+                  Flexible Check-in/Checkout
+                </h3>
+
+                <div className="space-y-4">
+                  {/* Early Check-in */}
+                  <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
+                    <div>
+                      <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Allow Early Check-in Requests</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        Let guests request to check in earlier than standard time
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.earlyCheckInEnabled}
+                      onClick={() => handleChange('earlyCheckInEnabled', !settings.earlyCheckInEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.earlyCheckInEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.earlyCheckInEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.earlyCheckInEnabled && (
+                    <div className="grid gap-4 sm:grid-cols-2 pl-4 border-l-2 border-blue-200 dark:border-blue-800">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Early Check-in Fee ($)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="5"
+                          value={settings.earlyCheckInFee}
+                          onChange={(e) => handleChange('earlyCheckInFee', parseInt(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Minimum Hours Early
+                        </label>
+                        <select
+                          value={settings.earlyCheckInMinHours}
+                          onChange={(e) => handleChange('earlyCheckInMinHours', parseInt(e.target.value))}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        >
+                          <option value={1}>1 hour</option>
+                          <option value={2}>2 hours</option>
+                          <option value={3}>3 hours</option>
+                          <option value={4}>4 hours</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Late Checkout */}
+                  <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
+                    <div>
+                      <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Allow Late Checkout Requests</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">
+                        Let guests request to check out later than standard time
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.lateCheckoutEnabled}
+                      onClick={() => handleChange('lateCheckoutEnabled', !settings.lateCheckoutEnabled)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.lateCheckoutEnabled ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.lateCheckoutEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.lateCheckoutEnabled && (
+                    <div className="grid gap-4 sm:grid-cols-2 pl-4 border-l-2 border-blue-200 dark:border-blue-800">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Late Checkout Fee ($)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="5"
+                          value={settings.lateCheckoutFee}
+                          onChange={(e) => handleChange('lateCheckoutFee', parseInt(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                          Maximum Hours Late
+                        </label>
+                        <select
+                          value={settings.lateCheckoutMaxHours}
+                          onChange={(e) => handleChange('lateCheckoutMaxHours', parseInt(e.target.value))}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-white px-3 py-2 focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c]"
+                        >
+                          <option value={1}>1 hour</option>
+                          <option value={2}>2 hours</option>
+                          <option value={3}>3 hours</option>
+                          <option value={4}>4 hours</option>
+                          <option value={6}>6 hours</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Approval Requirement */}
+                  {(settings.earlyCheckInEnabled || settings.lateCheckoutEnabled) && (
+                    <div className="flex items-center justify-between pt-2">
+                      <div>
+                        <div className="text-sm font-medium text-gray-700 dark:text-gray-200">Require Admin Approval</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                          Requests need to be approved before taking effect
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.flexTimeRequiresApproval}
+                        onClick={() => handleChange('flexTimeRequiresApproval', !settings.flexTimeRequiresApproval)}
+                        className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                          settings.flexTimeRequiresApproval ? 'bg-[#06251c]' : 'bg-gray-200 dark:bg-gray-600'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.flexTimeRequiresApproval ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

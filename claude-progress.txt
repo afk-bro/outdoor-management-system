@@ -6396,3 +6396,35 @@ Completed 3 features in this session:
 - src/app/org/[slug]/guest/dashboard/page.tsx
 
 ### Current Status: 107/175 tests passing (~61%)
+
+---
+
+## Session 26 (continued): Late Checkout/Early Check-in - Partial
+
+### Started Work on Test #110: Late checkout and early check-in pricing
+
+#### 1. Added Settings to initialSettings object
+- earlyCheckInEnabled: boolean
+- earlyCheckInFee: number ($25 default)
+- earlyCheckInMinHours: number (2 hours default)
+- lateCheckoutEnabled: boolean
+- lateCheckoutFee: number ($30 default)
+- lateCheckoutMaxHours: number (4 hours default)
+- flexTimeRequiresApproval: boolean
+- flexTimeRequests: array for tracking requests
+
+#### 2. Added UI in Settings > Booking Tab
+- Flexible Check-in/Checkout section
+- Toggle for Early Check-in with fee and hours config
+- Toggle for Late Checkout with fee and hours config
+- Admin approval requirement toggle
+
+### Remaining Work for Test #110:
+1. Add request buttons in guest portal booking view
+2. Create admin approval workflow page
+3. Add fee to booking when approved
+4. Send notification to guest on approval
+5. Test and verify end-to-end
+
+### Files Modified:
+- src/app/admin/settings/page.tsx (settings + UI)
