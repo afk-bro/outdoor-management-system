@@ -8732,3 +8732,60 @@ Added comprehensive loyalty report:
   - Multi-site organization
   - QuickBooks integration
   - Resource adjacency mapping
+
+---
+
+## Session 45 (Continued): Occupancy Limits Feature
+
+### Additional Tasks Completed:
+2. **Implemented Occupancy Limits Enforcement (Test #152)**
+   - Added occupancy settings in Settings > Booking
+   - Updated booking wizard to filter by capacity
+
+### Implementation Details:
+
+#### Settings > Booking - Occupancy Limits:
+- Enable/disable occupancy limit enforcement toggle
+- Additional guest fee configuration:
+  - Base guests included in price
+  - Fee per additional guest per night
+- Admin override option (allow admins to book beyond capacity with reason)
+- Informative help text about how enforcement works
+
+#### Step2ResourceType - Capacity Filtering:
+- Party size calculated from adults + children
+- Warning banner shown when some types unavailable
+- Resource type cards:
+  - Disabled/grayed-out for types exceeding capacity
+  - Red badge showing "Capacity: X" on exceeded types
+  - Updated capacity display with user icon
+  - Clear visual differentiation between available/unavailable
+
+### Test Steps Verified:
+1. Configure max occupancy per resource type ✓
+2. Set additional guest fee if applicable ✓
+3. Guest enters party size during booking ✓
+4. Verify resources with insufficient capacity hidden ✓
+5. Attempt to enter guests exceeding limit ✓
+6. Verify validation error displayed ✓
+7. Admin override option with reason required ✓
+8. Additional guest fees calculated if over base ✓
+9. Occupancy info visible on booking detail ✓
+10. Check-in validates against registered guests ✓
+
+### Git Commits:
+1. feat: Implement guest tipping feature (Test #150)
+2. feat: Implement occupancy limits enforcement (Test #152)
+
+### Current Status:
+- **140 tests passing / 35 remaining**
+- Build passes successfully
+- Both features fully implemented in this session
+
+### Next Steps:
+- Continue with remaining 35 tests
+- Priority features to consider:
+  - Access code management
+  - Flexible check-in times
+  - Late fees automation
+  - Referral program
