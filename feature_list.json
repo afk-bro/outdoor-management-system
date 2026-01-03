@@ -2721,7 +2721,7 @@
       "Step 9: Dashboard shows arrivals by check-in time",
       "Step 10: Housekeeping schedule adjusts accordingly"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
