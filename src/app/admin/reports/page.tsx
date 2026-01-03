@@ -67,7 +67,13 @@ import {
   formatPoints,
   pointsToDollars,
 } from '@/lib/data/loyalty-program-store';
-import { Award } from 'lucide-react';
+import {
+  getReferralSettings,
+  getReferralStats,
+  getReferralsForOrg,
+  getCodesForOrg,
+} from '@/lib/data/referral-store';
+import { Award, Gift } from 'lucide-react';
 
 // Report types
 const reportTypes = [
@@ -156,6 +162,13 @@ const reportTypes = [
     description: 'Track member engagement, points earned/redeemed, and tier distribution',
     icon: Award,
     color: '#f59e0b',
+  },
+  {
+    id: 'referral-program',
+    name: 'Referral Program',
+    description: 'Track referral performance, top referrers, and credits awarded',
+    icon: Gift,
+    color: '#a855f7',
   },
 ];
 
@@ -1912,6 +1925,11 @@ export default function ReportsPage() {
   // Loyalty Program Report View
   if (selectedReport === 'loyalty-program') {
     return <LoyaltyProgramReportView onBack={handleBack} handleExport={handleExport} />;
+  }
+
+  // Referral Program Report View
+  if (selectedReport === 'referral-program') {
+    return <ReferralProgramReportView onBack={handleBack} handleExport={handleExport} />;
   }
 
   return null;
@@ -3982,6 +4000,386 @@ function LoyaltyProgramReportView({
               Track your loyalty program performance with member engagement metrics, points activity,
               and tier distribution. The outstanding liability represents the potential cost if all
               unredeemed points were redeemed, helping you forecast future discount obligations.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Referral Program Report Component
+function ReferralProgramReportView({
+  onBack,
+  handleExport,
+}: {
+  onBack: () => void;
+  handleExport: (format: 'csv' | 'pdf') => void;
+}) {
+  const currentOrg = useCurrentOrganization();
+  const settings = getReferralSettings(currentOrg.id);
+  const stats = getReferralStats(currentOrg.id);
+  const referrals = getReferralsForOrg(currentOrg.id);
+  const codes = getCodesForOrg(currentOrg.id);
+
+  // Get active referral codes count
+  const activeCodes = codes.filter((c) => c.isActive).length;
+
+  // Group referrals by status
+  const completedReferrals = referrals.filter((r) => r.status === 'qualified' || r.status === 'rewarded');
+  const pendingReferrals = referrals.filter((r) => r.status === 'pending');
+
+  // Calculate referrer leaderboard
+  const referrerStats = new Map<string, { email: string; count: number; credited: number }>();
+  referrals.forEach((r) => {
+    const existing = referrerStats.get(r.referrerEmail) || {
+      email: r.referrerEmail,
+      count: 0,
+      credited: 0,
+    };
+    existing.count++;
+    if (r.status === 'qualified' || r.status === 'rewarded') {
+      existing.credited++;
+    }
+    referrerStats.set(r.referrerEmail, existing);
+  });
+  const topReferrers = Array.from(referrerStats.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <button
+            onClick={onBack}
+            className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+          >
+            ← Back to Reports
+          </button>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Referral Program Report
+          </h1>
+          <p className="mt-1 text-gray-600">
+            Track referral performance, top referrers, and credits awarded
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => handleExport('csv')}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            onClick={() => handleExport('pdf')}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white hover:bg-[#0a3d2e]"
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Program Status */}
+      {!settings.enabled && (
+        <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 p-4">
+          <div className="flex gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-amber-800">Referral Program Disabled</p>
+              <p className="text-sm text-amber-700 mt-1">
+                The referral program is currently disabled. Enable it in Settings to start
+                tracking referrals and rewarding guests.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Summary Stats */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
+              <Gift className="h-5 w-5 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Referrals</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.totalReferrals}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">
+            {activeCodes} active referral codes
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <CheckCircle className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Completed</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.completedReferrals}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">
+            {stats.conversionRate.toFixed(1)}% conversion rate
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
+              <DollarSign className="h-5 w-5 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Credits Awarded</p>
+              <p className="text-2xl font-bold text-gray-900">${stats.totalCreditsAwarded.toFixed(0)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">
+            ${stats.pendingCredits.toFixed(0)} pending
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <TrendingUp className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Revenue Generated</p>
+              <p className="text-2xl font-bold text-gray-900">${stats.revenueFromReferrals.toFixed(0)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">From referred bookings</p>
+        </div>
+      </div>
+
+      {/* Top Referrers & Program Stats */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Top Referrers</h3>
+          {topReferrers.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              <Users className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+              <p>No referrals yet.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {topReferrers.map((referrer, index) => (
+                <div
+                  key={referrer.email}
+                  className="flex items-center justify-between rounded-lg bg-gray-50 p-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-100 text-purple-700 font-bold text-sm">
+                      {index + 1}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">{referrer.email}</p>
+                      <p className="text-xs text-gray-500">
+                        {referrer.credited} credited / {referrer.count} total
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-purple-600">{referrer.count}</p>
+                    <p className="text-xs text-gray-500">referrals</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Program Settings</h3>
+          <div className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Referrer Reward:</span>
+              <span className="font-medium text-gray-900">
+                {settings.referrerReward.type === 'fixed'
+                  ? `$${settings.referrerReward.value}`
+                  : settings.referrerReward.type === 'percent'
+                  ? `${settings.referrerReward.value}%`
+                  : `${settings.referrerReward.value} pts`}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Referee Discount:</span>
+              <span className="font-medium text-gray-900">
+                {settings.refereeReward.type === 'fixed'
+                  ? `$${settings.refereeReward.value}`
+                  : `${settings.refereeReward.value}%`}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Min Booking Value:</span>
+              <span className="font-medium text-gray-900">${settings.minimumBookingAmount}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Code Expiration:</span>
+              <span className="font-medium text-gray-900">
+                {settings.expirationDays && settings.expirationDays > 0
+                  ? `${settings.expirationDays} days`
+                  : 'Never'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Max Referrals:</span>
+              <span className="font-medium text-gray-900">
+                {settings.maxReferralsPerGuest && settings.maxReferralsPerGuest > 0
+                  ? `${settings.maxReferralsPerGuest}/guest`
+                  : 'Unlimited'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Referrals */}
+      <div className="mt-6 rounded-xl border border-gray-200 bg-white p-6">
+        <h3 className="font-medium text-gray-900 mb-4">Recent Referrals</h3>
+        {referrals.length === 0 ? (
+          <div className="text-center py-8 text-gray-500">
+            <Gift className="mx-auto h-12 w-12 text-gray-300 mb-3" />
+            <p>No referrals yet.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-200">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Date</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Referrer</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Referee</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Status</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">Credit</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {referrals.slice(0, 10).map((referral) => (
+                  <tr key={referral.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm text-gray-500">
+                      {new Date(referral.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{referral.referrerEmail}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{referral.refereeEmail}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                          referral.status === 'rewarded'
+                            ? 'bg-green-100 text-green-700'
+                            : referral.status === 'qualified'
+                            ? 'bg-blue-100 text-blue-700'
+                            : referral.status === 'pending'
+                            ? 'bg-amber-100 text-amber-700'
+                            : referral.status === 'expired'
+                            ? 'bg-gray-100 text-gray-700'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
+                        {referral.status.charAt(0).toUpperCase() + referral.status.slice(1)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-right">
+                      {referral.status === 'rewarded' && referral.referrerRewardAmount ? (
+                        <span className="font-medium text-green-600">
+                          +${referral.referrerRewardAmount.toFixed(0)}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Pending vs Completed Summary */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">Referral Funnel</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-lg bg-amber-50 p-4 text-center">
+              <p className="text-2xl font-bold text-amber-700">{pendingReferrals.length}</p>
+              <p className="text-sm text-amber-600">Pending/Booked</p>
+            </div>
+            <div className="rounded-lg bg-green-50 p-4 text-center">
+              <p className="text-2xl font-bold text-green-700">{completedReferrals.length}</p>
+              <p className="text-sm text-green-600">Completed</p>
+            </div>
+          </div>
+          {referrals.length > 0 && (
+            <div className="mt-4">
+              <div className="h-4 bg-gray-100 rounded-full overflow-hidden flex">
+                <div
+                  className="bg-green-500 h-full"
+                  style={{
+                    width: `${(completedReferrals.length / referrals.length) * 100}%`,
+                  }}
+                />
+                <div
+                  className="bg-amber-500 h-full"
+                  style={{
+                    width: `${(pendingReferrals.length / referrals.length) * 100}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-6">
+          <h3 className="font-medium text-gray-900 mb-4">ROI Summary</h3>
+          <div className="space-y-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Total Credits Given:</span>
+              <span className="font-medium text-red-600">
+                -${stats.totalCreditsAwarded.toFixed(0)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Revenue from Referrals:</span>
+              <span className="font-medium text-green-600">
+                +${stats.revenueFromReferrals.toFixed(0)}
+              </span>
+            </div>
+            <div className="border-t border-gray-200 pt-3 flex justify-between">
+              <span className="text-gray-700 font-medium">Net Benefit:</span>
+              <span
+                className={`font-bold ${
+                  stats.revenueFromReferrals - stats.totalCreditsAwarded >= 0
+                    ? 'text-green-600'
+                    : 'text-red-600'
+                }`}
+              >
+                ${(stats.revenueFromReferrals - stats.totalCreditsAwarded).toFixed(0)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Info Box */}
+      <div className="mt-6 rounded-lg bg-purple-50 border border-purple-200 p-4">
+        <div className="flex gap-3">
+          <Gift className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-purple-800">About This Report</p>
+            <p className="text-sm text-purple-700 mt-1">
+              Track your referral program performance with metrics on referral activity,
+              top referrers, and credits awarded. The ROI summary shows the net benefit
+              of your referral program by comparing revenue generated from referred
+              bookings against credits given to referrers.
             </p>
           </div>
         </div>

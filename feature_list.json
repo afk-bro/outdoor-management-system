@@ -2481,7 +2481,7 @@
       "Step 9: Credit appears in guest account for future bookings",
       "Step 10: Run referral tracking report"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

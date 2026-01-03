@@ -92,6 +92,16 @@ import {
   type BonusPromotion,
   type LoyaltyTier,
 } from '@/lib/data/loyalty-program-store';
+import {
+  getReferralSettings,
+  saveReferralSettings,
+  getReferralStats,
+  getCodesForOrg,
+  createReferralCode,
+  type ReferralProgramSettings,
+  type ReferralReward,
+  formatReferralReward,
+} from '@/lib/data/referral-store';
 
 // Settings tabs
 const tabs = [
@@ -127,6 +137,7 @@ const tabs = [
   { id: 'users', name: 'Users', icon: Users, isLink: true, href: '/admin/settings/users' },
   { id: 'gift-cards', name: 'Gift Cards', icon: CreditCard },
   { id: 'loyalty', name: 'Loyalty Program', icon: Gift },
+  { id: 'referral', name: 'Referral Program', icon: Users },
   { id: 'seasons', name: 'Seasons', icon: Sun },
 ];
 
@@ -2243,6 +2254,11 @@ export default function SettingsPage() {
           {/* Loyalty Program Tab */}
           {activeTab === 'loyalty' && (
             <LoyaltyProgramTab />
+          )}
+
+          {/* Referral Program Tab */}
+          {activeTab === 'referral' && (
+            <ReferralProgramTab />
           )}
 
           {/* Labels Tab */}
@@ -11401,6 +11417,519 @@ function TierModal({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Referral Program Settings Tab Component
+function ReferralProgramTab() {
+  const [referralSettings, setReferralSettings] = useState<ReferralProgramSettings | null>(null);
+  const [stats, setStats] = useState<ReturnType<typeof getReferralStats> | null>(null);
+  const [codes, setCodes] = useState<ReturnType<typeof getCodesForOrg>>([]);
+  const [newCodeEmail, setNewCodeEmail] = useState('');
+
+  useEffect(() => {
+    const settings = getReferralSettings('demo-campground');
+    setReferralSettings(settings);
+    const statsData = getReferralStats('demo-campground');
+    setStats(statsData);
+    const codesData = getCodesForOrg('demo-campground');
+    setCodes(codesData);
+  }, []);
+
+  const handleSave = () => {
+    if (referralSettings) {
+      saveReferralSettings('demo-campground', referralSettings);
+      toast.success('Referral program settings saved');
+    }
+  };
+
+  const handleGenerateCode = () => {
+    if (!newCodeEmail.trim()) {
+      toast.error('Please enter an email address');
+      return;
+    }
+    const code = createReferralCode(newCodeEmail, 'demo-campground');
+    setCodes([...codes, code]);
+    setNewCodeEmail('');
+    toast.success(`Referral code ${code.code} created`);
+  };
+
+  if (!referralSettings) {
+    return <div className="animate-pulse h-96 bg-gray-100 rounded-lg" />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header with Stats */}
+      <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg p-6 text-white">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <Users className="h-8 w-8" />
+            <div>
+              <h2 className="text-xl font-bold">Referral Program</h2>
+              <p className="text-purple-100">Grow through word-of-mouth marketing</p>
+            </div>
+          </div>
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-2 px-4 py-2 bg-white text-purple-600 rounded-lg font-medium hover:bg-purple-50"
+          >
+            <Save className="h-4 w-4" />
+            Save Settings
+          </button>
+        </div>
+        {stats && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold">{stats.totalReferrals}</div>
+              <div className="text-sm text-purple-200">Total Referrals</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold">${stats.totalReferrerRewards.toFixed(0)}</div>
+              <div className="text-sm text-purple-200">Rewards Paid</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold">${stats.totalBookingValue.toFixed(0)}</div>
+              <div className="text-sm text-purple-200">Revenue Generated</div>
+            </div>
+            <div className="bg-white/10 rounded-lg p-3 text-center">
+              <div className="text-2xl font-bold">{stats.conversionRate.toFixed(0)}%</div>
+              <div className="text-sm text-purple-200">Conversion Rate</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Enable Toggle */}
+      <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-medium text-gray-900">Enable Referral Program</h3>
+            <p className="text-sm text-gray-500">Allow guests to refer friends and earn rewards</p>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={referralSettings.enabled}
+              onChange={(e) => setReferralSettings({ ...referralSettings, enabled: e.target.checked })}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+          </label>
+        </div>
+      </div>
+
+      {/* Referrer Reward Configuration */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+          <Gift className="h-5 w-5 text-purple-600" />
+          Referrer Reward (Person Who Refers)
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Reward Type</label>
+            <select
+              value={referralSettings.referrerReward.type}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                referrerReward: {
+                  ...referralSettings.referrerReward,
+                  type: e.target.value as ReferralReward['type']
+                }
+              })}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+            >
+              <option value="fixed">Fixed Amount</option>
+              <option value="percent">Percentage</option>
+              <option value="points">Loyalty Points</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              {referralSettings.referrerReward.type === 'fixed' ? 'Amount ($)' :
+                referralSettings.referrerReward.type === 'percent' ? 'Percentage' : 'Points'}
+            </label>
+            <input
+              type="number"
+              value={referralSettings.referrerReward.value}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                referrerReward: {
+                  ...referralSettings.referrerReward,
+                  value: parseFloat(e.target.value) || 0
+                }
+              })}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+            />
+          </div>
+          {referralSettings.referrerReward.type === 'percent' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Max Value ($)</label>
+              <input
+                type="number"
+                value={referralSettings.referrerReward.maxValue || ''}
+                onChange={(e) => setReferralSettings({
+                  ...referralSettings,
+                  referrerReward: {
+                    ...referralSettings.referrerReward,
+                    maxValue: e.target.value ? parseFloat(e.target.value) : null
+                  }
+                })}
+                placeholder="No limit"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+              />
+            </div>
+          )}
+        </div>
+        <div className="mt-3 p-3 bg-purple-50 rounded-lg">
+          <p className="text-sm text-purple-700">
+            <strong>Current reward:</strong> {formatReferralReward(referralSettings.referrerReward)} credit for each successful referral
+          </p>
+        </div>
+      </div>
+
+      {/* Referee Reward Configuration */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-pink-600" />
+          New Guest Welcome Discount (Person Referred)
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Discount Type</label>
+            <select
+              value={referralSettings.refereeReward.type}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                refereeReward: {
+                  ...referralSettings.refereeReward,
+                  type: e.target.value as ReferralReward['type']
+                }
+              })}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-pink-500 focus:ring-pink-500"
+            >
+              <option value="fixed">Fixed Amount</option>
+              <option value="percent">Percentage</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              {referralSettings.refereeReward.type === 'fixed' ? 'Amount ($)' : 'Percentage (%)'}
+            </label>
+            <input
+              type="number"
+              value={referralSettings.refereeReward.value}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                refereeReward: {
+                  ...referralSettings.refereeReward,
+                  value: parseFloat(e.target.value) || 0
+                }
+              })}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-pink-500 focus:ring-pink-500"
+            />
+          </div>
+          {referralSettings.refereeReward.type === 'percent' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Max Discount ($)</label>
+              <input
+                type="number"
+                value={referralSettings.refereeReward.maxValue || ''}
+                onChange={(e) => setReferralSettings({
+                  ...referralSettings,
+                  refereeReward: {
+                    ...referralSettings.refereeReward,
+                    maxValue: e.target.value ? parseFloat(e.target.value) : null
+                  }
+                })}
+                placeholder="No limit"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-pink-500 focus:ring-pink-500"
+              />
+            </div>
+          )}
+        </div>
+        <div className="mt-3 p-3 bg-pink-50 rounded-lg">
+          <p className="text-sm text-pink-700">
+            <strong>Welcome offer:</strong> {formatReferralReward(referralSettings.refereeReward)} off first booking
+          </p>
+        </div>
+      </div>
+
+      {/* Program Rules */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5 text-gray-600" />
+          Program Rules
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Minimum Booking Amount ($)</label>
+            <input
+              type="number"
+              value={referralSettings.minimumBookingAmount}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                minimumBookingAmount: parseFloat(e.target.value) || 0
+              })}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">Referred booking must be at least this amount</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Code Expiration (Days)</label>
+            <input
+              type="number"
+              value={referralSettings.expirationDays || ''}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                expirationDays: e.target.value ? parseInt(e.target.value) : null
+              })}
+              placeholder="Never expires"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">Leave empty for no expiration</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Max Referrals Per Guest</label>
+            <input
+              type="number"
+              value={referralSettings.maxReferralsPerGuest || ''}
+              onChange={(e) => setReferralSettings({
+                ...referralSettings,
+                maxReferralsPerGuest: e.target.value ? parseInt(e.target.value) : null
+              })}
+              placeholder="Unlimited"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">Leave empty for unlimited referrals</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={referralSettings.requireCompletedStay}
+                onChange={(e) => setReferralSettings({
+                  ...referralSettings,
+                  requireCompletedStay: e.target.checked
+                })}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+            </label>
+            <div>
+              <span className="text-sm font-medium text-gray-700">Require Completed Stay</span>
+              <p className="text-xs text-gray-500">Referrer only gets reward after guest completes stay</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={referralSettings.showLeaderboard}
+                onChange={(e) => setReferralSettings({
+                  ...referralSettings,
+                  showLeaderboard: e.target.checked
+                })}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+            </label>
+            <div>
+              <span className="text-sm font-medium text-gray-700">Show Leaderboard</span>
+              <p className="text-xs text-gray-500">Display top referrers in guest portal</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Generate Referral Code */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+          <Key className="h-5 w-5 text-purple-600" />
+          Generate Referral Code
+        </h3>
+        <div className="flex gap-3">
+          <input
+            type="email"
+            value={newCodeEmail}
+            onChange={(e) => setNewCodeEmail(e.target.value)}
+            placeholder="Enter guest email address"
+            className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-purple-500 focus:ring-purple-500"
+          />
+          <button
+            onClick={handleGenerateCode}
+            className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700"
+          >
+            <Plus className="h-4 w-4" />
+            Generate Code
+          </button>
+        </div>
+      </div>
+
+      {/* Active Referral Codes */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+          <Copy className="h-5 w-5 text-gray-600" />
+          Active Referral Codes
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead>
+              <tr>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Code</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Guest</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Times Used</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Earnings</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Expires</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {codes.map((code) => (
+                <tr key={code.id}>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <code className="bg-purple-100 text-purple-700 px-2 py-1 rounded font-mono text-sm">
+                        {code.code}
+                      </code>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(code.code);
+                          toast.success('Code copied to clipboard');
+                        }}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-900">{code.guestEmail}</td>
+                  <td className="px-4 py-3 text-sm text-gray-600">{code.timesUsed}</td>
+                  <td className="px-4 py-3 text-sm text-green-600 font-medium">
+                    ${code.totalRewardsEarned.toFixed(2)}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-600">
+                    {code.expiresAt
+                      ? new Date(code.expiresAt).toLocaleDateString()
+                      : 'Never'}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                      code.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {code.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Top Referrers */}
+      {stats && stats.topReferrers.length > 0 && (
+        <div className="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+            <Award className="h-5 w-5 text-amber-500" />
+            Top Referrers
+          </h3>
+          <div className="space-y-3">
+            {stats.topReferrers.slice(0, 5).map((referrer, index) => (
+              <div key={referrer.email} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
+                    index === 0 ? 'bg-amber-100 text-amber-700' :
+                    index === 1 ? 'bg-gray-200 text-gray-700' :
+                    index === 2 ? 'bg-orange-100 text-orange-700' :
+                    'bg-gray-100 text-gray-600'
+                  }`}>
+                    {index + 1}
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-gray-900">{referrer.email}</div>
+                    <div className="text-xs text-gray-500">{referrer.referrals} referrals</div>
+                  </div>
+                </div>
+                <div className="text-sm font-medium text-green-600">${referrer.earned.toFixed(2)} earned</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recent Referrals */}
+      {stats && stats.recentReferrals.length > 0 && (
+        <div className="bg-white rounded-lg border border-gray-200 p-6">
+          <h3 className="font-medium text-gray-900 mb-4 flex items-center gap-2">
+            <Activity className="h-5 w-5 text-blue-600" />
+            Recent Referrals
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead>
+                <tr>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Referrer</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">New Guest</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Booking</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {stats.recentReferrals.slice(0, 5).map((referral) => (
+                  <tr key={referral.id}>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {new Date(referral.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{referral.referrerEmail}</td>
+                    <td className="px-4 py-3 text-sm text-gray-900">{referral.refereeEmail}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">${referral.bookingAmount.toFixed(2)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                        referral.status === 'rewarded' ? 'bg-green-100 text-green-700' :
+                        referral.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                        referral.status === 'qualified' ? 'bg-blue-100 text-blue-700' :
+                        'bg-gray-100 text-gray-600'
+                      }`}>
+                        {referral.status.charAt(0).toUpperCase() + referral.status.slice(1)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Info Box */}
+      <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+        <div className="flex items-start gap-3">
+          <Info className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-purple-700">
+            <p className="font-medium mb-1">How the Referral Program Works</p>
+            <ul className="list-disc list-inside space-y-1 text-purple-600">
+              <li>Existing guests get a unique referral code they can share</li>
+              <li>New guests use the code during booking to get their welcome discount</li>
+              <li>Once the referred stay completes, the referrer receives their reward as account credit</li>
+              <li>Credits can be applied to future bookings</li>
+              <li>Track performance with the Referral Program report</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Link to Report */}
+      <Link
+        href="/admin/reports?type=referral-program"
+        className="flex items-center justify-center gap-2 p-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"
+      >
+        <TrendingUp className="h-5 w-5" />
+        <span className="font-medium">View Referral Program Report</span>
+        <ExternalLink className="h-4 w-4" />
+      </Link>
     </div>
   );
 }

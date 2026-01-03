@@ -17,6 +17,13 @@ import {
   type LoyaltyProgramSettings,
   type LoyaltyAccount,
 } from '@/lib/data/loyalty-program-store';
+import {
+  getReferralSettings,
+  validateReferralCode,
+  calculateRefereeDiscount,
+  type ReferralProgramSettings,
+  type ReferralCode as ReferralCodeType,
+} from '@/lib/data/referral-store';
 import { Star, Award } from 'lucide-react';
 
 // Gift card type and helper functions
@@ -244,6 +251,16 @@ export function Step6Payment({
   } | null>(null);
   const [loyaltyError, setLoyaltyError] = useState('');
 
+  // Referral code state
+  const [referralSettings, setReferralSettings] = useState<ReferralProgramSettings | null>(null);
+  const [referralCodeInput, setReferralCodeInput] = useState('');
+  const [appliedReferralCode, setAppliedReferralCode] = useState<{
+    code: ReferralCodeType;
+    discountAmount: number;
+  } | null>(null);
+  const [referralError, setReferralError] = useState('');
+  const [isApplyingReferral, setIsApplyingReferral] = useState(false);
+
   // Split payment state
   const [splitPaymentSettings, setSplitPaymentSettings] = useState(getSplitPaymentSettings);
   const [useSplitPayment, setUseSplitPayment] = useState(false);
@@ -276,6 +293,19 @@ export function Step6Payment({
     if (bookingState.guestEmail) {
       const account = getLoyaltyAccount(bookingState.guestEmail, config.slug);
       setLoyaltyAccount(account);
+    }
+
+    // Load referral settings
+    const refSettings = getReferralSettings(config.slug);
+    setReferralSettings(refSettings);
+
+    // Check for referral code from URL
+    if (refSettings?.enabled && typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const refCode = urlParams.get('ref');
+      if (refCode) {
+        setReferralCodeInput(refCode);
+      }
     }
   }, [config.slug, bookingState.guestEmail]);
 
@@ -311,7 +341,9 @@ export function Step6Payment({
 
   // Calculate totals
   const subtotal = stayCost + extrasCost;
-  const discount = appliedPromo?.discountAmount || 0;
+  const promoDiscount = appliedPromo?.discountAmount || 0;
+  const referralDiscount = appliedReferralCode?.discountAmount || 0;
+  const discount = promoDiscount + referralDiscount;
   const discountedSubtotal = subtotal - discount;
   const taxRate = 0.08; // 8% tax
   const taxes = discountedSubtotal * taxRate;
@@ -469,6 +501,54 @@ export function Step6Payment({
   const handleRemovePromoCode = () => {
     setAppliedPromo(null);
     setPromoError('');
+  };
+
+  // Handle referral code apply
+  const handleApplyReferralCode = async () => {
+    if (!referralCodeInput.trim()) {
+      setReferralError('Please enter a referral code');
+      return;
+    }
+
+    if (!bookingState.guestEmail) {
+      setReferralError('Please enter your email first');
+      return;
+    }
+
+    setIsApplyingReferral(true);
+    setReferralError('');
+
+    // Simulate a brief delay for UX
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const result = validateReferralCode(
+      referralCodeInput.trim(),
+      config.slug,
+      bookingState.guestEmail
+    );
+
+    setIsApplyingReferral(false);
+
+    if (!result.valid) {
+      setReferralError(result.error || 'Invalid referral code');
+      return;
+    }
+
+    // Calculate the discount
+    const discountAmount = calculateRefereeDiscount(config.slug, subtotal);
+
+    // Apply the referral code
+    setAppliedReferralCode({
+      code: result.referralCode!,
+      discountAmount,
+    });
+    setReferralCodeInput('');
+  };
+
+  // Handle removing referral code
+  const handleRemoveReferralCode = () => {
+    setAppliedReferralCode(null);
+    setReferralError('');
   };
 
   // Handle applying gift card
@@ -987,6 +1067,91 @@ export function Step6Payment({
               Try: <span className="font-mono">WELCOME10</span> for 10% off
             </p>
           </div>
+
+          {/* Referral Code Section */}
+          {referralSettings?.enabled && !appliedReferralCode && (
+            <div className="mb-6 rounded-xl border border-purple-200 bg-gradient-to-r from-purple-50 to-pink-50 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Users className="h-4 w-4 text-purple-600" />
+                <span className="text-sm font-medium text-purple-700">Have a referral code?</span>
+              </div>
+
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type="text"
+                    value={referralCodeInput}
+                    onChange={(e) => {
+                      setReferralCodeInput(e.target.value.toUpperCase());
+                      setReferralError('');
+                    }}
+                    placeholder="Enter referral code"
+                    className={`block w-full rounded-lg border py-2.5 px-3 text-sm uppercase shadow-sm transition-colors focus:outline-none focus:ring-2 ${
+                      referralError
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                        : 'border-purple-300 focus:border-purple-500 focus:ring-purple-500/20'
+                    }`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleApplyReferralCode();
+                      }
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyReferralCode}
+                  disabled={isApplyingReferral || !referralCodeInput.trim()}
+                  className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isApplyingReferral ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    'Apply'
+                  )}
+                </button>
+              </div>
+
+              {referralError && (
+                <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+                  <AlertCircle className="h-4 w-4" />
+                  {referralError}
+                </p>
+              )}
+
+              <p className="mt-2 text-xs text-purple-600">
+                Get {referralSettings.refereeReward.type === 'fixed'
+                  ? `$${referralSettings.refereeReward.value}`
+                  : `${referralSettings.refereeReward.value}%`} off your first booking!
+              </p>
+            </div>
+          )}
+
+          {/* Applied Referral Code */}
+          {appliedReferralCode && (
+            <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Check className="h-5 w-5 text-purple-600" />
+                  <div>
+                    <span className="font-medium text-purple-800">Referral: {appliedReferralCode.code.code}</span>
+                    <span className="ml-2 text-sm text-purple-600">
+                      -${appliedReferralCode.discountAmount.toFixed(2)} welcome discount
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveReferralCode}
+                  className="rounded-full p-1 text-purple-600 hover:bg-purple-100 transition-colors"
+                  aria-label="Remove referral code"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Gift Card Section */}
           {giftCardsEnabled && (
@@ -1801,7 +1966,7 @@ export function Step6Payment({
                 <span className="text-gray-900">${subtotal.toFixed(2)}</span>
               </div>
 
-              {/* Discount */}
+              {/* Promo Discount */}
               {appliedPromo && (
                 <div className="flex justify-between items-center">
                   <span className="text-green-600 flex items-center gap-1">
@@ -1813,6 +1978,19 @@ export function Step6Payment({
                   </span>
                   <span className="text-green-600 font-medium">
                     -${appliedPromo.discountAmount.toFixed(2)}
+                  </span>
+                </div>
+              )}
+
+              {/* Referral Discount */}
+              {appliedReferralCode && (
+                <div className="flex justify-between items-center">
+                  <span className="text-purple-600 flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    Referral Discount
+                  </span>
+                  <span className="text-purple-600 font-medium">
+                    -${appliedReferralCode.discountAmount.toFixed(2)}
                   </span>
                 </div>
               )}

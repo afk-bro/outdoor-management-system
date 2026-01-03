@@ -43,8 +43,18 @@ import {
   type LoyaltyProgramSettings,
   type LoyaltyTier,
 } from '@/lib/data/loyalty-program-store';
+import {
+  getReferralSettings,
+  getReferralCode,
+  createReferralCode,
+  getReferralsAsReferrer,
+  getTotalAvailableCredit,
+  type ReferralProgramSettings,
+  type ReferralCode,
+  type Referral,
+} from '@/lib/data/referral-store';
 import Link from 'next/link';
-import { Gift, Award, Crown, Star, TrendingUp } from 'lucide-react';
+import { Gift, Award, Crown, Star, TrendingUp, Users, Copy, Share2, CheckCircle } from 'lucide-react';
 
 export default function GuestDashboardPage() {
   const params = useParams();
@@ -66,6 +76,11 @@ export default function GuestDashboardPage() {
   const [loyaltyAccount, setLoyaltyAccount] = useState<LoyaltyAccount | null>(null);
   const [loyaltySettings, setLoyaltySettingsState] = useState<LoyaltyProgramSettings | null>(null);
   const [currentTier, setCurrentTier] = useState<LoyaltyTier | null>(null);
+  const [referralSettings, setReferralSettingsState] = useState<ReferralProgramSettings | null>(null);
+  const [referralCode, setReferralCodeState] = useState<ReferralCode | null>(null);
+  const [referrals, setReferrals] = useState<Referral[]>([]);
+  const [referralCredit, setReferralCredit] = useState<number>(0);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   useEffect(() => {
     const org = getOrganizationBySlug(slug);
@@ -116,6 +131,26 @@ export default function GuestDashboardPage() {
         const tier = getTierById(slug, account.currentTierId);
         setCurrentTier(tier);
       }
+    }
+
+    // Get referral program data
+    const referralSettingsData = getReferralSettings(slug);
+    setReferralSettingsState(referralSettingsData);
+    if (referralSettingsData?.enabled) {
+      // Get or create referral code for this guest
+      let code = getReferralCode(guestSession.email, slug);
+      if (!code) {
+        code = createReferralCode(guestSession.email, slug);
+      }
+      setReferralCodeState(code);
+
+      // Get referral history
+      const guestReferrals = getReferralsAsReferrer(guestSession.email, slug);
+      setReferrals(guestReferrals);
+
+      // Get available credit
+      const credit = getTotalAvailableCredit(guestSession.email, slug);
+      setReferralCredit(credit);
     }
 
     setIsLoading(false);
@@ -578,6 +613,166 @@ export default function GuestDashboardPage() {
                     </div>
                   </div>
                 )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Referral Program Card */}
+        {referralSettings?.enabled && referralCode && (
+          <section className="mt-8">
+            <div className="flex items-center gap-2 mb-4">
+              <Users className="h-5 w-5 text-gray-400" />
+              <h2 className="text-lg font-semibold text-gray-900">Refer a Friend</h2>
+            </div>
+
+            <div className="rounded-xl border-2 border-purple-200 overflow-hidden bg-gradient-to-br from-purple-50 to-pink-50">
+              {/* Header */}
+              <div className="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-4 text-white">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-lg font-bold">Share & Earn Rewards</p>
+                    <p className="text-purple-100 text-sm">
+                      Give friends {referralSettings.refereeReward.type === 'fixed'
+                        ? `$${referralSettings.refereeReward.value}`
+                        : `${referralSettings.refereeReward.value}%`} off their first booking, get ${referralSettings.referrerReward.value} credit when they stay!
+                    </p>
+                  </div>
+                  <Gift className="h-10 w-10 text-purple-200" />
+                </div>
+              </div>
+
+              <div className="p-6">
+                {/* Referral Code */}
+                <div className="mb-6">
+                  <p className="text-sm font-medium text-gray-700 mb-2">Your Referral Code</p>
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 bg-white rounded-lg border-2 border-dashed border-purple-300 px-4 py-3 flex items-center justify-center">
+                      <code className="text-2xl font-bold text-purple-700 tracking-wider">
+                        {referralCode.code}
+                      </code>
+                    </div>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(referralCode.code);
+                        setCopiedCode(true);
+                        setTimeout(() => setCopiedCode(false), 2000);
+                      }}
+                      className="flex items-center gap-2 px-4 py-3 rounded-lg font-medium transition-colors bg-purple-100 text-purple-700 hover:bg-purple-200"
+                    >
+                      {copiedCode ? (
+                        <>
+                          <CheckCircle className="h-5 w-5" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-5 w-5" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Share Link */}
+                <div className="mb-6">
+                  <p className="text-sm font-medium text-gray-700 mb-2">Share Link</p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${typeof window !== 'undefined' ? window.location.origin : ''}/org/${slug}/book?ref=${referralCode.code}`}
+                      className="flex-1 bg-gray-50 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600"
+                    />
+                    <button
+                      onClick={() => {
+                        const url = `${window.location.origin}/org/${slug}/book?ref=${referralCode.code}`;
+                        navigator.clipboard.writeText(url);
+                        setCopiedCode(true);
+                        setTimeout(() => setCopiedCode(false), 2000);
+                      }}
+                      className="p-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    >
+                      <Share2 className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Stats Row */}
+                <div className="grid grid-cols-3 gap-4 mb-6">
+                  <div className="text-center p-3 bg-white rounded-lg border border-gray-100">
+                    <div className="text-2xl font-bold text-purple-600">{referralCode.timesUsed}</div>
+                    <div className="text-xs text-gray-500">Friends Referred</div>
+                  </div>
+                  <div className="text-center p-3 bg-white rounded-lg border border-gray-100">
+                    <div className="text-2xl font-bold text-green-600">${referralCode.totalRewardsEarned.toFixed(0)}</div>
+                    <div className="text-xs text-gray-500">Total Earned</div>
+                  </div>
+                  <div className="text-center p-3 bg-white rounded-lg border border-gray-100">
+                    <div className="text-2xl font-bold text-amber-600">${referralCredit.toFixed(0)}</div>
+                    <div className="text-xs text-gray-500">Available Credit</div>
+                  </div>
+                </div>
+
+                {/* Available Credit CTA */}
+                {referralCredit > 0 && (
+                  <div className="mb-6 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg p-4 border border-green-200">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium text-green-900">You have ${referralCredit.toFixed(2)} in referral credits!</p>
+                        <p className="text-sm text-green-700">Use it on your next booking</p>
+                      </div>
+                      <Link
+                        href={`/org/${slug}/book`}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-green-600 hover:bg-green-700"
+                      >
+                        Book Now
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
+                {/* Referral History */}
+                {referrals.length > 0 && (
+                  <div className="border-t border-gray-100 pt-4">
+                    <p className="text-sm font-medium text-gray-700 mb-3">Your Referrals</p>
+                    <div className="space-y-2">
+                      {referrals.slice(0, 5).map((ref) => (
+                        <div key={ref.id} className="flex items-center justify-between text-sm bg-white rounded-lg p-3 border border-gray-100">
+                          <div>
+                            <span className="font-medium text-gray-900">{ref.refereeEmail.split('@')[0]}***</span>
+                            <span className="text-gray-500 ml-2">
+                              {new Date(ref.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                              ref.status === 'rewarded' ? 'bg-green-100 text-green-700' :
+                              ref.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                              ref.status === 'qualified' ? 'bg-blue-100 text-blue-700' :
+                              'bg-gray-100 text-gray-600'
+                            }`}>
+                              {ref.status === 'rewarded' ? 'Earned' :
+                               ref.status === 'pending' ? 'Pending' :
+                               ref.status === 'qualified' ? 'Qualified' : ref.status}
+                            </span>
+                            {ref.status === 'rewarded' && (
+                              <span className="text-green-600 font-medium">+${ref.referrerRewardAmount}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* How it works */}
+                <div className="border-t border-gray-100 pt-4 mt-4">
+                  <p className="text-xs text-gray-500 text-center">
+                    Share your code → Friend books with code → They get a discount → You earn credit after their stay!
+                  </p>
+                </div>
               </div>
             </div>
           </section>
