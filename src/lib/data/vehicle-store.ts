@@ -578,6 +578,101 @@ export function generateVehicleLogReport(organizationSlug: string): {
   };
 }
 
+// Vehicle log entry for security report
+export interface VehicleLogEntry {
+  guestName: string;
+  confirmationNumber: string;
+  checkIn: string;
+  checkOut: string;
+  resourceName: string;
+  vehicleType: Vehicle['type'];
+  make: string;
+  model: string;
+  licensePlate: string;
+  licensePlateState?: string;
+  length?: number;
+}
+
+// Get detailed vehicle log for security report
+export function getDetailedVehicleLog(organizationSlug: string): {
+  currentGuests: VehicleLogEntry[];
+  upcomingArrivals: VehicleLogEntry[];
+} {
+  const allBookingVehicles = getAllBookingVehicles(organizationSlug);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const currentGuests: VehicleLogEntry[] = [];
+  const upcomingArrivals: VehicleLogEntry[] = [];
+
+  // Mock booking data - in production this would come from the booking store
+  const mockBookingDetails: Record<string, {
+    guestName: string;
+    checkIn: string;
+    checkOut: string;
+    resourceName: string;
+  }> = {
+    'BK-2025-001234': {
+      guestName: 'John Smith',
+      checkIn: '2026-01-02',
+      checkOut: '2026-01-06',
+      resourceName: 'Site A1 - Lakefront',
+    },
+    'BK-2025-001235': {
+      guestName: 'Sarah Johnson',
+      checkIn: '2026-01-03',
+      checkOut: '2026-01-08',
+      resourceName: 'RV-05 Full Hookup',
+    },
+    'BK-2025-001236': {
+      guestName: 'Mike Davis',
+      checkIn: '2026-01-05',
+      checkOut: '2026-01-10',
+      resourceName: 'Cabin 3 - Forest View',
+    },
+  };
+
+  allBookingVehicles.forEach(bv => {
+    const bookingDetails = mockBookingDetails[bv.confirmationNumber];
+    if (!bookingDetails) return;
+
+    const checkIn = new Date(bookingDetails.checkIn);
+    const checkOut = new Date(bookingDetails.checkOut);
+
+    bv.vehicles.forEach(v => {
+      const entry: VehicleLogEntry = {
+        guestName: bookingDetails.guestName,
+        confirmationNumber: bv.confirmationNumber,
+        checkIn: bookingDetails.checkIn,
+        checkOut: bookingDetails.checkOut,
+        resourceName: bookingDetails.resourceName,
+        vehicleType: v.type,
+        make: v.make,
+        model: v.model,
+        licensePlate: v.licensePlate,
+        licensePlateState: v.licensePlateState,
+        length: v.length,
+      };
+
+      // Determine if current guest or upcoming
+      if (checkIn <= today && checkOut >= today) {
+        currentGuests.push(entry);
+      } else if (checkIn > today) {
+        upcomingArrivals.push(entry);
+      }
+    });
+  });
+
+  // Sort by date
+  currentGuests.sort((a, b) => new Date(a.checkOut).getTime() - new Date(b.checkOut).getTime());
+  upcomingArrivals.sort((a, b) => new Date(a.checkIn).getTime() - new Date(b.checkIn).getTime());
+
+  return {
+    currentGuests,
+    upcomingArrivals,
+  };
+}
+
 // Get vehicle type display name
 export function getVehicleTypeDisplayName(type: Vehicle['type']): string {
   const displayNames: Record<Vehicle['type'], string> = {

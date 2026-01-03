@@ -25,11 +25,13 @@ import {
   CalendarDays,
   Tag,
   Percent,
+  Car,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLabels } from '@/lib/context/org-settings';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import { getGapsForOrganization, getGapFillStats, getPromotedGaps, type GapNight } from '@/lib/data/mock-data';
+import { getDetailedVehicleLog, getVehicleTypeDisplayName } from '@/lib/data/vehicle-store';
 
 // Report types
 const reportTypes = [
@@ -76,6 +78,13 @@ const reportTypes = [
     description: 'Analyze fillable gaps between bookings and promotion performance',
     icon: Zap,
     color: '#f97316',
+  },
+  {
+    id: 'vehicle-log',
+    name: 'Vehicle Log',
+    description: 'Security log of all vehicles registered for current and upcoming stays',
+    icon: Car,
+    color: '#0ea5e9',
   },
 ];
 
@@ -1768,6 +1777,11 @@ export default function ReportsPage() {
     return <GapAnalysisReport onBack={handleBack} handleExport={handleExport} />;
   }
 
+  // Vehicle Log Report View
+  if (selectedReport === 'vehicle-log') {
+    return <VehicleLogReportView onBack={handleBack} />;
+  }
+
   return null;
 }
 
@@ -2052,6 +2066,220 @@ function GapAnalysisReport({
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Vehicle Log Report View Component
+function VehicleLogReportView({ onBack }: { onBack: () => void }) {
+  const currentOrg = useCurrentOrganization();
+  const vehicleLog = getDetailedVehicleLog(currentOrg.slug || 'demo-campground');
+  const allVehicles = [...vehicleLog.currentGuests, ...vehicleLog.upcomingArrivals];
+
+  // Helper for download
+  const downloadCSV = () => {
+    const headers = ['Guest Name', 'Confirmation #', 'Check-In', 'Check-Out', 'Site', 'Vehicle Type', 'Make/Model', 'License Plate', 'State', 'Length (ft)'];
+    const rows = allVehicles.map(v => [
+      v.guestName,
+      v.confirmationNumber,
+      v.checkIn,
+      v.checkOut,
+      v.resourceName,
+      v.vehicleType,
+      `${v.make} ${v.model}`,
+      v.licensePlate,
+      v.licensePlateState || '',
+      v.length?.toString() || '',
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `vehicle-log-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+  };
+
+  return (
+    <div className="p-6">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <div>
+          <button
+            onClick={onBack}
+            className="text-sm text-gray-500 hover:text-gray-700 mb-2"
+          >
+            ← Back to Reports
+          </button>
+          <h1 className="font-serif text-2xl font-bold text-gray-900 sm:text-3xl">
+            Vehicle Log Report
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            All vehicles registered for current and upcoming reservations
+          </p>
+        </div>
+        <button
+          onClick={downloadCSV}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#06251c]/90"
+        >
+          <Download className="h-4 w-4" />
+          Export CSV
+        </button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 mb-6">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <Car className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Current Guests</p>
+              <p className="text-xl font-semibold text-gray-900">{vehicleLog.currentGuests.length}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <Calendar className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Arriving Soon</p>
+              <p className="text-xl font-semibold text-gray-900">{vehicleLog.upcomingArrivals.length}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
+              <FileText className="h-5 w-5 text-gray-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Vehicles</p>
+              <p className="text-xl font-semibold text-gray-900">{allVehicles.length}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Current Guests Section */}
+      {vehicleLog.currentGuests.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+          <div className="px-6 py-4 border-b border-gray-100">
+            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+              <div className="h-2 w-2 rounded-full bg-green-500" />
+              Currently On-Site
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guest</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Site</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vehicle</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">License Plate</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Check-Out</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {vehicleLog.currentGuests.map((v, idx) => (
+                  <tr key={`current-${idx}`} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="text-sm font-medium text-gray-900">{v.guestName}</div>
+                      <div className="text-xs text-gray-500">{v.confirmationNumber}</div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{v.resourceName}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">{v.make} {v.model}</div>
+                      <div className="text-xs text-gray-500">{getVehicleTypeDisplayName(v.vehicleType)}</div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-sm font-mono font-medium text-gray-800">
+                        {v.licensePlate}
+                      </span>
+                      {v.licensePlateState && (
+                        <span className="ml-1 text-xs text-gray-500">{v.licensePlateState}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {new Date(v.checkOut).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Upcoming Arrivals Section */}
+      {vehicleLog.upcomingArrivals.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200">
+          <div className="px-6 py-4 border-b border-gray-100">
+            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+              <div className="h-2 w-2 rounded-full bg-blue-500" />
+              Upcoming Arrivals
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guest</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Site</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vehicle</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">License Plate</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Check-In</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {vehicleLog.upcomingArrivals.map((v, idx) => (
+                  <tr key={`upcoming-${idx}`} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="text-sm font-medium text-gray-900">{v.guestName}</div>
+                      <div className="text-xs text-gray-500">{v.confirmationNumber}</div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">{v.resourceName}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">{v.make} {v.model}</div>
+                      <div className="text-xs text-gray-500">{getVehicleTypeDisplayName(v.vehicleType)}</div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-sm font-mono font-medium text-gray-800">
+                        {v.licensePlate}
+                      </span>
+                      {v.licensePlateState && (
+                        <span className="ml-1 text-xs text-gray-500">{v.licensePlateState}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {new Date(v.checkIn).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {allVehicles.length === 0 && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
+          <Car className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+          <h3 className="text-gray-900 font-medium mb-1">No Vehicles Registered</h3>
+          <p className="text-sm text-gray-500">
+            Vehicles will appear here when guests register them during booking.
+          </p>
         </div>
       )}
     </div>
