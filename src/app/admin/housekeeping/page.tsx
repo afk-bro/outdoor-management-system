@@ -160,19 +160,43 @@ export default function HousekeepingPage() {
   const [uploadedPhoto, setUploadedPhoto] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Filter tasks
-  const filteredTasks = tasks.filter(task => {
-    if (statusFilter !== 'all' && task.status !== statusFilter) return false;
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      return (
-        task.resourceName.toLowerCase().includes(query) ||
-        task.guestName.toLowerCase().includes(query) ||
-        task.confirmationNumber.toLowerCase().includes(query)
-      );
-    }
-    return true;
-  });
+  // Check if a task is overdue (checkout date has passed and not completed)
+  const isTaskOverdue = (task: HousekeepingTask) => {
+    if (task.status === 'completed') return false;
+    const now = new Date();
+    return task.checkoutDate < now;
+  };
+
+  // Filter and sort tasks by priority (urgent first, then overdue, then by checkout time)
+  const filteredTasks = tasks
+    .filter(task => {
+      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        return (
+          task.resourceName.toLowerCase().includes(query) ||
+          task.guestName.toLowerCase().includes(query) ||
+          task.confirmationNumber.toLowerCase().includes(query)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      // Sort by priority: urgent first, then overdue, then normal
+      const aIsOverdue = isTaskOverdue(a);
+      const bIsOverdue = isTaskOverdue(b);
+
+      // Urgent tasks always come first
+      if (a.priority === 'urgent' && b.priority !== 'urgent') return -1;
+      if (b.priority === 'urgent' && a.priority !== 'urgent') return 1;
+
+      // Then overdue tasks
+      if (aIsOverdue && !bIsOverdue) return -1;
+      if (bIsOverdue && !aIsOverdue) return 1;
+
+      // Then by checkout date (earliest first)
+      return a.checkoutDate.getTime() - b.checkoutDate.getTime();
+    });
 
   // Count by status
   const statusCounts = {
@@ -375,24 +399,44 @@ export default function HousekeepingPage() {
           <div className="divide-y divide-gray-200">
             {filteredTasks.map((task) => {
               const progress = getChecklistProgress(task.checklist);
+              const overdue = isTaskOverdue(task);
               return (
                 <div
                   key={task.id}
                   onClick={() => handleTaskClick(task)}
-                  className="flex items-center justify-between p-4 hover:bg-gray-50 cursor-pointer transition-colors"
+                  className={`flex items-center justify-between p-4 cursor-pointer transition-colors ${
+                    overdue
+                      ? 'bg-red-50 hover:bg-red-100 border-l-4 border-red-500'
+                      : task.priority === 'urgent'
+                      ? 'bg-orange-50/50 hover:bg-orange-50'
+                      : 'hover:bg-gray-50'
+                  }`}
                 >
                   <div className="flex items-center gap-4 flex-1 min-w-0">
                     <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${
-                      task.priority === 'urgent' ? 'bg-red-100' : 'bg-purple-100'
+                      overdue
+                        ? 'bg-red-200'
+                        : task.priority === 'urgent'
+                        ? 'bg-red-100'
+                        : 'bg-purple-100'
                     }`}>
-                      <MapPin className={`h-6 w-6 ${
-                        task.priority === 'urgent' ? 'text-red-600' : 'text-purple-600'
-                      }`} />
+                      {overdue ? (
+                        <AlertCircle className="h-6 w-6 text-red-600" />
+                      ) : (
+                        <MapPin className={`h-6 w-6 ${
+                          task.priority === 'urgent' ? 'text-red-600' : 'text-purple-600'
+                        }`} />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-medium text-gray-900 truncate">{task.resourceName}</h3>
-                        {task.priority === 'urgent' && (
+                        {overdue && (
+                          <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-0.5 text-xs font-medium text-white animate-pulse">
+                            Overdue
+                          </span>
+                        )}
+                        {!overdue && task.priority === 'urgent' && (
                           <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">
                             Urgent
                           </span>
@@ -404,9 +448,10 @@ export default function HousekeepingPage() {
                           <User className="h-3.5 w-3.5" />
                           {task.guestName}
                         </span>
-                        <span className="flex items-center gap-1">
+                        <span className={`flex items-center gap-1 ${overdue ? 'text-red-600 font-medium' : ''}`}>
                           <Calendar className="h-3.5 w-3.5" />
                           {format(task.checkoutDate, 'MMM d, h:mm a')}
+                          {overdue && ' (Overdue)'}
                         </span>
                         <span>{task.confirmationNumber}</span>
                       </div>
@@ -418,16 +463,22 @@ export default function HousekeepingPage() {
                         <div className="text-sm font-medium text-gray-900">{progress.percent}%</div>
                         <div className="w-24 h-2 bg-gray-200 rounded-full mt-1">
                           <div
-                            className="h-full bg-[#06251c] rounded-full transition-all"
+                            className={`h-full rounded-full transition-all ${
+                              overdue ? 'bg-red-500' : 'bg-[#06251c]'
+                            }`}
                             style={{ width: `${progress.percent}%` }}
                           />
                         </div>
                       </div>
                     )}
-                    {task.status === 'completed' && task.completionPhotoUrl && (
-                      <div className="flex items-center gap-1 text-green-600">
-                        <FileImage className="h-4 w-4" />
-                        <span className="text-sm">Photo</span>
+                    {task.status === 'completed' && (
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-5 w-5 text-green-600" />
+                        {task.completionPhotoUrl && (
+                          <div className="flex items-center gap-1 text-green-600">
+                            <FileImage className="h-4 w-4" />
+                          </div>
+                        )}
                       </div>
                     )}
                     <ChevronDown className="h-5 w-5 text-gray-400 -rotate-90" />
