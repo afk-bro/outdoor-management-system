@@ -7716,3 +7716,107 @@ Created comprehensive guest management interface:
 4. Split payments between guests (Test #134)
 5. Payment retry on failure (Test #135)
 
+
+---
+
+## Session 32: Vehicle and Trailer Registration
+
+### Date: January 2, 2026
+
+### Completed Tasks:
+
+#### Test #131: Vehicle and trailer registration captures and validates vehicle information (PASSING)
+
+**Implementation Summary:**
+
+1. **Created vehicle-store.ts** - Comprehensive vehicle data store:
+   - Vehicle interface with types (car, truck, suv, rv, motorhome, trailer, boat, motorcycle, other)
+   - BookingVehicles interface for storing vehicles per booking
+   - VehicleSettings interface for organization-level configuration
+   - GuestVehicleProfile for persisting vehicles across bookings
+   - CRUD operations for booking vehicles and guest profiles
+   - Validation functions for vehicle requirements
+   - License plate search functionality
+   - Vehicle log report generation
+
+2. **Admin Settings (Vehicles Tab)**:
+   - Master toggle to enable/disable vehicle tracking
+   - Allowed vehicle types selection
+   - Maximum vehicles per booking (1-5)
+   - Required fields configuration:
+     - License plate (always required)
+     - Make
+     - Model
+     - Year
+     - Color
+     - Length (for large vehicles)
+     - State
+   - Maximum vehicle length limit (for RV sites)
+   - Towed vehicle tracking toggle
+   - Parking pass requirement toggle
+
+3. **Booking Wizard Integration (Step 5)**:
+   - "Bringing vehicles?" toggle in guest details
+   - Add vehicle form with all configured fields
+   - Vehicle type selection from allowed types
+   - Length validation for RVs/trailers/motorhomes
+   - Warning when vehicle exceeds site length limit
+   - Towed vehicle section (optional)
+   - Edit/remove vehicle functionality
+   - Maximum vehicles limit enforcement
+   - Auto-load saved vehicles from guest profile
+
+4. **Admin Booking Details**:
+   - BookingVehicleInfo component shows vehicle cards
+   - Displays vehicle type, make/model, license plate
+   - Length info for RVs/trailers
+   - Towed vehicle information
+
+5. **Admin Bookings Filter**:
+   - "Has Vehicles" filter dropdown (All/Has Vehicles/No Vehicles)
+   - License plate search input
+   - Search supports both primary and towed vehicles
+
+6. **Check-in Screen**:
+   - Displays registered vehicles in check-in form
+   - Shows vehicle cards with type, make/model, license plate
+   - Length and slide-out info for RVs
+   - Towed vehicle info display
+   - Visible in both check-in form and confirmation view
+
+7. **Vehicle Log Report**:
+   - New report type in Reports page
+   - Summary cards: Current guests, Upcoming arrivals, Total vehicles
+   - Current on-site vehicles table with guest, site, vehicle, plate, check-out
+   - Upcoming arrivals table with guest, site, vehicle, plate, check-in
+   - CSV export functionality for security purposes
+   - Empty state for no registered vehicles
+
+### Current Status:
+- **131 tests passing** out of 175 (74.9%)
+- **44 tests remaining**
+- Build verified successful
+
+### Files Created:
+1. src/lib/data/vehicle-store.ts (new)
+
+### Files Modified:
+1. src/app/admin/settings/page.tsx (Vehicles tab)
+2. src/components/booking/BookingWizard.tsx (BookingState with vehicles)
+3. src/components/booking/steps/Step5GuestDetails.tsx (VehicleSection)
+4. src/app/admin/bookings/page.tsx (BookingVehicleInfo, hasVehicles filter, license plate search)
+5. src/app/org/[slug]/check-in/[confirmationNumber]/page.tsx (vehicle display)
+6. src/app/admin/reports/page.tsx (VehicleLogReportView)
+7. feature_list.json (marked test #131 as passing)
+
+### Git Commits:
+1. feat(vehicle): Add vehicle/trailer management system (vehicle-store, settings)
+2. feat(admin): Add vehicle info display and license plate search to bookings
+3. feat(check-in): Add vehicle info display to check-in screen
+4. feat(reports): Add vehicle log report for security
+
+### Next Steps for Future Sessions:
+1. Emergency contacts per booking (Test #132)
+2. Security deposits and holds (Test #133)
+3. Split payments between guests (Test #134)
+4. Payment retry on failure (Test #135)

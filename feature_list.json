@@ -2515,7 +2515,7 @@
       "Step 9: Vehicle info persists in guest profile",
       "Step 10: Generate vehicle log report for security"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
