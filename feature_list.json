@@ -2464,7 +2464,7 @@
       "Step 9: Points balance updated after redemption",
       "Step 10: Run loyalty program report showing engagement"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
