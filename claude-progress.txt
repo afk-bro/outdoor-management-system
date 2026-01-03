@@ -6494,3 +6494,68 @@ Created new page at `/admin/flex-time/page.tsx`:
 1. Test #111: Booking file attachments and document management
 2. Test #112: Webhook triggers for external system integration
 3. Test #113: Custom report builder with saved report definitions
+
+---
+
+## Session 27 (continued): Dashboard Widget Customization - COMPLETE
+
+### Completed Test #114: Customizable dashboard widget arrangement
+
+#### 1. Widget Configuration System
+- Created `WidgetConfig` interface with id, name, visible, size, order properties
+- Defined `DEFAULT_WIDGETS` array with 6 dashboard widgets
+- Added `DASHBOARD_LAYOUT_KEY` constant for localStorage persistence
+
+#### 2. Customization State Management
+- `isCustomizing`: Toggle for edit mode
+- `widgets`: Array of widget configurations
+- `draggedWidget`: Currently dragged widget id
+- `hasUnsavedChanges`: Track unsaved modifications
+- `showSavedMessage`: Display success notification
+
+#### 3. Widget Manipulation Functions
+- `loadSavedLayout()`: Load persisted layout from localStorage
+- `toggleWidgetVisibility()`: Show/hide individual widgets
+- `toggleWidgetSize()`: Toggle between normal and wide sizes
+- `handleDragStart()`: Initiate drag operation
+- `handleDragOver()`: Allow drop on valid targets
+- `handleDrop()`: Reorder widgets on drop
+- `handleDragEnd()`: Cleanup drag state
+- `saveLayout()`: Persist to localStorage
+- `resetLayout()`: Restore default configuration
+
+#### 4. Customize Dashboard UI
+- "Customize Dashboard" button with Settings2 icon
+- Customization toolbar when active:
+  - Widget visibility toggles with Eye/EyeOff icons
+  - "Save Layout" button (green, with Check icon)
+  - "Reset to Default" button (with RotateCcw icon)
+  - "Done" button to exit customize mode
+- Success message after saving layout
+
+#### 5. Widget Drag-and-Drop
+- Each widget gets `draggable="true"` when customizing
+- Drag handle with GripVertical icon
+- Widget name label in drag mode
+- Expand/Shrink button for size toggle (Minimize2/Maximize2 icons)
+- Visual indicators: dotted border, opacity change on drag
+- All 6 widgets wrapped with conditional visibility checks
+
+#### 6. Layout Persistence
+- Saved to localStorage key: `oms-dashboard-layout`
+- Stores: id, name, visible, size, order for each widget
+- Loaded on component mount via useEffect
+- Survives page refresh and browser restart
+
+### Files Modified:
+- src/app/admin/page.tsx (widget customization functionality)
+- feature_list.json (marked test #114 as passing)
+
+### Current Status: 109/175 tests passing (~62%)
+
+### Technical Implementation:
+- All widgets rendered conditionally based on `visible` property
+- `sortedWidgets` computed by sorting `widgets` array by `order`
+- Wide widgets span full width with `lg:col-span-2`
+- Drag handlers use widget `id` for state management
+- Fixed TypeScript errors: variable shadowing, null checks, unused variables

@@ -18,6 +18,14 @@ import {
   FileText,
   User,
   MapPinned,
+  Settings2,
+  GripVertical,
+  Eye,
+  EyeOff,
+  RotateCcw,
+  Check,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -116,9 +124,62 @@ function generateOrgStats(orgId: string) {
   };
 }
 
+// Widget configuration type
+interface WidgetConfig {
+  id: string;
+  name: string;
+  visible: boolean;
+  size: 'normal' | 'wide'; // wide = spans 2 columns
+  order: number;
+}
+
+// Default widget configuration
+const DEFAULT_WIDGETS: WidgetConfig[] = [
+  { id: 'today-summary', name: 'Today Summary', visible: true, size: 'normal', order: 0 },
+  { id: 'occupancy', name: 'Current Occupancy', visible: true, size: 'normal', order: 1 },
+  { id: 'revenue', name: 'Revenue', visible: true, size: 'normal', order: 2 },
+  { id: 'pending-actions', name: 'Pending Actions', visible: true, size: 'normal', order: 3 },
+  { id: 'forecast', name: '7-Day Forecast', visible: true, size: 'wide', order: 4 },
+  { id: 'recent-activity', name: 'Recent Activity', visible: true, size: 'normal', order: 5 },
+];
+
+// LocalStorage key for dashboard layout
+const DASHBOARD_LAYOUT_KEY = 'oms-dashboard-layout';
+
+// Load saved layout from localStorage
+function loadSavedLayout(): WidgetConfig[] {
+  if (typeof window === 'undefined') return DEFAULT_WIDGETS;
+  try {
+    const saved = localStorage.getItem(DASHBOARD_LAYOUT_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      // Merge with defaults to ensure all widgets exist
+      return DEFAULT_WIDGETS.map(defaultWidget => {
+        const savedWidget = parsed.find((w: WidgetConfig) => w.id === defaultWidget.id);
+        return savedWidget ? { ...defaultWidget, ...savedWidget } : defaultWidget;
+      });
+    }
+  } catch {
+    console.error('Failed to load dashboard layout');
+  }
+  return DEFAULT_WIDGETS;
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Dashboard customization state
+  const [isCustomizing, setIsCustomizing] = useState(false);
+  const [widgets, setWidgets] = useState<WidgetConfig[]>(DEFAULT_WIDGETS);
+  const [draggedWidget, setDraggedWidget] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showSavedMessage, setShowSavedMessage] = useState(false);
+
+  // Load saved layout on mount
+  useEffect(() => {
+    setWidgets(loadSavedLayout());
+  }, []);
 
   // Get current organization for multi-tenancy
   const currentOrg = useCurrentOrganization();
@@ -256,6 +317,80 @@ export default function AdminDashboard() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Widget customization functions
+  const toggleWidgetVisibility = (widgetId: string) => {
+    setWidgets(prev => prev.map(w =>
+      w.id === widgetId ? { ...w, visible: !w.visible } : w
+    ));
+    setHasUnsavedChanges(true);
+  };
+
+  const toggleWidgetSize = (widgetId: string) => {
+    setWidgets(prev => prev.map(w =>
+      w.id === widgetId ? { ...w, size: w.size === 'normal' ? 'wide' : 'normal' } : w
+    ));
+    setHasUnsavedChanges(true);
+  };
+
+  const handleDragStart = (widgetId: string) => {
+    setDraggedWidget(widgetId);
+  };
+
+  const handleDragOver = (e: React.DragEvent, targetWidgetId: string) => {
+    e.preventDefault();
+    if (!draggedWidget || draggedWidget === targetWidgetId) return;
+  };
+
+  const handleDrop = (e: React.DragEvent, targetWidgetId: string) => {
+    e.preventDefault();
+    if (!draggedWidget || draggedWidget === targetWidgetId) return;
+
+    const currentDraggedWidget = draggedWidget; // Capture the value before async update
+
+    setWidgets(prev => {
+      const draggedIndex = prev.findIndex(w => w.id === currentDraggedWidget);
+      const targetIndex = prev.findIndex(w => w.id === targetWidgetId);
+
+      if (draggedIndex === -1 || targetIndex === -1) return prev;
+
+      // Swap orders
+      const newWidgets = [...prev];
+      const srcWidget = newWidgets[draggedIndex];
+      const destWidget = newWidgets[targetIndex];
+
+      if (!srcWidget || !destWidget) return prev;
+
+      const srcOrder = srcWidget.order;
+      srcWidget.order = destWidget.order;
+      destWidget.order = srcOrder;
+
+      return newWidgets.sort((a, b) => a.order - b.order);
+    });
+
+    setDraggedWidget(null);
+    setHasUnsavedChanges(true);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedWidget(null);
+  };
+
+  const saveLayout = () => {
+    localStorage.setItem(DASHBOARD_LAYOUT_KEY, JSON.stringify(widgets));
+    setHasUnsavedChanges(false);
+    setShowSavedMessage(true);
+    setTimeout(() => setShowSavedMessage(false), 2000);
+  };
+
+  const resetLayout = () => {
+    setWidgets(DEFAULT_WIDGETS);
+    localStorage.removeItem(DASHBOARD_LAYOUT_KEY);
+    setHasUnsavedChanges(false);
+  };
+
+  // Helper to get widget config
+  const getWidget = (id: string) => widgets.find(w => w.id === id);
+
   return (
     <div className="space-y-6">
       {/* Page header */}
@@ -282,234 +417,486 @@ export default function AdminDashboard() {
 
         {/* Quick Actions */}
         <div className="flex gap-2">
-          <Link
-            href="/admin/bookings?action=new"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#b8974a]"
-          >
-            <CalendarPlus className="h-4 w-4" />
-            New Booking
-          </Link>
-          <Link
-            href="/admin/blocks?action=new"
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-          >
-            <Square className="h-4 w-4" />
-            New Block
-          </Link>
+          {!isCustomizing && (
+            <>
+              <Link
+                href="/admin/bookings?action=new"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#06251c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:text-[#06251c] dark:hover:bg-[#b8974a]"
+              >
+                <CalendarPlus className="h-4 w-4" />
+                New Booking
+              </Link>
+              <Link
+                href="/admin/blocks?action=new"
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+              >
+                <Square className="h-4 w-4" />
+                New Block
+              </Link>
+              <button
+                onClick={() => setShowSearch(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+              >
+                <Search className="h-4 w-4" />
+                Search
+              </button>
+            </>
+          )}
           <button
-            onClick={() => setShowSearch(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            onClick={() => setIsCustomizing(!isCustomizing)}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
+              isCustomizing
+                ? 'border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-900/30 dark:text-blue-300'
+                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
+            }`}
           >
-            <Search className="h-4 w-4" />
-            Search
+            <Settings2 className="h-4 w-4" />
+            {isCustomizing ? 'Done Customizing' : 'Customize Dashboard'}
           </button>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Today Summary */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Today Summary</h3>
-            <Calendar className="h-5 w-5 text-gray-400" />
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-4">
-            <Link href="/admin/bookings?filter=check-in-today" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
-                {stats.today.checkIns}
+      {/* Customization Toolbar */}
+      {isCustomizing && (
+        <div className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50 p-4 dark:border-blue-600 dark:bg-blue-900/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-medium text-blue-900 dark:text-blue-100">Customize Dashboard</h3>
+              <p className="text-sm text-blue-700 dark:text-blue-300">
+                Drag widgets to reorder, toggle visibility, or resize them
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Check-ins</p>
-            </Link>
-            <Link href="/admin/bookings?filter=check-out-today" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
-                {stats.today.checkOuts}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Check-outs</p>
-            </Link>
-            <Link href="/admin/bookings?filter=active" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
-                {stats.today.active}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Active</p>
-            </Link>
-            <Link href="/admin/bookings?filter=new-today" className="group">
-              <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
-                {stats.today.newBookings}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">New today</p>
-            </Link>
-          </div>
-        </div>
-
-        {/* Occupancy */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Current Occupancy</h3>
-            <MapPin className="h-5 w-5 text-gray-400" />
-          </div>
-          <div className="mt-4">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-gray-900 dark:text-white">
-                {stats.occupancy.current}%
-              </span>
-              <span className={`flex items-center text-sm ${stats.occupancy.change >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                {stats.occupancy.change >= 0 ? (
-                  <ArrowUpRight className="h-4 w-4" />
-                ) : (
-                  <ArrowDownRight className="h-4 w-4" />
-                )}
-                {Math.abs(stats.occupancy.change)}%
-              </span>
             </div>
-            {/* Mini bar chart */}
-            <div className="mt-4 space-y-2">
-              {stats.occupancy.byType.map((type) => (
-                <div key={type.name} className="text-xs">
-                  <div className="flex justify-between text-gray-500 dark:text-gray-400">
-                    <span>{type.name}</span>
-                    <span>{type.occupied}/{type.total}</span>
-                  </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700">
-                    <div
-                      className="h-1.5 rounded-full bg-[#06251c] dark:bg-[#c8a75a]"
-                      style={{ width: `${type.occupancy}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Revenue */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Revenue</h3>
-            <DollarSign className="h-5 w-5 text-gray-400" />
-          </div>
-          <div className="mt-4">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-gray-900 dark:text-white">
-                ${stats.revenue.today.toLocaleString()}
-              </span>
-              <span className="text-sm text-gray-500 dark:text-gray-400">today</span>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  ${stats.revenue.week.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">This week</p>
-              </div>
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  ${stats.revenue.month.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">This month</p>
-              </div>
-            </div>
-            <Link
-              href="/admin/bookings?filter=outstanding"
-              className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 p-2 text-sm text-amber-800 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50"
-            >
-              <span>Outstanding: ${stats.revenue.outstanding.toLocaleString()}</span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Pending Actions */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Pending Actions</h3>
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
-          </div>
-          <div className="mt-4 space-y-3">
-            {stats.pendingActions.map((action) => (
-              <Link
-                key={action.type}
-                href={action.type === 'turnovers' ? '/admin/housekeeping?filter=pending' : `/admin/bookings?filter=${action.type}`}
-                className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                <span className="text-gray-700 dark:text-gray-300">{action.label}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  action.type === 'payment'
-                    ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                    : action.type === 'turnovers'
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                }`}>
-                  {action.count}
+            <div className="flex items-center gap-2">
+              {showSavedMessage && (
+                <span className="flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
+                  <Check className="h-4 w-4" />
+                  Layout saved!
                 </span>
-              </Link>
+              )}
+              <button
+                onClick={resetLayout}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Reset to Default
+              </button>
+              <button
+                onClick={saveLayout}
+                disabled={!hasUnsavedChanges}
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Check className="h-4 w-4" />
+                Save Layout
+              </button>
+            </div>
+          </div>
+
+          {/* Widget Visibility Controls */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {widgets.map(widget => (
+              <button
+                key={widget.id}
+                onClick={() => toggleWidgetVisibility(widget.id)}
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  widget.visible
+                    ? 'bg-white text-gray-700 border border-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600'
+                    : 'bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-500'
+                }`}
+              >
+                {widget.visible ? (
+                  <Eye className="h-3.5 w-3.5" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5" />
+                )}
+                {widget.name}
+              </button>
             ))}
           </div>
         </div>
+      )}
+
+      {/* Stats Grid */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Today Summary */}
+        {getWidget('today-summary')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('today-summary')}
+            onDragOver={(e) => handleDragOver(e, 'today-summary')}
+            onDrop={(e) => handleDrop(e, 'today-summary')}
+            onDragEnd={handleDragEnd}
+            className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'today-summary' ? 'opacity-50' : ''} ${
+              getWidget('today-summary')?.size === 'wide' ? 'sm:col-span-2' : ''
+            }`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
+                </div>
+                <button
+                  onClick={() => toggleWidgetSize('today-summary')}
+                  className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                  title={getWidget('today-summary')?.size === 'wide' ? 'Shrink widget' : 'Expand widget'}
+                >
+                  {getWidget('today-summary')?.size === 'wide' ? (
+                    <Minimize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  )}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Today Summary</h3>
+              <Calendar className="h-5 w-5 text-gray-400" />
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              <Link href="/admin/bookings?filter=check-in-today" className="group">
+                <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
+                  {stats.today.checkIns}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Check-ins</p>
+              </Link>
+              <Link href="/admin/bookings?filter=check-out-today" className="group">
+                <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
+                  {stats.today.checkOuts}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Check-outs</p>
+              </Link>
+              <Link href="/admin/bookings?filter=active" className="group">
+                <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
+                  {stats.today.active}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Active</p>
+              </Link>
+              <Link href="/admin/bookings?filter=new-today" className="group">
+                <p className="text-2xl font-bold text-gray-900 group-hover:text-[#06251c] dark:text-white dark:group-hover:text-[#c8a75a]">
+                  {stats.today.newBookings}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">New today</p>
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Occupancy */}
+        {getWidget('occupancy')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('occupancy')}
+            onDragOver={(e) => handleDragOver(e, 'occupancy')}
+            onDrop={(e) => handleDrop(e, 'occupancy')}
+            onDragEnd={handleDragEnd}
+            className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'occupancy' ? 'opacity-50' : ''} ${
+              getWidget('occupancy')?.size === 'wide' ? 'sm:col-span-2' : ''
+            }`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
+                </div>
+                <button
+                  onClick={() => toggleWidgetSize('occupancy')}
+                  className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                  title={getWidget('occupancy')?.size === 'wide' ? 'Shrink widget' : 'Expand widget'}
+                >
+                  {getWidget('occupancy')?.size === 'wide' ? (
+                    <Minimize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  )}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Current Occupancy</h3>
+              <MapPin className="h-5 w-5 text-gray-400" />
+            </div>
+            <div className="mt-4">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {stats.occupancy.current}%
+                </span>
+                <span className={`flex items-center text-sm ${stats.occupancy.change >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  {stats.occupancy.change >= 0 ? (
+                    <ArrowUpRight className="h-4 w-4" />
+                  ) : (
+                    <ArrowDownRight className="h-4 w-4" />
+                  )}
+                  {Math.abs(stats.occupancy.change)}%
+                </span>
+              </div>
+              {/* Mini bar chart */}
+              <div className="mt-4 space-y-2">
+                {stats.occupancy.byType.map((type) => (
+                  <div key={type.name} className="text-xs">
+                    <div className="flex justify-between text-gray-500 dark:text-gray-400">
+                      <span>{type.name}</span>
+                      <span>{type.occupied}/{type.total}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700">
+                      <div
+                        className="h-1.5 rounded-full bg-[#06251c] dark:bg-[#c8a75a]"
+                        style={{ width: `${type.occupancy}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Revenue */}
+        {getWidget('revenue')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('revenue')}
+            onDragOver={(e) => handleDragOver(e, 'revenue')}
+            onDrop={(e) => handleDrop(e, 'revenue')}
+            onDragEnd={handleDragEnd}
+            className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'revenue' ? 'opacity-50' : ''} ${
+              getWidget('revenue')?.size === 'wide' ? 'sm:col-span-2' : ''
+            }`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
+                </div>
+                <button
+                  onClick={() => toggleWidgetSize('revenue')}
+                  className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                  title={getWidget('revenue')?.size === 'wide' ? 'Shrink widget' : 'Expand widget'}
+                >
+                  {getWidget('revenue')?.size === 'wide' ? (
+                    <Minimize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  )}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Revenue</h3>
+              <DollarSign className="h-5 w-5 text-gray-400" />
+            </div>
+            <div className="mt-4">
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold text-gray-900 dark:text-white">
+                  ${stats.revenue.today.toLocaleString()}
+                </span>
+                <span className="text-sm text-gray-500 dark:text-gray-400">today</span>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="font-medium text-gray-900 dark:text-white">
+                    ${stats.revenue.week.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">This week</p>
+                </div>
+                <div>
+                  <p className="font-medium text-gray-900 dark:text-white">
+                    ${stats.revenue.month.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">This month</p>
+                </div>
+              </div>
+              <Link
+                href="/admin/bookings?filter=outstanding"
+                className="mt-4 flex items-center justify-between rounded-lg bg-amber-50 p-2 text-sm text-amber-800 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50"
+              >
+                <span>Outstanding: ${stats.revenue.outstanding.toLocaleString()}</span>
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Pending Actions */}
+        {getWidget('pending-actions')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('pending-actions')}
+            onDragOver={(e) => handleDragOver(e, 'pending-actions')}
+            onDrop={(e) => handleDrop(e, 'pending-actions')}
+            onDragEnd={handleDragEnd}
+            className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'pending-actions' ? 'opacity-50' : ''} ${
+              getWidget('pending-actions')?.size === 'wide' ? 'sm:col-span-2' : ''
+            }`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
+                </div>
+                <button
+                  onClick={() => toggleWidgetSize('pending-actions')}
+                  className="p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                  title={getWidget('pending-actions')?.size === 'wide' ? 'Shrink widget' : 'Expand widget'}
+                >
+                  {getWidget('pending-actions')?.size === 'wide' ? (
+                    <Minimize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  )}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400">Pending Actions</h3>
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+            </div>
+            <div className="mt-4 space-y-3">
+              {stats.pendingActions.map((action) => (
+                <Link
+                  key={action.type}
+                  href={action.type === 'turnovers' ? '/admin/housekeeping?filter=pending' : `/admin/bookings?filter=${action.type}`}
+                  className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  <span className="text-gray-700 dark:text-gray-300">{action.label}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                    action.type === 'payment'
+                      ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                      : action.type === 'turnovers'
+                      ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
+                      : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+                  }`}>
+                    {action.count}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Lower Section */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* 7-Day Forecast */}
-        <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white">7-Day Occupancy Forecast</h3>
-            <Link
-              href="/admin/reports/occupancy"
-              className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
-            >
-              View report
-            </Link>
-          </div>
-          <div className="mt-6 flex h-40 items-end justify-between gap-2">
-            {stats.forecast.map((day) => (
-              <div key={day.day} className="flex flex-1 flex-col items-center gap-2">
-                <div className="relative w-full">
-                  <div
-                    className="w-full rounded-t bg-[#06251c] transition-all hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:hover:bg-[#b8974a]"
-                    style={{ height: `${day.occupancy * 1.4}px` }}
-                  />
+        {getWidget('forecast')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('forecast')}
+            onDragOver={(e) => handleDragOver(e, 'forecast')}
+            onDrop={(e) => handleDrop(e, 'forecast')}
+            onDragEnd={handleDragEnd}
+            className={`lg:col-span-2 rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'forecast' ? 'opacity-50' : ''}`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
                 </div>
-                <span className="text-xs text-gray-500 dark:text-gray-400">{day.day}</span>
-                <span className="text-xs font-medium text-gray-900 dark:text-white">{day.occupancy}%</span>
               </div>
-            ))}
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-900 dark:text-white">7-Day Occupancy Forecast</h3>
+              <Link
+                href="/admin/reports/occupancy"
+                className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
+              >
+                View report
+              </Link>
+            </div>
+            <div className="mt-6 flex h-40 items-end justify-between gap-2">
+              {stats.forecast.map((day) => (
+                <div key={day.day} className="flex flex-1 flex-col items-center gap-2">
+                  <div className="relative w-full">
+                    <div
+                      className="w-full rounded-t bg-[#06251c] transition-all hover:bg-[#0a3d2e] dark:bg-[#c8a75a] dark:hover:bg-[#b8974a]"
+                      style={{ height: `${day.occupancy * 1.4}px` }}
+                    />
+                  </div>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{day.day}</span>
+                  <span className="text-xs font-medium text-gray-900 dark:text-white">{day.occupancy}%</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Recent Activity */}
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white">Recent Activity</h3>
-            <Link
-              href="/admin/audit-log"
-              className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
-            >
-              View all
-            </Link>
-          </div>
-          <div className="mt-4 space-y-4">
-            {stats.recentActivity.map((activity) => (
-              <div
-                key={activity.id}
-                className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0 dark:border-gray-700"
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
-                  <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-900 dark:text-white">
-                    {activity.action}{' '}
-                    <span className="font-medium text-[#06251c] dark:text-[#c8a75a]">{activity.entity}</span>
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {activity.user} • {activity.time}
-                  </p>
+        {getWidget('recent-activity')?.visible && (
+          <div
+            draggable={isCustomizing}
+            onDragStart={() => handleDragStart('recent-activity')}
+            onDragOver={(e) => handleDragOver(e, 'recent-activity')}
+            onDrop={(e) => handleDrop(e, 'recent-activity')}
+            onDragEnd={handleDragEnd}
+            className={`rounded-xl border bg-white p-5 shadow-sm dark:bg-gray-800 ${
+              isCustomizing
+                ? 'border-blue-300 cursor-move ring-2 ring-blue-200 dark:ring-blue-800'
+                : 'border-gray-200 dark:border-gray-700'
+            } ${draggedWidget === 'recent-activity' ? 'opacity-50' : ''}`}
+          >
+            {isCustomizing && (
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-blue-200 dark:border-blue-700">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GripVertical className="h-4 w-4" />
+                  <span className="text-xs font-medium">Drag to reorder</span>
                 </div>
               </div>
-            ))}
+            )}
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-900 dark:text-white">Recent Activity</h3>
+              <Link
+                href="/admin/audit-log"
+                className="text-sm text-[#06251c] hover:underline dark:text-[#c8a75a]"
+              >
+                View all
+              </Link>
+            </div>
+            <div className="mt-4 space-y-4">
+              {stats.recentActivity.map((activity) => (
+                <div
+                  key={activity.id}
+                  className="flex items-start gap-3 border-b border-gray-100 pb-3 last:border-0 last:pb-0 dark:border-gray-700"
+                >
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700">
+                    <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-gray-900 dark:text-white">
+                      {activity.action}{' '}
+                      <span className="font-medium text-[#06251c] dark:text-[#c8a75a]">{activity.entity}</span>
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {activity.user} • {activity.time}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Search Modal */}

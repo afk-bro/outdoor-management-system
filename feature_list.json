@@ -2028,7 +2028,7 @@
       "Step 12: Click 'Reset to Default'",
       "Step 13: Verify original layout restored"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
