@@ -200,13 +200,14 @@ const mockPreviousYearOccupancyData = {
 
 // Mock revenue data for current year
 const mockRevenueData = {
-  total: 35850,
+  total: 36100,
   change: 12.3,
   breakdown: {
     stays: 28500,
     extras: 4200,
     fees: 1800,
     tips: 1350,
+    lateFees: 250,
   },
   byResourceType: [
     { id: 'tent', name: 'Tent Campsites', revenue: 12500, bookings: 45 },
@@ -224,12 +225,13 @@ const mockRevenueData = {
 
 // Mock revenue data for previous year (for YoY comparison)
 const mockPreviousYearRevenueData = {
-  total: 30700,
+  total: 30800,
   breakdown: {
     stays: 24500,
     extras: 3600,
     fees: 1700,
     tips: 900,
+    lateFees: 100,
   },
   byResourceType: [
     { id: 'tent', name: 'Tent Campsites', revenue: 10200, bookings: 38 },
@@ -1222,6 +1224,22 @@ export default function ReportsPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500">
                     {Math.round((mockRevenueData.breakdown.tips / mockRevenueData.total) * 100)}%
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-amber-600">
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Late Fees
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-amber-600 font-medium">
+                    {formatCurrency(mockRevenueData.breakdown.lateFees)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500">
+                    {Math.round((mockRevenueData.breakdown.lateFees / mockRevenueData.total) * 100)}%
                   </td>
                 </tr>
                 <tr className="bg-gray-50 font-semibold">

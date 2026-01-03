@@ -113,6 +113,7 @@ const tabs = [
   { id: 'integrations', name: 'Integrations', icon: Link2 },
   { id: 'payment', name: 'Payment', icon: CreditCard },
   { id: 'taxes', name: 'Tax Configuration', icon: FileText },
+  { id: 'late-fees', name: 'Late Fees', icon: AlertCircle },
   { id: 'deposits', name: 'Security Deposits', icon: ShieldAlert },
   { id: 'invoicing', name: 'Invoicing', icon: FileText, isLink: true, href: '/admin/settings/invoicing' },
   { id: 'resource-types', name: 'Resource Types', icon: Tent, isLink: true, href: '/admin/settings/resource-types' },
@@ -270,6 +271,78 @@ Thank you for choosing our campground!`,
   paymentRetryAdminEmail: 'admin@pinevalley.com',
   paymentRetryFlagForReview: true,
   paymentRetryAllowManual: true,
+
+  // Late Fees
+  lateFeesEnabled: false,
+  lateFeeGracePeriodDays: 7,
+  lateFeeType: 'percentage' as 'percentage' | 'fixed',
+  lateFeePercentage: 5,
+  lateFeeFixedAmount: 25,
+  lateFeeRecurring: false,
+  lateFeeRecurringInterval: 7, // days
+  lateFeeMaxRecurringCount: 3,
+  lateFeeNotifyGuest: true,
+  lateFeeNotifyAdmin: true,
+  lateFeeMinimumBalance: 10, // minimum balance to trigger late fee
+  lateFeesHistory: [
+    {
+      id: 'lf-001',
+      bookingId: 'bk-101',
+      confirmationNumber: 'BK-2025-000123',
+      guestName: 'Robert Johnson',
+      guestEmail: 'rjohnson@email.com',
+      originalDueDate: '2024-12-20',
+      feeAppliedDate: '2024-12-28',
+      feeAmount: 15.50,
+      balanceAtTime: 310.00,
+      notificationSent: true,
+      status: 'paid' as const,
+    },
+    {
+      id: 'lf-002',
+      bookingId: 'bk-105',
+      confirmationNumber: 'BK-2025-000145',
+      guestName: 'Sarah Williams',
+      guestEmail: 'swilliams@email.com',
+      originalDueDate: '2024-12-25',
+      feeAppliedDate: '2025-01-02',
+      feeAmount: 22.75,
+      balanceAtTime: 455.00,
+      notificationSent: true,
+      status: 'applied' as const,
+    },
+    {
+      id: 'lf-003',
+      bookingId: 'bk-108',
+      confirmationNumber: 'BK-2025-000167',
+      guestName: 'Michael Brown',
+      guestEmail: 'mbrown@email.com',
+      originalDueDate: '2024-12-18',
+      feeAppliedDate: '2024-12-26',
+      feeAmount: 12.00,
+      balanceAtTime: 240.00,
+      notificationSent: true,
+      status: 'waived' as const,
+      waivedBy: 'Admin User',
+      waivedReason: 'First-time customer, payment system issue',
+      waivedDate: '2024-12-27',
+    },
+  ] as Array<{
+    id: string;
+    bookingId: string;
+    confirmationNumber: string;
+    guestName: string;
+    guestEmail: string;
+    originalDueDate: string;
+    feeAppliedDate: string;
+    feeAmount: number;
+    balanceAtTime: number;
+    notificationSent: boolean;
+    status: 'applied' | 'waived' | 'paid';
+    waivedBy?: string;
+    waivedReason?: string;
+    waivedDate?: string;
+  }>,
 
   // Operations / Housekeeping
   housekeepingEnabled: true,
@@ -4908,6 +4981,404 @@ export default function SettingsPage() {
           {/* Tax Configuration Tab */}
           {activeTab === 'taxes' && (
             <TaxConfigurationTab />
+          )}
+
+          {/* Late Fees Tab */}
+          {activeTab === 'late-fees' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Late Fee Settings</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Configure automatic late fees for overdue booking balances
+                </p>
+              </div>
+
+              {/* Enable Late Fees */}
+              <div className="rounded-lg border border-gray-200 p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <div className="font-medium text-gray-900">Enable Late Fees</div>
+                    <div className="text-sm text-gray-500">
+                      Automatically charge late fees for overdue balances
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.lateFeesEnabled}
+                    onClick={() => handleChange('lateFeesEnabled', !settings.lateFeesEnabled)}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                      settings.lateFeesEnabled ? 'bg-[#06251c]' : 'bg-gray-200'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        settings.lateFeesEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {settings.lateFeesEnabled && (
+                  <div className="mt-4 space-y-4 pt-4 border-t border-gray-100">
+                    {/* Grace Period */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Grace Period (days after due date)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="0"
+                          max="30"
+                          value={settings.lateFeeGracePeriodDays}
+                          onChange={(e) => handleChange('lateFeeGracePeriodDays', parseInt(e.target.value) || 0)}
+                          className="w-24 rounded-md border-gray-300 shadow-sm focus:border-[#06251c] focus:ring-[#06251c] sm:text-sm"
+                        />
+                        <span className="text-sm text-gray-500">days before late fee applies</span>
+                      </div>
+                      <p className="mt-1 text-xs text-gray-500">
+                        Set to 0 for immediate late fee on due date
+                      </p>
+                    </div>
+
+                    {/* Fee Type */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Fee Structure
+                      </label>
+                      <div className="flex gap-4">
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="lateFeeType"
+                            value="percentage"
+                            checked={settings.lateFeeType === 'percentage'}
+                            onChange={() => handleChange('lateFeeType', 'percentage')}
+                            className="text-[#06251c] focus:ring-[#06251c]"
+                          />
+                          <span className="text-sm text-gray-700">Percentage of Balance</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="lateFeeType"
+                            value="fixed"
+                            checked={settings.lateFeeType === 'fixed'}
+                            onChange={() => handleChange('lateFeeType', 'fixed')}
+                            className="text-[#06251c] focus:ring-[#06251c]"
+                          />
+                          <span className="text-sm text-gray-700">Fixed Amount</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Fee Amount */}
+                    {settings.lateFeeType === 'percentage' ? (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Late Fee Percentage
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            max="50"
+                            step="0.5"
+                            value={settings.lateFeePercentage}
+                            onChange={(e) => handleChange('lateFeePercentage', parseFloat(e.target.value) || 0)}
+                            className="w-24 rounded-md border-gray-300 shadow-sm focus:border-[#06251c] focus:ring-[#06251c] sm:text-sm"
+                          />
+                          <span className="text-sm text-gray-500">% of outstanding balance</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Fixed Late Fee Amount
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <span className="text-gray-500">$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={settings.lateFeeFixedAmount}
+                            onChange={(e) => handleChange('lateFeeFixedAmount', parseFloat(e.target.value) || 0)}
+                            className="w-32 rounded-md border-gray-300 shadow-sm focus:border-[#06251c] focus:ring-[#06251c] sm:text-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Minimum Balance */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Minimum Balance to Apply Late Fee
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <span className="text-gray-500">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={settings.lateFeeMinimumBalance}
+                          onChange={(e) => handleChange('lateFeeMinimumBalance', parseFloat(e.target.value) || 0)}
+                          className="w-32 rounded-md border-gray-300 shadow-sm focus:border-[#06251c] focus:ring-[#06251c] sm:text-sm"
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-gray-500">
+                        Late fees won&apos;t apply to balances below this amount
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Recurring Late Fees */}
+              {settings.lateFeesEnabled && (
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <div className="font-medium text-gray-900">Recurring Late Fees</div>
+                      <div className="text-sm text-gray-500">
+                        Apply additional late fees at regular intervals
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.lateFeeRecurring}
+                      onClick={() => handleChange('lateFeeRecurring', !settings.lateFeeRecurring)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#06251c] focus:ring-offset-2 ${
+                        settings.lateFeeRecurring ? 'bg-[#06251c]' : 'bg-gray-200'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          settings.lateFeeRecurring ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {settings.lateFeeRecurring && (
+                    <div className="mt-4 grid grid-cols-2 gap-4 pt-4 border-t border-gray-100">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Recurring Interval
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            max="30"
+                            value={settings.lateFeeRecurringInterval}
+                            onChange={(e) => handleChange('lateFeeRecurringInterval', parseInt(e.target.value) || 7)}
+                            className="w-20 rounded-md border-gray-300 shadow-sm focus:border-[#06251c] focus:ring-[#06251c] sm:text-sm"
+                          />
+                          <span className="text-sm text-gray-500">days</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Maximum Recurring Fees
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            max="10"
+                            value={settings.lateFeeMaxRecurringCount}
+                            onChange={(e) => handleChange('lateFeeMaxRecurringCount', parseInt(e.target.value) || 3)}
+                            className="w-20 rounded-md border-gray-300 shadow-sm focus:border-[#06251c] focus:ring-[#06251c] sm:text-sm"
+                          />
+                          <span className="text-sm text-gray-500">times</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Notifications */}
+              {settings.lateFeesEnabled && (
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <h3 className="font-medium text-gray-900 mb-4">Late Fee Notifications</h3>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-medium text-gray-700">Notify Guest</div>
+                        <div className="text-xs text-gray-500">Send email to guest when late fee is applied</div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.lateFeeNotifyGuest}
+                        onClick={() => handleChange('lateFeeNotifyGuest', !settings.lateFeeNotifyGuest)}
+                        className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          settings.lateFeeNotifyGuest ? 'bg-[#06251c]' : 'bg-gray-200'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.lateFeeNotifyGuest ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-medium text-gray-700">Notify Admin</div>
+                        <div className="text-xs text-gray-500">Send notification to admin for tracking</div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings.lateFeeNotifyAdmin}
+                        onClick={() => handleChange('lateFeeNotifyAdmin', !settings.lateFeeNotifyAdmin)}
+                        className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                          settings.lateFeeNotifyAdmin ? 'bg-[#06251c]' : 'bg-gray-200'
+                        }`}
+                      >
+                        <span
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                            settings.lateFeeNotifyAdmin ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Late Fees Summary Stats */}
+              {settings.lateFeesEnabled && (
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <h3 className="font-medium text-gray-900 mb-4">Late Fees Summary</h3>
+                  <div className="grid grid-cols-4 gap-4">
+                    <div className="bg-gray-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl font-bold text-gray-900">
+                        {settings.lateFeesHistory.filter(f => f.status === 'applied').length}
+                      </div>
+                      <div className="text-xs text-gray-500">Active Fees</div>
+                    </div>
+                    <div className="bg-green-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl font-bold text-green-600">
+                        {settings.lateFeesHistory.filter(f => f.status === 'paid').length}
+                      </div>
+                      <div className="text-xs text-gray-500">Paid</div>
+                    </div>
+                    <div className="bg-amber-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl font-bold text-amber-600">
+                        {settings.lateFeesHistory.filter(f => f.status === 'waived').length}
+                      </div>
+                      <div className="text-xs text-gray-500">Waived</div>
+                    </div>
+                    <div className="bg-blue-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl font-bold text-blue-600">
+                        ${settings.lateFeesHistory.reduce((sum, f) => f.status === 'applied' ? sum + f.feeAmount : sum, 0).toFixed(2)}
+                      </div>
+                      <div className="text-xs text-gray-500">Outstanding</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Late Fees History */}
+              {settings.lateFeesEnabled && settings.lateFeesHistory.length > 0 && (
+                <div className="rounded-lg border border-gray-200 p-4">
+                  <h3 className="font-medium text-gray-900 mb-4">Recent Late Fees</h3>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Booking</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Guest</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Due Date</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Fee Applied</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Amount</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {settings.lateFeesHistory.map((fee) => (
+                          <tr key={fee.id} className="hover:bg-gray-50">
+                            <td className="px-4 py-3 text-sm">
+                              <span className="font-mono text-xs">{fee.confirmationNumber}</span>
+                            </td>
+                            <td className="px-4 py-3 text-sm">
+                              <div className="font-medium text-gray-900">{fee.guestName}</div>
+                              <div className="text-xs text-gray-500">{fee.guestEmail}</div>
+                            </td>
+                            <td className="px-4 py-3 text-sm text-gray-600">
+                              {new Date(fee.originalDueDate).toLocaleDateString()}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-gray-600">
+                              {new Date(fee.feeAppliedDate).toLocaleDateString()}
+                            </td>
+                            <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                              ${fee.feeAmount.toFixed(2)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                fee.status === 'applied' ? 'bg-amber-100 text-amber-700' :
+                                fee.status === 'paid' ? 'bg-green-100 text-green-700' :
+                                'bg-gray-100 text-gray-600'
+                              }`}>
+                                {fee.status === 'applied' ? 'Applied' :
+                                 fee.status === 'paid' ? 'Paid' : 'Waived'}
+                              </span>
+                              {fee.status === 'waived' && fee.waivedReason && (
+                                <div className="text-xs text-gray-500 mt-1">
+                                  {fee.waivedReason}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-sm">
+                              {fee.status === 'applied' && (
+                                <button
+                                  onClick={() => {
+                                    const updatedHistory = settings.lateFeesHistory.map(f =>
+                                      f.id === fee.id
+                                        ? { ...f, status: 'waived' as const, waivedBy: 'Admin User', waivedReason: 'Manually waived', waivedDate: new Date().toISOString() }
+                                        : f
+                                    );
+                                    handleChange('lateFeesHistory', updatedHistory);
+                                    toast.success('Late fee waived successfully');
+                                  }}
+                                  className="text-amber-600 hover:text-amber-700 text-xs font-medium"
+                                >
+                                  Waive Fee
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Info Box */}
+              <div className="rounded-lg bg-blue-50 border border-blue-100 p-4">
+                <div className="flex items-start gap-3">
+                  <Info className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-700">
+                    <p className="font-medium mb-1">How Late Fees Work</p>
+                    <ul className="list-disc list-inside space-y-1 text-blue-600">
+                      <li>Late fees are automatically applied after the grace period expires</li>
+                      <li>Guests with outstanding balances above the minimum are charged</li>
+                      <li>Email notifications are sent to guests and/or admins as configured</li>
+                      <li>Recurring fees continue until the balance is paid or max count is reached</li>
+                      <li>Late fees appear in the booking balance and financial reports</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
 
           {/* Security Deposits Tab */}

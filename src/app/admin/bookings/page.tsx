@@ -2705,6 +2705,42 @@ export default function BookingsPage() {
                             : formatDate(getBalanceDueDate(selectedBooking.startDate, depositSettings.balanceDueDays))}
                         </span>
                       </div>
+                      {/* Late Fee Indicator */}
+                      {(() => {
+                        const dueDate = getBalanceDueDate(selectedBooking.startDate, depositSettings.balanceDueDays);
+                        const isOverdue = new Date() > dueDate && selectedBooking.amountPaid < selectedBooking.totalAmount;
+                        const gracePeriodDays = 7; // Default grace period
+                        const gracePeriodEnd = new Date(dueDate);
+                        gracePeriodEnd.setDate(gracePeriodEnd.getDate() + gracePeriodDays);
+                        const isPastGracePeriod = new Date() > gracePeriodEnd;
+
+                        if (isOverdue) {
+                          return (
+                            <div className={`mt-2 rounded-lg p-2 ${isPastGracePeriod ? 'bg-red-50 border border-red-200' : 'bg-amber-50 border border-amber-200'}`}>
+                              <div className="flex items-center gap-2">
+                                <Clock className={`h-4 w-4 ${isPastGracePeriod ? 'text-red-500' : 'text-amber-500'}`} />
+                                <div className="flex-1">
+                                  <p className={`text-xs font-medium ${isPastGracePeriod ? 'text-red-700' : 'text-amber-700'}`}>
+                                    {isPastGracePeriod ? 'Late Fee Applied' : 'Payment Overdue'}
+                                  </p>
+                                  <p className={`text-xs ${isPastGracePeriod ? 'text-red-600' : 'text-amber-600'}`}>
+                                    {isPastGracePeriod
+                                      ? `Grace period ended ${formatDate(gracePeriodEnd)}`
+                                      : `Grace period ends ${formatDate(gracePeriodEnd)}`
+                                    }
+                                  </p>
+                                </div>
+                                {isPastGracePeriod && (
+                                  <span className="text-xs font-semibold text-red-600">
+                                    +{formatCurrency((selectedBooking.totalAmount - selectedBooking.amountPaid) * 0.05)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
                       {/* Record Payment Button */}
                       <button
                         onClick={() => openRecordPaymentModal(selectedBooking)}
