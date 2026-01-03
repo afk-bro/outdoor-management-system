@@ -18,6 +18,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { getOrganizationBySlug, OrganizationConfig } from '@/lib/data/mock-organizations';
+import { getBookingVehicles, getVehicleTypeDisplayName, type BookingVehicles } from '@/lib/data/vehicle-store';
 
 // Form field definition
 interface FormField {
@@ -129,6 +130,7 @@ export default function CheckInPage() {
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [vehicleInfo, setVehicleInfo] = useState<BookingVehicles | null>(null);
 
   useEffect(() => {
     const organization = getOrganizationBySlug(slug);
@@ -143,6 +145,11 @@ export default function CheckInPage() {
       if (bookingData.checkInData) {
         setFormData(bookingData.checkInData);
         setSubmitted(true);
+      }
+      // Fetch any registered vehicles
+      const vehicles = getBookingVehicles(confirmationNumber);
+      if (vehicles) {
+        setVehicleInfo(vehicles);
       }
     }
 
@@ -365,6 +372,23 @@ export default function CheckInPage() {
                   {booking.children > 0 && `, ${booking.children} child${booking.children !== 1 ? 'ren' : ''}`}
                 </p>
               </div>
+
+              {/* Registered Vehicles */}
+              {vehicleInfo && vehicleInfo.vehicles.length > 0 && (
+                <div className="flex items-start gap-3">
+                  <Car className="h-5 w-5 text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-gray-900">
+                      {vehicleInfo.vehicles.length} Vehicle{vehicleInfo.vehicles.length !== 1 ? 's' : ''} Registered
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      {vehicleInfo.vehicles.map(v =>
+                        `${v.licensePlate}${v.licensePlateState ? ` (${v.licensePlateState})` : ''}`
+                      ).join(', ')}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Submitted Check-In Data */}
@@ -484,6 +508,61 @@ export default function CheckInPage() {
             </div>
           </div>
         </div>
+
+        {/* Registered Vehicles Section */}
+        {vehicleInfo && vehicleInfo.vehicles.length > 0 && (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+            <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <Car className="h-5 w-5 text-gray-500" />
+              Registered Vehicles
+            </h3>
+            <div className="space-y-4">
+              {vehicleInfo.vehicles.map((vehicle, idx) => (
+                <div
+                  key={vehicle.id || idx}
+                  className="bg-gray-50 rounded-lg p-4 border border-gray-100"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-gray-700">
+                      {getVehicleTypeDisplayName(vehicle.type)}
+                    </span>
+                    <span
+                      className="px-2 py-0.5 text-xs font-medium rounded-full"
+                      style={{ backgroundColor: config.primaryColor + '20', color: config.primaryColor }}
+                    >
+                      {vehicle.licensePlate}
+                      {vehicle.licensePlateState && ` (${vehicle.licensePlateState})`}
+                    </span>
+                  </div>
+                  <p className="text-gray-900 font-medium">
+                    {vehicle.year ? `${vehicle.year} ` : ''}
+                    {vehicle.make} {vehicle.model}
+                    {vehicle.color && ` - ${vehicle.color}`}
+                  </p>
+                  {(vehicle.length || vehicle.slideOuts !== undefined) && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      {vehicle.length && `Length: ${vehicle.length} ft`}
+                      {vehicle.length && vehicle.slideOuts !== undefined && ' • '}
+                      {vehicle.slideOuts !== undefined && `${vehicle.slideOuts} slide-out${vehicle.slideOuts !== 1 ? 's' : ''}`}
+                    </p>
+                  )}
+                  {vehicle.towedVehicle && (
+                    <div className="mt-2 pt-2 border-t border-gray-200">
+                      <p className="text-xs text-gray-500 mb-1">Towed Vehicle</p>
+                      <p className="text-sm text-gray-700">
+                        {vehicle.towedVehicle.type}
+                        {vehicle.towedVehicle.make && ` - ${vehicle.towedVehicle.make}`}
+                        {vehicle.towedVehicle.model && ` ${vehicle.towedVehicle.model}`}
+                        {' • '}
+                        {vehicle.towedVehicle.licensePlate}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Check-in eligibility */}
         {!canCheckIn && (
