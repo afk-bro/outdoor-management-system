@@ -2343,7 +2343,7 @@
       "Step 10: Verify guest notification sent with assignment",
       "Step 11: Run overbooking report to track walk rates"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -2361,7 +2361,7 @@
       "Step 10: Verify booking total updated if paid upgrade",
       "Step 11: Check upgrade tracking in reports"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

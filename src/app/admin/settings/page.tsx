@@ -184,6 +184,7 @@ const tabs = [
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
   { id: 'dynamic-pricing', name: 'Dynamic Pricing', icon: Activity, isLink: true, href: '/admin/settings/dynamic-pricing' },
   { id: 'overbooking', name: 'Overbooking', icon: AlertCircle, isLink: true, href: '/admin/settings/overbooking' },
+  { id: 'upgrades', name: 'Upgrade Rules', icon: TrendingUp, isLink: true, href: '/admin/settings/upgrades' },
   { id: 'packages', name: 'Packages', icon: Package, isLink: true, href: '/admin/settings/packages' },
   { id: 'reviews', name: 'Reviews', icon: Star },
   { id: 'privacy', name: 'Privacy', icon: Shield },
