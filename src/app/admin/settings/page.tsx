@@ -161,6 +161,7 @@ const tabs = [
   { id: 'vehicles', name: 'Vehicles', icon: Car },
   { id: 'emergency-contacts', name: 'Emergency Contacts', icon: HeartPulse },
   { id: 'safety', name: 'Safety Compliance', icon: Shield, isLink: true, href: '/admin/settings/safety' },
+  { id: 'compliance', name: 'Guest Registration', icon: ClipboardCheck, isLink: true, href: '/admin/settings/compliance' },
   { id: 'email-sequences', name: 'Email Sequences', icon: Mail, isLink: true, href: '/admin/settings/email-sequences' },
   { id: 'guest-preferences', name: 'Guest Preferences', icon: Sliders },
   { id: 'labels', name: 'UI Labels', icon: Tag },

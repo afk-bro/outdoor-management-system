@@ -10,15 +10,10 @@ import {
   Plus,
   Eye,
   Check,
-  XCircle,
   BarChart3,
   Settings,
-  Bell,
-  ShieldAlert,
   UserX,
   Volume2,
-  RefreshCw,
-  Filter
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -513,10 +508,9 @@ export default function QuietHoursPage() {
                   const count = data?.count || 0;
                   const maxCount = Math.max(...stats.byTime.map(t => t.count));
                   const height = maxCount > 0 ? (count / maxCount) * 100 : 0;
-                  const isQuietHours = settings && (
-                    hour >= parseInt(settings.quietHoursStart.split(':')[0]) ||
-                    hour < parseInt(settings.quietHoursEnd.split(':')[0])
-                  );
+                  const quietStart = parseInt((settings?.quietHoursStart ?? '22:00').split(':')[0] ?? '22');
+                  const quietEnd = parseInt((settings?.quietHoursEnd ?? '06:00').split(':')[0] ?? '6');
+                  const isQuietHours = settings && (hour >= quietStart || hour < quietEnd);
 
                   return (
                     <div key={hour} className="flex-1 flex flex-col items-center">

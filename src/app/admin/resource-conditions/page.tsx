@@ -4,13 +4,10 @@ import { useState, useEffect } from 'react';
 import {
   AlertTriangle,
   Search,
-  Filter,
   Plus,
   Eye,
   Check,
-  Clock,
   Wrench,
-  XCircle,
   BarChart3,
   Settings,
   Ban,
@@ -26,10 +23,7 @@ import {
   Paintbrush,
   MoreHorizontal,
   Calendar,
-  DollarSign,
-  Trash2,
   UserPlus,
-  History,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -40,7 +34,6 @@ import {
   ResourceConditionSettings,
   getConditionIssues,
   saveConditionIssue,
-  deleteConditionIssue,
   getConditionSettings,
   saveConditionSettings,
   assignIssue,
@@ -561,7 +554,7 @@ export default function ResourceConditionsPage() {
                     <div className="flex-1 bg-gray-200 rounded-full h-4">
                       <div
                         className="bg-primary rounded-full h-4"
-                        style={{ width: `${(count / stats.byResource[0].count) * 100}%` }}
+                        style={{ width: `${(count / (stats.byResource[0]?.count ?? 1)) * 100}%` }}
                       />
                     </div>
                     <div className="w-8 text-sm font-medium text-gray-900">{count}</div>

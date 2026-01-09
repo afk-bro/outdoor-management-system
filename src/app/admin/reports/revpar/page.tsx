@@ -5,12 +5,8 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   DollarSign,
-  TrendingUp,
-  TrendingDown,
-  Calendar,
   Download,
   Filter,
-  BarChart3,
   Home,
   Tent,
   Truck,
@@ -66,7 +62,7 @@ const generateRevPARData = (startDate: Date, endDate: Date): RevPARDataPoint[] =
     const revpar = revenue / totalRooms;
 
     data.push({
-      date: current.toISOString().split('T')[0],
+      date: current.toISOString().split('T')[0] ?? '',
       revpar: Math.round(revpar * 100) / 100,
       adr,
       occupancy: Math.round(occupancy * 100),

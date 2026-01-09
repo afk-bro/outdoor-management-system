@@ -18,7 +18,6 @@ import {
   Home,
   BarChart3,
   PieChart,
-  Filter,
 } from 'lucide-react';
 import Link from 'next/link';
 

@@ -31,8 +31,6 @@ import {
   Tag,
   Percent,
   Star,
-  TrendingUp,
-  TrendingDown,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useOrgSettings } from '@/lib/context/org-settings';

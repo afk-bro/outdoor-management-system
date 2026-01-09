@@ -11,7 +11,6 @@ import {
   DollarSign,
   BarChart3,
   PieChart,
-  Filter,
   Target,
   AlertTriangle,
   Lightbulb,
@@ -109,8 +108,6 @@ export default function LeadTimeAnalysisPage() {
     end: '2026-01-03',
   });
   const [viewMode, setViewMode] = useState<'distribution' | 'sources' | 'seasons' | 'insights'>('distribution');
-  const [selectedResourceType, setSelectedResourceType] = useState<string>('all');
-
   const data = mockLeadTimeData;
 
   const formatDate = (dateStr: string) => {

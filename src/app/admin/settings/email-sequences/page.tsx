@@ -6,24 +6,18 @@ import {
   Plus,
   Edit,
   Trash2,
-  Play,
-  Pause,
   Clock,
   Send,
   Eye,
   MousePointer,
-  Calendar,
-  User,
   ChevronDown,
   ChevronRight,
-  Settings,
   CheckCircle,
   XCircle,
   AlertCircle,
   ArrowLeft,
-  Copy,
-  BarChart3,
   Zap,
+  BarChart3,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -31,7 +25,6 @@ import {
   type EmailTouchpoint,
   type ScheduledEmail,
   getEmailSequences,
-  getEmailSequence,
   saveEmailSequence,
   deleteEmailSequence,
   toggleSequence,
@@ -39,7 +32,6 @@ import {
   updateTouchpoint,
   deleteTouchpoint,
   getScheduledEmails,
-  getPendingEmails,
   cancelScheduledEmail,
   getEmailStats,
   formatTiming,
@@ -52,7 +44,6 @@ export default function EmailSequencesPage() {
   const [sequences, setSequences] = useState<EmailSequence[]>([]);
   const [scheduledEmails, setScheduledEmails] = useState<ScheduledEmail[]>([]);
   const [expandedSequence, setExpandedSequence] = useState<string | null>(null);
-  const [editingTouchpoint, setEditingTouchpoint] = useState<{ sequenceId: string; touchpoint: EmailTouchpoint } | null>(null);
   const [showNewSequenceModal, setShowNewSequenceModal] = useState(false);
 
   useEffect(() => {

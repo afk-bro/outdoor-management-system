@@ -20,12 +20,9 @@ import {
   Eye,
   Download,
   RefreshCw,
-  ChevronDown,
-  ChevronUp,
   Gauge,
   UserPlus,
   UserMinus,
-  FileText,
 } from 'lucide-react';
 import {
   OccupancySettings,
@@ -34,11 +31,9 @@ import {
   saveOccupancySettings,
   getCurrentPropertyOccupancy,
   getOccupancyLog,
-  getDayVisitors,
   getActiveDayVisitors,
   checkInDayVisitor,
   checkOutDayVisitor,
-  generateOccupancyReport,
 } from '@/lib/data/occupancy-tracking-store';
 
 export default function SafetyCompliancePage() {

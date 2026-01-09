@@ -10,7 +10,6 @@ import {
   Calendar,
   Download,
   Filter,
-  BarChart3,
   Home,
   Tent,
   Truck,
@@ -58,7 +57,7 @@ const generateADRData = (startDate: Date, endDate: Date): ADRDataPoint[] => {
     const roomNights = Math.floor(15 + Math.random() * 12);
 
     data.push({
-      date: current.toISOString().split('T')[0],
+      date: current.toISOString().split('T')[0] ?? '',
       adr,
       roomNights,
       revenue: adr * roomNights,
@@ -416,8 +415,8 @@ export default function ADRReportPage() {
             })}
           </div>
           <div className="mt-2 flex justify-between text-xs text-gray-500">
-            <span>{new Date(adrData[Math.max(0, adrData.length - 30)].date).toLocaleDateString()}</span>
-            <span>{new Date(adrData[adrData.length - 1].date).toLocaleDateString()}</span>
+            <span>{new Date(adrData[Math.max(0, adrData.length - 30)]?.date ?? '').toLocaleDateString()}</span>
+            <span>{new Date(adrData[adrData.length - 1]?.date ?? '').toLocaleDateString()}</span>
           </div>
         </div>
       </div>

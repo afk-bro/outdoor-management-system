@@ -12,19 +12,17 @@ import {
   Flame,
   Tornado,
   AlertTriangle,
-  Bell,
-  BellOff,
   CheckCircle2,
-  XCircle,
   Clock,
   MapPin,
   RefreshCw,
-  Settings,
   Send,
   ChevronLeft,
   History,
   Users,
   Activity,
+  Settings,
+  XCircle,
   X,
 } from 'lucide-react';
 import {
@@ -37,7 +35,6 @@ import {
   saveWeatherAlert,
   sendAlertNotifications,
   cancelWeatherAlert,
-  getAlertTypeLabel,
   getSeverityColor,
   getAlertStatusColor,
   formatAlertDate,
@@ -62,7 +59,6 @@ export default function WeatherIntegrationPage() {
   });
   const [activeTab, setActiveTab] = useState<'alerts' | 'settings' | 'history'>('alerts');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedAlert, setSelectedAlert] = useState<WeatherAlert | null>(null);
 
   // Form state for creating manual alert
   const [alertForm, setAlertForm] = useState<{
@@ -609,7 +605,7 @@ export default function WeatherIntegrationPage() {
                   <label className="relative inline-flex cursor-pointer items-center">
                     <input
                       type="checkbox"
-                      checked={(settings.alertThresholds as Record<string, boolean>)[item.key]}
+                      checked={(settings.alertThresholds as unknown as Record<string, boolean>)[item.key]}
                       onChange={(e) =>
                         setSettings({
                           ...settings,
@@ -675,14 +671,14 @@ export default function WeatherIntegrationPage() {
                     <label
                       key={item.key}
                       className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-                        (settings.notifications as Record<string, boolean>)[item.key]
+                        (settings.notifications as unknown as Record<string, boolean>)[item.key]
                           ? 'border-[#06251c] bg-[#06251c]/5 text-[#06251c] dark:border-[#c8a75a] dark:bg-[#c8a75a]/10 dark:text-[#c8a75a]'
                           : 'border-gray-200 text-gray-600 dark:border-gray-600 dark:text-gray-400'
                       }`}
                     >
                       <input
                         type="checkbox"
-                        checked={(settings.notifications as Record<string, boolean>)[item.key]}
+                        checked={(settings.notifications as unknown as Record<string, boolean>)[item.key]}
                         onChange={(e) =>
                           setSettings({
                             ...settings,

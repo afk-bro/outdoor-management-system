@@ -2635,7 +2635,7 @@
       "Step 9: If approved, refund processes automatically",
       "Step 10: Refund audit log shows approval chain"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -3078,7 +3078,7 @@
       "Step 9: Batch print option for authorities",
       "Step 10: Registration card archive retained per regulation"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

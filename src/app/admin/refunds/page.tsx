@@ -14,8 +14,6 @@ import {
   ChevronUp,
   Settings,
   Search,
-  Filter,
-  Bell,
   ArrowRight,
   RefreshCw,
 } from 'lucide-react';
@@ -31,7 +29,6 @@ import {
   getRefundStatusColor,
   type RefundRequest,
   type RefundSettings,
-  type RefundStatus,
 } from '@/lib/data/refund-approval-store';
 
 export default function RefundApprovalsPage() {

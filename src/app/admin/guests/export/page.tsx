@@ -6,10 +6,7 @@ import {
   Download,
   Upload,
   FileText,
-  Settings,
-  Calendar,
   Users,
-  Mail,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -18,8 +15,8 @@ import {
   ArrowLeft,
   Link2,
   Unlink,
-  Shield,
   History,
+  Shield,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';

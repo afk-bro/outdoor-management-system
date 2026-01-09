@@ -14,17 +14,14 @@ import {
   Users,
   Mail,
   MessageSquare,
-  ChevronDown,
   CheckCircle2,
   XCircle,
   FileText,
   Plus,
   Search,
-  Filter,
-  RefreshCw,
-  History,
   Settings,
   X,
+  History,
 } from 'lucide-react';
 import {
   getBroadcasts,
@@ -61,8 +58,6 @@ export default function EmergencyBroadcastPage() {
   const [activeTab, setActiveTab] = useState<'compose' | 'history' | 'settings'>('compose');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<BroadcastType | 'all'>('all');
-  const [showPreview, setShowPreview] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [selectedBroadcast, setSelectedBroadcast] = useState<EmergencyBroadcast | null>(null);
   const [showAuditLog, setShowAuditLog] = useState(false);
 
@@ -235,7 +230,6 @@ export default function EmergencyBroadcastPage() {
   const handleSaveSettings = () => {
     if (settings) {
       saveBroadcastSettings(settings);
-      setShowSettingsModal(false);
       alert('Settings saved successfully!');
     }
   };
@@ -271,7 +265,7 @@ export default function EmergencyBroadcastPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowSettingsModal(true)}
+          onClick={() => setActiveTab('settings')}
           className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
         >
           <Settings className="h-4 w-4" />

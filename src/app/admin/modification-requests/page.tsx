@@ -105,10 +105,10 @@ export default function ModificationRequestsPage() {
       approved: { bg: 'bg-green-100', text: 'text-green-700', icon: <CheckCircle className="h-3.5 w-3.5" /> },
       denied: { bg: 'bg-red-100', text: 'text-red-700', icon: <XCircle className="h-3.5 w-3.5" /> },
     };
-    const style = styles[status] || styles.pending;
+    const style = styles[status] ?? styles.pending;
     return (
-      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${style.bg} ${style.text}`}>
-        {style.icon}
+      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${style?.bg ?? ''} ${style?.text ?? ''}`}>
+        {style?.icon}
         {status.charAt(0).toUpperCase() + status.slice(1)}
       </span>
     );

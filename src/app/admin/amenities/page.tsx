@@ -25,10 +25,7 @@ import {
   Check,
   AlertCircle,
   Settings,
-  BarChart3,
-  ChevronRight,
   MapPin,
-  Info,
 } from 'lucide-react';
 import {
   Amenity,
@@ -454,14 +451,6 @@ export default function AmenitiesPage() {
               </select>
             </div>
           )}
-          {activeTab === 'schedule' && (
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          )}
         </div>
       )}
 
@@ -663,9 +652,17 @@ export default function AmenitiesPage() {
       {/* Schedule Tab */}
       {activeTab === 'schedule' && (
         <div className="space-y-4">
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white">
-            Schedule for {new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+              Schedule for {new Date(selectedDate || new Date()).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            </h3>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-[#06251c] focus:outline-none focus:ring-1 focus:ring-[#06251c] dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+            />
+          </div>
 
           <div className="space-y-4">
             {getActiveAmenities().map((amenity) => {
@@ -689,7 +686,7 @@ export default function AmenitiesPage() {
                       const slotReservations = dayReservations.filter(
                         r => r.startTime === slot.startTime && r.endTime === slot.endTime
                       );
-                      const availability = checkSlotAvailability(amenity.id, selectedDate, slot.startTime, slot.endTime);
+                      const availability = checkSlotAvailability(amenity.id, selectedDate || '', slot.startTime, slot.endTime);
 
                       return (
                         <div key={slot.id} className="flex items-center justify-between p-4">

@@ -24,7 +24,6 @@ import {
   Filter,
   Crown,
   Sparkles,
-  Download,
   Upload,
 } from 'lucide-react';
 import Link from 'next/link';
