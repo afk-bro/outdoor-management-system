@@ -183,6 +183,7 @@ const tabs = [
   { id: 'booking-rules', name: 'Booking Rules', icon: Clock, isLink: true, href: '/admin/settings/booking-rules' },
   { id: 'promo-codes', name: 'Promo Codes', icon: Tag, isLink: true, href: '/admin/settings/promo-codes' },
   { id: 'dynamic-pricing', name: 'Dynamic Pricing', icon: Activity, isLink: true, href: '/admin/settings/dynamic-pricing' },
+  { id: 'overbooking', name: 'Overbooking', icon: AlertCircle, isLink: true, href: '/admin/settings/overbooking' },
   { id: 'packages', name: 'Packages', icon: Package, isLink: true, href: '/admin/settings/packages' },
   { id: 'reviews', name: 'Reviews', icon: Star },
   { id: 'privacy', name: 'Privacy', icon: Shield },

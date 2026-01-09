@@ -2105,7 +2105,7 @@
       "Step 10: Verify auto-assign prefers adjacent",
       "Step 11: View map showing adjacency lines"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",

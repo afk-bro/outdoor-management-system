@@ -58,6 +58,7 @@ import {
   getNPSCategory,
   type SurveyResponse,
 } from '@/lib/data/survey-store';
+import { getPendingOverbookingCount } from '@/lib/data/overbooking-store';
 
 // Helper function to generate organization-specific stats
 function generateOrgStats(orgId: string) {
@@ -126,6 +127,7 @@ function generateOrgStats(orgId: string) {
     pendingActions: [
       { type: 'pending', count: pendingBookings, label: 'Pending Bookings' },
       { type: 'unassigned', count: Math.max(0, pendingBookings - 1), label: 'Unassigned Bookings' },
+      { type: 'overbooking', count: getPendingOverbookingCount(orgId), label: 'Overbooked - Pending', href: '/admin/settings/overbooking?tab=pending' },
       { type: 'payment', count: Math.min(1, pendingBookings), label: 'Payment Failures' },
       { type: 'blocks', count: upcomingBlocks, label: 'Upcoming Blocks' },
       { type: 'turnovers', count: Math.max(1, Math.floor(activeBookings / 4)), label: 'Pending Turnovers' },
@@ -812,10 +814,10 @@ export default function AdminDashboard() {
               <AlertTriangle className="h-5 w-5 text-amber-500" />
             </div>
             <div className="mt-4 space-y-3">
-              {stats.pendingActions.map((action) => (
+              {stats.pendingActions.map((action: { type: string; count: number; label: string; href?: string }) => (
                 <Link
                   key={action.type}
-                  href={action.type === 'turnovers' ? '/admin/housekeeping?filter=pending' : `/admin/bookings?filter=${action.type}`}
+                  href={action.href || (action.type === 'turnovers' ? '/admin/housekeeping?filter=pending' : `/admin/bookings?filter=${action.type}`)}
                   className="flex items-center justify-between rounded-lg p-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
                   <span className="text-gray-700 dark:text-gray-300">{action.label}</span>
@@ -824,6 +826,8 @@ export default function AdminDashboard() {
                       ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                       : action.type === 'turnovers'
                       ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
+                      : action.type === 'overbooking'
+                      ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
                       : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                   }`}>
                     {action.count}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   MapPin,
   ZoomIn,
@@ -21,6 +21,12 @@ import {
   Move,
   RotateCcw,
   Layers,
+  Link,
+  Link2Off,
+  Save,
+  Settings,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 import {
@@ -38,6 +44,12 @@ interface ResourcePosition {
   id: string;
   x: number; // percentage from left
   y: number; // percentage from top
+}
+
+// Adjacency relationship type
+interface AdjacencyRelation {
+  resourceId1: string;
+  resourceId2: string;
 }
 
 // Default positions for demo resources (would be configured per org in real app)
@@ -61,6 +73,27 @@ const defaultPositions: Record<string, ResourcePosition[]> = {
     { id: '103', x: 40, y: 50 },
     { id: '104', x: 55, y: 50 },
     { id: '105', x: 75, y: 50 },
+  ],
+};
+
+// Default adjacency relationships (would be stored in database per org)
+const defaultAdjacencies: Record<string, AdjacencyRelation[]> = {
+  [ORG_PINE_VALLEY]: [
+    // Tent sites near each other
+    { resourceId1: '1', resourceId2: '2' },
+    { resourceId1: '2', resourceId2: '3' },
+    { resourceId1: '1', resourceId2: '3' },
+    // RV sites adjacent
+    { resourceId1: '4', resourceId2: '5' },
+    // Cabins adjacent
+    { resourceId1: '6', resourceId2: '7' },
+  ],
+  [ORG_SUNSET_MARINA]: [
+    // Adjacent slips
+    { resourceId1: '101', resourceId2: '102' },
+    { resourceId1: '102', resourceId2: '103' },
+    { resourceId1: '103', resourceId2: '104' },
+    { resourceId1: '104', resourceId2: '105' },
   ],
 };
 
@@ -132,7 +165,17 @@ export default function PropertyMapPage() {
   const [filterType, setFilterType] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [showLegend, setShowLegend] = useState(true);
+  const [showAdjacencyLines, setShowAdjacencyLines] = useState(true);
+  const [editAdjacencyMode, setEditAdjacencyMode] = useState(false);
+  const [adjacencies, setAdjacencies] = useState<AdjacencyRelation[]>([]);
+  const [linkingResource, setLinkingResource] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
+
+  // Initialize adjacencies from defaults
+  useEffect(() => {
+    setAdjacencies(defaultAdjacencies[organizationId] || []);
+  }, [organizationId]);
 
   // Get data for current organization
   const resources = useMemo(
@@ -191,6 +234,73 @@ export default function PropertyMapPage() {
       return true;
     });
   }, [resources, searchQuery, filterType, filterStatus, selectedDate, bookings, blocks]);
+
+  // Check if two resources are adjacent
+  const areAdjacent = useCallback((id1: string, id2: string) => {
+    return adjacencies.some(
+      (a) =>
+        (a.resourceId1 === id1 && a.resourceId2 === id2) ||
+        (a.resourceId1 === id2 && a.resourceId2 === id1)
+    );
+  }, [adjacencies]);
+
+  // Get all adjacent resources for a given resource
+  const getAdjacentResources = useCallback((resourceId: string) => {
+    return adjacencies
+      .filter((a) => a.resourceId1 === resourceId || a.resourceId2 === resourceId)
+      .map((a) => (a.resourceId1 === resourceId ? a.resourceId2 : a.resourceId1));
+  }, [adjacencies]);
+
+  // Toggle adjacency between two resources
+  const toggleAdjacency = useCallback((id1: string, id2: string) => {
+    if (areAdjacent(id1, id2)) {
+      // Remove adjacency
+      setAdjacencies((prev) =>
+        prev.filter(
+          (a) =>
+            !((a.resourceId1 === id1 && a.resourceId2 === id2) ||
+              (a.resourceId1 === id2 && a.resourceId2 === id1))
+        )
+      );
+    } else {
+      // Add adjacency
+      setAdjacencies((prev) => [...prev, { resourceId1: id1, resourceId2: id2 }]);
+    }
+  }, [areAdjacent]);
+
+  // Handle click in adjacency edit mode
+  const handleAdjacencyClick = useCallback((resourceId: string) => {
+    if (!editAdjacencyMode) return;
+
+    if (linkingResource === null) {
+      // Start linking from this resource
+      setLinkingResource(resourceId);
+    } else if (linkingResource === resourceId) {
+      // Clicked same resource - cancel linking
+      setLinkingResource(null);
+    } else {
+      // Link/unlink the two resources
+      toggleAdjacency(linkingResource, resourceId);
+      setLinkingResource(null);
+    }
+  }, [editAdjacencyMode, linkingResource, toggleAdjacency]);
+
+  // Save adjacency configuration
+  const saveAdjacencyConfig = useCallback(() => {
+    // In a real app, this would save to the database
+    // For demo, we just show a success message
+    setSavedMessage('Adjacency configuration saved successfully!');
+    setEditAdjacencyMode(false);
+    setLinkingResource(null);
+    setTimeout(() => setSavedMessage(null), 3000);
+  }, []);
+
+  // Cancel adjacency editing
+  const cancelAdjacencyEdit = useCallback(() => {
+    setAdjacencies(defaultAdjacencies[organizationId] || []);
+    setEditAdjacencyMode(false);
+    setLinkingResource(null);
+  }, [organizationId]);
 
   // Handle zoom
   const handleZoomIn = () => setZoom((z) => Math.min(z + 0.25, 3));
@@ -354,7 +464,73 @@ export default function PropertyMapPage() {
             <Layers className="h-4 w-4" />
             Legend
           </button>
+
+          {/* Adjacency Lines Toggle */}
+          <button
+            onClick={() => setShowAdjacencyLines(!showAdjacencyLines)}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors ${
+              showAdjacencyLines
+                ? 'bg-purple-600 text-white border-purple-600'
+                : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600'
+            }`}
+          >
+            {showAdjacencyLines ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            Adjacencies
+          </button>
+
+          {/* Edit Adjacency Mode */}
+          {!editAdjacencyMode ? (
+            <button
+              onClick={() => setEditAdjacencyMode(true)}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
+            >
+              <Settings className="h-4 w-4" />
+              Edit Adjacencies
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={saveAdjacencyConfig}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-600 text-white text-sm hover:bg-green-700 transition-colors"
+              >
+                <Save className="h-4 w-4" />
+                Save
+              </button>
+              <button
+                onClick={cancelAdjacencyEdit}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <X className="h-4 w-4" />
+                Cancel
+              </button>
+            </div>
+          )}
         </div>
+
+        {/* Edit Mode Banner */}
+        {editAdjacencyMode && (
+          <div className="mt-4 p-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg border border-purple-200 dark:border-purple-800">
+            <div className="flex items-center gap-2 text-purple-800 dark:text-purple-200">
+              <Link className="h-5 w-5" />
+              <span className="font-medium">Adjacency Edit Mode</span>
+            </div>
+            <p className="text-sm text-purple-600 dark:text-purple-300 mt-1">
+              {linkingResource
+                ? `Click another resource to ${areAdjacent(linkingResource, '') ? 'unlink from' : 'link to'} the selected resource, or click the same resource to cancel.`
+                : 'Click a resource to start creating or removing adjacency relationships. Adjacent sites are preferred for group bookings.'}
+            </p>
+          </div>
+        )}
+
+        {/* Success Message */}
+        {savedMessage && (
+          <div className="mt-4 p-3 bg-green-50 dark:bg-green-900/30 rounded-lg border border-green-200 dark:border-green-800">
+            <div className="flex items-center gap-2 text-green-800 dark:text-green-200">
+              <CheckCircle className="h-5 w-5" />
+              <span className="font-medium">{savedMessage}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Map Container */}
@@ -458,6 +634,52 @@ export default function PropertyMapPage() {
             )}
           </div>
 
+          {/* Adjacency Lines SVG */}
+          {showAdjacencyLines && (
+            <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 5 }}>
+              {adjacencies.map((adj, index) => {
+                const pos1 = positions.find((p) => p.id === adj.resourceId1);
+                const pos2 = positions.find((p) => p.id === adj.resourceId2);
+                if (!pos1 || !pos2) return null;
+
+                // Check if both resources are visible in filtered list
+                const resource1Visible = filteredResources.some((r) => r.id === adj.resourceId1);
+                const resource2Visible = filteredResources.some((r) => r.id === adj.resourceId2);
+                if (!resource1Visible || !resource2Visible) return null;
+
+                const isHighlighted = linkingResource === adj.resourceId1 || linkingResource === adj.resourceId2;
+
+                return (
+                  <line
+                    key={`adjacency-${index}`}
+                    x1={`${pos1.x}%`}
+                    y1={`${pos1.y}%`}
+                    x2={`${pos2.x}%`}
+                    y2={`${pos2.y}%`}
+                    stroke={isHighlighted ? '#9333ea' : '#8b5cf6'}
+                    strokeWidth={isHighlighted ? '3' : '2'}
+                    strokeDasharray={editAdjacencyMode ? '8,4' : 'none'}
+                    opacity={editAdjacencyMode ? 0.8 : 0.5}
+                    className="transition-all duration-200"
+                  />
+                );
+              })}
+              {/* Line from linking resource to cursor position - visual feedback */}
+              {linkingResource && editAdjacencyMode && (
+                <circle
+                  cx={`${positions.find((p) => p.id === linkingResource)?.x || 0}%`}
+                  cy={`${positions.find((p) => p.id === linkingResource)?.y || 0}%`}
+                  r="20"
+                  fill="none"
+                  stroke="#9333ea"
+                  strokeWidth="3"
+                  strokeDasharray="4,4"
+                  className="animate-pulse"
+                />
+              )}
+            </svg>
+          )}
+
           {/* Resource Markers */}
           {filteredResources.map((resource) => {
             const position = positions.find((p) => p.id === resource.id);
@@ -466,37 +688,57 @@ export default function PropertyMapPage() {
             const Icon = getResourceIcon(resource.typeId);
             const status = getResourceStatus(resource.id, selectedDate, bookings, blocks);
             const isSelected = selectedResource === resource.id;
+            const isLinking = linkingResource === resource.id;
+            const isAdjacentToLinking = linkingResource && areAdjacent(linkingResource, resource.id);
+            const adjacentResources = getAdjacentResources(resource.id);
 
             return (
               <div
                 key={resource.id}
                 className={`absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-all duration-200 ${
                   isSelected ? 'z-10 scale-125' : 'hover:scale-110 hover:z-10'
-                }`}
+                } ${editAdjacencyMode && isLinking ? 'z-20 scale-125' : ''}`}
                 style={{ left: `${position.x}%`, top: `${position.y}%` }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedResource(isSelected ? null : resource.id);
+                  if (editAdjacencyMode) {
+                    handleAdjacencyClick(resource.id);
+                  } else {
+                    setSelectedResource(isSelected ? null : resource.id);
+                  }
                 }}
               >
                 {/* Marker */}
                 <div
                   className={`relative group ${
-                    isSelected ? 'ring-4 ring-primary/50' : ''
-                  }`}
+                    isSelected && !editAdjacencyMode ? 'ring-4 ring-primary/50' : ''
+                  } ${isLinking ? 'ring-4 ring-purple-500' : ''} ${isAdjacentToLinking ? 'ring-4 ring-purple-300' : ''}`}
                 >
                   {/* Status ring */}
                   <div
-                    className={`absolute inset-0 rounded-full ${statusConfig[status].color} opacity-30 animate-ping`}
+                    className={`absolute inset-0 rounded-full ${isLinking ? 'bg-purple-500' : statusConfig[status].color} opacity-30 animate-ping`}
                     style={{ animationDuration: '2s' }}
                   />
 
                   {/* Main marker */}
                   <div
-                    className={`relative w-12 h-12 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-800 ${statusConfig[status].color}`}
+                    className={`relative w-12 h-12 rounded-full flex items-center justify-center shadow-lg border-2 ${
+                      isLinking
+                        ? 'bg-purple-600 border-purple-300'
+                        : isAdjacentToLinking
+                          ? `${statusConfig[status].color} border-purple-300`
+                          : `${statusConfig[status].color} border-white dark:border-gray-800`
+                    }`}
                   >
                     <Icon className="h-6 w-6 text-white" />
                   </div>
+
+                  {/* Adjacent count badge */}
+                  {adjacentResources.length > 0 && showAdjacencyLines && !editAdjacencyMode && (
+                    <div className="absolute -top-1 -right-1 w-5 h-5 bg-purple-600 text-white text-xs rounded-full flex items-center justify-center font-bold shadow">
+                      {adjacentResources.length}
+                    </div>
+                  )}
 
                   {/* Hover tooltip */}
                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-700 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
@@ -505,6 +747,16 @@ export default function PropertyMapPage() {
                     <div className={`text-xs ${statusConfig[status].textColor}`}>
                       {statusConfig[status].label}
                     </div>
+                    {adjacentResources.length > 0 && (
+                      <div className="text-xs text-purple-300 mt-1">
+                        Adjacent to {adjacentResources.length} site{adjacentResources.length > 1 ? 's' : ''}
+                      </div>
+                    )}
+                    {editAdjacencyMode && (
+                      <div className="text-xs text-purple-300 mt-1 border-t border-gray-600 pt-1">
+                        {isLinking ? 'Click to cancel' : linkingResource ? (isAdjacentToLinking ? 'Click to unlink' : 'Click to link') : 'Click to select'}
+                      </div>
+                    )}
                     {/* Arrow */}
                     <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700" />
                   </div>
@@ -595,6 +847,38 @@ export default function PropertyMapPage() {
                   </div>
                 )}
               </div>
+
+              {/* Adjacent Sites Info */}
+              {(() => {
+                const adjacentIds = getAdjacentResources(selectedResourceData.resource.id);
+                if (adjacentIds.length === 0) return null;
+                const adjacentResourceNames = adjacentIds
+                  .map((id) => resources.find((r) => r.id === id)?.name)
+                  .filter(Boolean);
+                return (
+                  <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Link className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                      <span className="text-sm font-medium text-purple-900 dark:text-purple-100">
+                        Adjacent Sites ({adjacentIds.length})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {adjacentResourceNames.map((name, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2 py-0.5 bg-purple-100 dark:bg-purple-800/50 text-purple-700 dark:text-purple-200 text-xs rounded"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-purple-600 dark:text-purple-300 mt-2">
+                      Adjacent sites are preferred for group bookings
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Booking Info */}
               {selectedResourceData.booking && (
