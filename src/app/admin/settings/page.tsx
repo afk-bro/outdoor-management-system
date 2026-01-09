@@ -86,6 +86,7 @@ import {
   Timer,
   History,
   Gauge,
+  DollarSign,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useOrgSettings } from '@/lib/context/org-settings';
@@ -3509,6 +3510,62 @@ export default function SettingsPage() {
             <div className="space-y-6">
               {/* Additional Integrations Links */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Link
+                  href="/admin/settings/integrations/quickbooks"
+                  className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#06251c] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-[#c8a75a] dark:hover:bg-gray-700"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-100 dark:bg-green-900/30">
+                    <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-white">QuickBooks</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Sync transactions & accounting
+                    </p>
+                  </div>
+                </Link>
+                <Link
+                  href="/admin/settings/integrations/channel-manager"
+                  className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#06251c] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-[#c8a75a] dark:hover:bg-gray-700"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                    <Globe className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-white">Channel Manager</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Hipcamp, Airbnb & OTA sync
+                    </p>
+                  </div>
+                </Link>
+                <Link
+                  href="/admin/settings/integrations/google-business"
+                  className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#06251c] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-[#c8a75a] dark:hover:bg-gray-700"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-red-100 dark:bg-red-900/30">
+                    <Star className="h-6 w-6 text-red-600 dark:text-red-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-white">Google Business</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Reviews & availability
+                    </p>
+                  </div>
+                </Link>
+                <Link
+                  href="/admin/settings/integrations/pos"
+                  className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#06251c] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-[#c8a75a] dark:hover:bg-gray-700"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                    <CreditCard className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900 dark:text-white">POS Integration</h3>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                      Square, Clover & on-site sales
+                    </p>
+                  </div>
+                </Link>
                 <Link
                   href="/admin/settings/integrations/weather"
                   className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 transition-colors hover:border-[#06251c] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-[#c8a75a] dark:hover:bg-gray-700"

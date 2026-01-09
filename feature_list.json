@@ -2163,7 +2163,7 @@
       "Step 12: Trigger manual sync",
       "Step 13: Verify sync errors reported"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "style",
@@ -3010,7 +3010,7 @@
       "Step 9: Cancellation synced both directions",
       "Step 10: Channel booking source tracked in reports"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -3027,7 +3027,7 @@
       "Step 9: Average rating tracked over time",
       "Step 10: Review response management from OMS"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
@@ -3044,7 +3044,7 @@
       "Step 9: POS revenue included in reports",
       "Step 10: Settlement reconciliation tools"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
