@@ -65,6 +65,7 @@ const navigation = [
   { name: 'Waitlist', href: '/admin/waitlist', icon: Clock },
   { name: 'Flex Time', href: '/admin/flex-time', icon: Clock },
   { name: 'Housekeeping', href: '/admin/housekeeping', icon: Sparkles },
+  { name: 'Staff', href: '/admin/staff', icon: Users },
   { name: 'Maintenance', href: '/admin/maintenance', icon: Wrench },
   { name: 'Conditions', href: '/admin/resource-conditions', icon: AlertTriangle },
   { name: 'Lost & Found', href: '/admin/lost-found', icon: PackageSearch },

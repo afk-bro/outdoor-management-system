@@ -2122,7 +2122,7 @@
       "Step 9: Verify assignments per staff member",
       "Step 10: Export staff schedule"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "category": "functional",
