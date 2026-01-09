@@ -44,24 +44,42 @@
   - Print icons for archived cards
 - Batch Print button for authorities
 
+#### 4. Adjacent Resource Preferences for Group Bookings (NEW)
+- Added adjacency relationship management to Property Map (/admin/map)
+- Features implemented:
+  - Visual adjacency lines between connected resources (purple dashed lines)
+  - "Edit Adjacencies" mode for creating/removing relationships
+  - Click a resource to start linking, click another to connect/disconnect
+  - Save/Cancel buttons with confirmation message
+  - Detail panel shows "Adjacent Sites" section with count and site names
+  - Purple badges on markers showing adjacent site count
+  - Tooltip shows adjacency info on hover
+  - Instructions in edit mode banner
+- Default adjacencies configured for demo:
+  - Tent Sites: A1-A2, A2-A3, A1-A3 (triangle)
+  - RV Sites: RV Site 1-RV Site 2
+  - Cabins: Cabin 1-Cabin 2
+- Verified end-to-end with browser automation screenshots
+
 ### Current Status:
-- 8 tests remaining (down from 10)
-- Tests verified: Refund Approval Workflow, Guest Registration Card Generation
+- **168 tests passing, 7 tests remaining**
+- Tests verified this session: Adjacent resource preferences for group bookings
 
 ### Files Modified:
-- feature_list.json (marked 2 tests as passing)
+- src/app/admin/map/page.tsx (298 lines added for adjacency feature)
+- feature_list.json (marked 1 test as passing)
 
-### Remaining Tests (8):
-1. Adjacent site linking for group bookings
-2. Staff scheduling integration with housekeeping/maintenance
-3. OTA channel manager with two-way sync
-4. Overbooking strategy with overflow management
-5. Automatic upgrade system for check-in
-6. Google Business Profile integration
-7. POS integration
-8. CRM export to Salesforce/HubSpot
+### Remaining Tests (7):
+1. Staff scheduling integration with housekeeping/maintenance
+2. OTA channel manager with two-way sync
+3. Overbooking strategy with overflow management
+4. Automatic upgrade system for check-in
+5. Google Business Profile integration
+6. POS integration
+7. QuickBooks accounting integration
 
 ### Next Session TODO:
-- Continue implementing remaining 8 tests
+- Continue implementing remaining 7 tests
 - Focus on features that may already be partially implemented
+- Some features (like OTA, Google Business, POS) may need simulated integrations
 - Verify each feature end-to-end with browser automation
