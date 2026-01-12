@@ -170,14 +170,16 @@ export function updateAreaOccupancy(areaId: string, occupancy: number): void {
   const areaIndex = settings.areas.findIndex(a => a.id === areaId);
 
   if (areaIndex !== -1) {
-    settings.areas[areaIndex].currentOccupancy = occupancy;
+    const area = settings.areas[areaIndex];
+    if (!area) return;
+    area.currentOccupancy = occupancy;
     saveOccupancySettings(settings);
 
     // Log the change
     logOccupancyEvent({
       area: areaId,
       occupancy,
-      capacity: settings.areas[areaIndex].maxCapacity,
+      capacity: area.maxCapacity,
       event: 'manual-adjust',
     });
   }
@@ -251,7 +253,9 @@ export function checkOutDayVisitor(visitorId: string): void {
   const visitorIndex = visitors.findIndex(v => v.id === visitorId);
 
   if (visitorIndex !== -1) {
-    visitors[visitorIndex].checkOutTime = new Date();
+    const visitor = visitors[visitorIndex];
+    if (!visitor) return;
+    visitor.checkOutTime = new Date();
     localStorage.setItem(DAY_VISITORS_KEY, JSON.stringify(visitors));
 
     // Log the event
@@ -260,7 +264,7 @@ export function checkOutDayVisitor(visitorId: string): void {
       occupancy: getCurrentPropertyOccupancy().total,
       capacity: getOccupancySettings().totalPropertyLimit,
       event: 'day-visitor-out',
-      notes: `${visitors[visitorIndex].name} (${visitors[visitorIndex].partySize} guests)`,
+      notes: `${visitor.name} (${visitor.partySize} guests)`,
     });
   }
 }

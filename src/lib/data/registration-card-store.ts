@@ -418,7 +418,7 @@ export function getRegistrationCardStats(organizationSlug: string) {
   const today = new Date().toISOString().split('T')[0];
   const completedToday = cards.filter(c =>
     c.status === 'completed' &&
-    c.completedAt?.startsWith(today)
+    c.completedAt?.startsWith(today ?? '')
   ).length;
 
   // Cards pending for today's check-ins

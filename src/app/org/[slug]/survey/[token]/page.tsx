@@ -22,7 +22,6 @@ import {
   getNPSCategory,
   type SurveySettings,
   type SurveyResponse,
-  type SurveyQuestion,
   type SurveyAnswer,
 } from '@/lib/data/survey-store';
 import { getOrganizationBySlug } from '@/lib/data/mock-organizations';

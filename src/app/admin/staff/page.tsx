@@ -10,12 +10,10 @@ import {
   Edit,
   Trash2,
   RefreshCw,
-  Check,
   Clock,
   X,
   Mail,
   Phone,
-  Settings2,
   CheckCircle,
   AlertCircle,
   User,
@@ -34,7 +32,6 @@ import {
   deleteStaffMember,
   getStaffAssignments,
   createStaffAssignment,
-  updateStaffAssignment,
   deleteStaffAssignment,
   completeAssignment,
   getStaffWorkloadReport,
@@ -72,7 +69,7 @@ export default function StaffSchedulePage() {
 
   // Schedule state
   const [assignments, setAssignments] = useState<StaffAssignment[]>([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0] ?? '');
   const [showAddAssignmentModal, setShowAddAssignmentModal] = useState(false);
   const [filterStaffId, setFilterStaffId] = useState<string>('');
 
@@ -186,6 +183,7 @@ export default function StaffSchedulePage() {
       return;
     }
 
+    const assignmentDate = newAssignment.date ?? selectedDate;
     const created = createStaffAssignment({
       organizationId,
       staffId: newAssignment.staffId,
@@ -194,13 +192,13 @@ export default function StaffSchedulePage() {
       resourceName: resource.name,
       resourceTypeId: resource.typeId,
       resourceTypeName: resource.typeName,
-      date: newAssignment.date || selectedDate,
-      taskType: newAssignment.taskType || 'turnover',
+      date: assignmentDate,
+      taskType: newAssignment.taskType ?? 'turnover',
       status: 'scheduled',
       bookingId: null,
       confirmationNumber: null,
-      notes: newAssignment.notes || '',
-      startTime: newAssignment.startTime || '09:00',
+      notes: newAssignment.notes ?? '',
+      startTime: newAssignment.startTime ?? '09:00',
       endTime: null,
       completedAt: null,
       completedBy: null,
@@ -239,7 +237,7 @@ export default function StaffSchedulePage() {
   const navigateDate = (direction: 'prev' | 'next') => {
     const current = new Date(selectedDate);
     current.setDate(current.getDate() + (direction === 'next' ? 1 : -1));
-    setSelectedDate(current.toISOString().split('T')[0]);
+    setSelectedDate(current.toISOString().split('T')[0] ?? '');
   };
 
   const exportSchedule = () => {
@@ -504,7 +502,7 @@ export default function StaffSchedulePage() {
                     <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
                   </button>
                   <button
-                    onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
+                    onClick={() => setSelectedDate(new Date().toISOString().split('T')[0] ?? '')}
                     className="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg dark:bg-gray-700 dark:hover:bg-gray-600"
                   >
                     Today

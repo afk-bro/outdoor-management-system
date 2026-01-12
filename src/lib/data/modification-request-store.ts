@@ -214,14 +214,18 @@ export function updateModificationRequest(
 
   if (index === -1) return null;
 
-  all[index] = {
-    ...all[index],
+  const current = all[index];
+  if (!current) return null;
+
+  const updated = {
+    ...current,
     ...updates,
     updatedAt: new Date().toISOString(),
   };
+  all[index] = updated;
 
   localStorage.setItem(MODIFICATION_REQUESTS_KEY, JSON.stringify(all));
-  return all[index];
+  return updated;
 }
 
 export function approveModificationRequest(

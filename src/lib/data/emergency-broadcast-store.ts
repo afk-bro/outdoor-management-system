@@ -372,7 +372,7 @@ export function getBroadcastStats(): {
 
   return {
     totalBroadcasts: broadcasts.length,
-    sentToday: broadcasts.filter(b => b.sentAt?.startsWith(today)).length,
+    sentToday: broadcasts.filter(b => b.sentAt?.startsWith(today ?? '')).length,
     totalRecipients,
     deliveryRate: totalRecipients > 0 ? (totalDelivered / totalRecipients) * 100 : 0,
     emergencyCount: broadcasts.filter(b => b.type === 'emergency').length,
@@ -413,7 +413,7 @@ export function getPriorityColor(priority: EmergencyBroadcast['priority']): stri
     high: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
     critical: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
   };
-  return colors[priority] || colors.medium;
+  return colors[priority] ?? colors.medium ?? '';
 }
 
 // Get status color

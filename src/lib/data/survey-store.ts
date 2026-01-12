@@ -387,7 +387,7 @@ function generateDemoResponses(organizationId: string): SurveyResponse[] {
     const npsScore = isCompleted ? Math.floor(Math.random() * 5) + 6 : null; // 6-10 range, mostly promoters
     const overallRating = isCompleted ? Math.floor(Math.random() * 2) + 4 : null; // 4-5 range
 
-    const guestName = guestNames[i];
+    const guestName = guestNames[i] ?? 'Guest';
     const email = guestName.toLowerCase().replace(' ', '.') + '@email.com';
 
     const answers: SurveyAnswer[] = isCompleted ? [
@@ -410,17 +410,17 @@ function generateDemoResponses(organizationId: string): SurveyResponse[] {
       confirmationNumber: `BK-2025-${String(i + 500).padStart(3, '0')}`,
       guestEmail: email,
       guestName,
-      resourceName: resources[Math.floor(Math.random() * resources.length)],
-      checkInDate: checkInDate.toISOString().split('T')[0],
-      checkOutDate: checkoutDate.toISOString().split('T')[0],
+      resourceName: resources[Math.floor(Math.random() * resources.length)] ?? 'Unknown',
+      checkInDate: checkInDate.toISOString().split('T')[0] ?? '',
+      checkOutDate: checkoutDate.toISOString().split('T')[0] ?? '',
       sentAt: sentDate.toISOString(),
-      completedAt: completedDate?.toISOString() || null,
+      completedAt: completedDate?.toISOString() ?? null,
       reminderSentAt: !isCompleted && Math.random() > 0.5 ? new Date(sentDate.getTime() + 72 * 60 * 60 * 1000).toISOString() : null,
       status: isCompleted ? 'completed' : (Math.random() > 0.7 ? 'expired' : 'pending'),
       answers,
       npsScore,
       overallRating,
-      comments,
+      comments: comments ?? null,
       token: `token-${organizationId}-${i + 1}-${Math.random().toString(36).substring(7)}`,
     });
   }

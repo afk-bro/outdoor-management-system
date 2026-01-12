@@ -6,24 +6,17 @@ import {
   Link2,
   Settings,
   RefreshCw,
-  Check,
-  X,
-  AlertCircle,
   Clock,
-  DollarSign,
   FileText,
   ChevronRight,
-  ExternalLink,
   Unlink,
   Activity,
   CheckCircle,
   XCircle,
   Loader2,
-  Download,
   Filter,
   ArrowUpRight,
   ArrowDownRight,
-  RotateCcw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -41,7 +34,6 @@ import {
   type QuickBooksSettings,
   type SyncTransaction,
   type SyncLog,
-  type PaymentAccountMapping,
 } from '@/lib/data/quickbooks-store';
 import { useCurrentOrganization } from '@/lib/hooks/useCurrentOrganization';
 

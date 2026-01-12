@@ -207,7 +207,7 @@ export function saveQuickBooksSettings(organizationId: string, settings: Partial
 }
 
 // Connect QuickBooks (OAuth simulation)
-export function connectQuickBooks(organizationId: string, authCode: string): QuickBooksSettings {
+export function connectQuickBooks(organizationId: string, _authCode: string): QuickBooksSettings {
   initializeDemoData(organizationId);
   const settings = settingsStore.get(organizationId)!;
   const updated = {

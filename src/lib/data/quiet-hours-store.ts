@@ -306,6 +306,8 @@ export function getGuestViolationHistory(guestId: string): GuestViolationHistory
     escalationStatus = 'manager_review';
   }
 
+  if (!firstViolation) return null;
+
   return {
     guestId,
     guestName: firstViolation.guestName,
@@ -385,7 +387,8 @@ export function getViolationStats(): {
 
     locationMap.set(v.resourceName, (locationMap.get(v.resourceName) || 0) + 1);
 
-    const hour = parseInt(v.violationTime.split(':')[0]);
+    const [hourStr = '0'] = v.violationTime.split(':');
+    const hour = parseInt(hourStr);
     hourMap.set(hour, (hourMap.get(hour) || 0) + 1);
 
     guestViolationCounts.set(v.guestId, (guestViolationCounts.get(v.guestId) || 0) + 1);

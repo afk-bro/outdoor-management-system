@@ -341,7 +341,7 @@ export function getTimeRequestStats(): {
     pendingRequests: requests.filter(r => r.status === 'pending').length,
     earlyCheckInRequests: requests.filter(r => r.type === 'early_checkin').length,
     lateCheckoutRequests: requests.filter(r => r.type === 'late_checkout').length,
-    approvedToday: approvedRequests.filter(r => r.processedAt?.startsWith(today)).length,
+    approvedToday: approvedRequests.filter(r => r.processedAt?.startsWith(today ?? '')).length,
     totalFeeRevenue: approvedRequests.reduce((sum, r) => sum + r.fee, 0),
     approvalRate: processedRequests.length > 0
       ? (approvedRequests.length / processedRequests.length) * 100
@@ -351,7 +351,7 @@ export function getTimeRequestStats(): {
 
 // Format time for display
 export function formatTimeDisplay(time: string): string {
-  const [hours, minutes] = time.split(':');
+  const [hours = '0', minutes = '00'] = time.split(':');
   const hour = parseInt(hours);
   const ampm = hour >= 12 ? 'PM' : 'AM';
   const displayHour = hour % 12 || 12;
@@ -360,8 +360,12 @@ export function formatTimeDisplay(time: string): string {
 
 // Calculate time difference from standard time
 export function getTimeDifference(requestedTime: string, standardTime: string, type: 'early_checkin' | 'late_checkout'): string {
-  const [reqHours, reqMinutes] = requestedTime.split(':').map(Number);
-  const [stdHours, stdMinutes] = standardTime.split(':').map(Number);
+  const reqParts = requestedTime.split(':').map(Number);
+  const stdParts = standardTime.split(':').map(Number);
+  const reqHours = reqParts[0] ?? 0;
+  const reqMinutes = reqParts[1] ?? 0;
+  const stdHours = stdParts[0] ?? 0;
+  const stdMinutes = stdParts[1] ?? 0;
 
   const reqTotalMinutes = reqHours * 60 + reqMinutes;
   const stdTotalMinutes = stdHours * 60 + stdMinutes;

@@ -265,14 +265,18 @@ export function respondToReview(organizationId: string, reviewId: string, respon
   const index = reviews.findIndex(r => r.id === reviewId);
 
   if (index >= 0) {
-    reviews[index] = {
-      ...reviews[index],
+    const current = reviews[index];
+    if (!current) return null;
+
+    const updated = {
+      ...current,
       response,
       respondedAt: new Date().toISOString(),
       isNew: false,
     };
+    reviews[index] = updated;
     reviewsStore.set(organizationId, reviews);
-    return reviews[index];
+    return updated;
   }
 
   return null;

@@ -353,8 +353,11 @@ export function updateUpgradeRule(
   const index = rules.findIndex(r => r.id === ruleId);
   if (index === -1) return null;
 
+  const current = rules[index];
+  if (!current) return null;
+
   const updated = {
-    ...rules[index],
+    ...current,
     ...updates,
     updatedAt: new Date().toISOString(),
   };
@@ -436,9 +439,12 @@ export function offerUpgrade(
   const index = offers.findIndex(o => o.id === offerId);
   if (index === -1) return null;
 
-  const updated: UpgradeOffer = {
-    ...offers[index],
-    status: 'offered',
+  const current = offers[index];
+  if (!current) return null;
+
+  const updated = {
+    ...current,
+    status: 'offered' as const,
     offeredAt: new Date().toISOString(),
     offeredBy,
     toResourceId,
@@ -459,9 +465,12 @@ export function acceptUpgrade(organizationId: string, offerId: string): UpgradeO
   const index = offers.findIndex(o => o.id === offerId);
   if (index === -1) return null;
 
-  const updated: UpgradeOffer = {
-    ...offers[index],
-    status: 'accepted',
+  const current = offers[index];
+  if (!current) return null;
+
+  const updated = {
+    ...current,
+    status: 'accepted' as const,
     respondedAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -479,9 +488,12 @@ export function declineUpgrade(organizationId: string, offerId: string): Upgrade
   const index = offers.findIndex(o => o.id === offerId);
   if (index === -1) return null;
 
-  const updated: UpgradeOffer = {
-    ...offers[index],
-    status: 'declined',
+  const current = offers[index];
+  if (!current) return null;
+
+  const updated = {
+    ...current,
+    status: 'declined' as const,
     respondedAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -522,7 +534,7 @@ export function getUpgradeReport(organizationId: string): UpgradeReport {
 
   const byResourceType: UpgradeReport['byResourceType'] = [];
   typeMap.forEach((value, key) => {
-    const [fromType, toType] = key.split(' -> ');
+    const [fromType = '', toType = ''] = key.split(' -> ');
     byResourceType.push({
       fromType,
       toType,
@@ -549,8 +561,8 @@ export function getUpgradeReport(organizationId: string): UpgradeReport {
 export function getAvailablePremiumResources(
   organizationId: string,
   toResourceTypeId: string,
-  checkInDate: string,
-  checkOutDate: string
+  _checkInDate: string,
+  _checkOutDate: string
 ): { id: string; name: string; type: string }[] {
   initializeDemoData(organizationId);
 

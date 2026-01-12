@@ -12,6 +12,7 @@ import {
   Eye,
   Users,
   X,
+  Search,
 } from 'lucide-react';
 import Link from 'next/link';
 import {
@@ -21,7 +22,6 @@ import {
   getNPSTrend,
   getAverageRating,
   getResponseRate,
-  getRecentResponses,
   getNPSCategory,
   getSurveyStatusColor,
   type SurveyResponse,

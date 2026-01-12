@@ -279,14 +279,18 @@ export function linkTransactionToBooking(
   const index = transactions.findIndex(t => t.id === transactionId);
 
   if (index >= 0) {
-    transactions[index] = {
-      ...transactions[index],
+    const current = transactions[index];
+    if (!current) return null;
+
+    const updated = {
+      ...current,
       bookingId,
       guestName,
-      status: 'linked',
+      status: 'linked' as const,
     };
+    transactions[index] = updated;
     transactionsStore.set(organizationId, transactions);
-    return transactions[index];
+    return updated;
   }
 
   return null;
@@ -297,15 +301,17 @@ export function addToRoomBill(organizationId: string, transactionId: string): PO
   initializeDemoData(organizationId);
   const transactions = transactionsStore.get(organizationId) || [];
   const index = transactions.findIndex(t => t.id === transactionId);
+  const transaction = transactions[index];
 
-  if (index >= 0 && transactions[index].bookingId) {
-    transactions[index] = {
-      ...transactions[index],
-      status: 'billed',
+  if (index >= 0 && transaction?.bookingId) {
+    const updated = {
+      ...transaction,
+      status: 'billed' as const,
       addedToRoomBill: true,
     };
+    transactions[index] = updated;
     transactionsStore.set(organizationId, transactions);
-    return transactions[index];
+    return updated;
   }
 
   return null;
@@ -315,7 +321,8 @@ export function addToRoomBill(organizationId: string, transactionId: string): PO
 export function getPOSReport(organizationId: string): POSReport {
   initializeDemoData(organizationId);
   const transactions = transactionsStore.get(organizationId) || [];
-  const settings = settingsStore.get(organizationId);
+  // Settings available for future use
+  void settingsStore.get(organizationId);
 
   const totalRevenue = transactions.reduce((sum, t) => sum + t.total, 0);
   const linkedToBookings = transactions.filter(t => t.bookingId).length;

@@ -4,23 +4,18 @@ import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   Link2,
-  Settings,
   RefreshCw,
   ShoppingCart,
   DollarSign,
   Clock,
   Unlink,
   CheckCircle,
-  XCircle,
   Loader2,
   MapPin,
   FileText,
   BarChart3,
-  Plus,
   CreditCard,
-  Banknote,
   Receipt,
-  Users,
   Building,
   ChevronRight,
   Package,
@@ -97,13 +92,6 @@ export default function POSIntegrationPage() {
       loadData();
       toast.success('POS system disconnected');
     }
-  };
-
-  const handleSaveSettings = (updates: Partial<POSSettings>) => {
-    if (!settings) return;
-    savePOSSettings(organizationId, updates);
-    loadData();
-    toast.success('Settings saved');
   };
 
   const handleLinkToBooking = (transactionId: string) => {

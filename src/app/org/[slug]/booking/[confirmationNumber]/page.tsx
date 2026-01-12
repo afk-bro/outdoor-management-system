@@ -45,7 +45,6 @@ import {
   createModificationRequest,
   canRequestModification,
   formatModificationType,
-  getModificationSettings,
 } from '@/lib/data/modification-request-store';
 
 // Mock booking data type

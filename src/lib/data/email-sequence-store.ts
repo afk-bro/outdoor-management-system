@@ -387,7 +387,9 @@ export function cancelScheduledEmail(emailId: string): void {
   const index = emails.findIndex(e => e.id === emailId);
 
   if (index !== -1) {
-    emails[index].status = 'cancelled';
+    const email = emails[index];
+    if (!email) return;
+    email.status = 'cancelled';
     localStorage.setItem(SCHEDULED_EMAILS_KEY, JSON.stringify(emails));
   }
 }

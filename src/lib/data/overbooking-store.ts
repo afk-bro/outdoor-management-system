@@ -215,8 +215,11 @@ export function updateResourceTypeConfig(
   const index = configs.findIndex(c => c.id === configId);
   if (index === -1) return null;
 
+  const current = configs[index];
+  if (!current) return null;
+
   const updated = {
-    ...configs[index],
+    ...current,
     ...updates,
     updatedAt: new Date().toISOString(),
   };
@@ -284,11 +287,14 @@ export function assignOverbookedBooking(
   const index = bookings.findIndex(b => b.id === overbookingId);
   if (index === -1) return null;
 
-  const updated: OverbookedBooking = {
-    ...bookings[index],
+  const current = bookings[index];
+  if (!current) return null;
+
+  const updated = {
+    ...current,
     assignedResourceId: resourceId,
     assignedResourceName: resourceName,
-    status: 'assigned',
+    status: 'assigned' as const,
     resolvedBy,
     resolvedAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -312,13 +318,16 @@ export function markBookingAsWalked(
   const index = bookings.findIndex(b => b.id === overbookingId);
   if (index === -1) return null;
 
-  const updated: OverbookedBooking = {
-    ...bookings[index],
-    status: 'walked',
+  const current = bookings[index];
+  if (!current) return null;
+
+  const updated = {
+    ...current,
+    status: 'walked' as const,
     walkCompensation: compensation,
     resolvedBy,
     resolvedAt: new Date().toISOString(),
-    notes: notes || bookings[index].notes,
+    notes: notes ?? current.notes ?? '',
     updatedAt: new Date().toISOString(),
   };
   bookings[index] = updated;
@@ -396,8 +405,8 @@ export function getOverbookingReport(
 export function getAvailableOverflowResources(
   organizationId: string,
   resourceTypeId: string,
-  checkInDate: string,
-  checkOutDate: string
+  _checkInDate: string,
+  _checkOutDate: string
 ): { id: string; name: string; type: string }[] {
   initializeDemoData(organizationId);
 

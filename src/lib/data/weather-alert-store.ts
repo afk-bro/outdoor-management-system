@@ -72,7 +72,6 @@ export interface WeatherCondition {
 
 const WEATHER_ALERTS_KEY = 'oms_weather_alerts';
 const WEATHER_SETTINGS_KEY = 'oms_weather_settings';
-const WEATHER_HISTORY_KEY = 'oms_weather_history';
 
 // Sample weather alerts
 const defaultAlerts: WeatherAlert[] = [
@@ -246,7 +245,7 @@ export function cancelWeatherAlert(alertId: string): void {
 }
 
 // Get settings
-export function getWeatherSettings(organizationSlug: string = 'demo-campground'): WeatherSettings {
+export function getWeatherSettings(_organizationSlug: string = 'demo-campground'): WeatherSettings {
   if (typeof window === 'undefined') return defaultSettings;
 
   const stored = localStorage.getItem(WEATHER_SETTINGS_KEY);

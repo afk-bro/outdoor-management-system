@@ -141,8 +141,8 @@ function initializeDemoData(organizationId: string): void {
         guestEmail: 'alex.t@email.com',
         resourceId: 'cabin-1',
         resourceName: 'Cabin 1',
-        checkIn: new Date(now.getTime() + 7 * 24 * 60 * 60000).toISOString().split('T')[0],
-        checkOut: new Date(now.getTime() + 10 * 24 * 60 * 60000).toISOString().split('T')[0],
+        checkIn: new Date(now.getTime() + 7 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
+        checkOut: new Date(now.getTime() + 10 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
         totalAmount: 450.00,
         status: 'synced',
         syncDirection: 'inbound',
@@ -159,8 +159,8 @@ function initializeDemoData(organizationId: string): void {
         guestEmail: 'jamie.w@email.com',
         resourceId: 'rv-1',
         resourceName: 'RV Site 1',
-        checkIn: new Date(now.getTime() + 14 * 24 * 60 * 60000).toISOString().split('T')[0],
-        checkOut: new Date(now.getTime() + 17 * 24 * 60 * 60000).toISOString().split('T')[0],
+        checkIn: new Date(now.getTime() + 14 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
+        checkOut: new Date(now.getTime() + 17 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
         totalAmount: 225.00,
         status: 'synced',
         syncDirection: 'inbound',
@@ -176,8 +176,8 @@ function initializeDemoData(organizationId: string): void {
         guestEmail: 'casey.b@email.com',
         resourceId: 'cabin-2',
         resourceName: 'Cabin 2',
-        checkIn: new Date(now.getTime() + 5 * 24 * 60 * 60000).toISOString().split('T')[0],
-        checkOut: new Date(now.getTime() + 7 * 24 * 60 * 60000).toISOString().split('T')[0],
+        checkIn: new Date(now.getTime() + 5 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
+        checkOut: new Date(now.getTime() + 7 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
         totalAmount: 300.00,
         status: 'pending',
         syncDirection: 'inbound',
@@ -193,8 +193,8 @@ function initializeDemoData(organizationId: string): void {
         guestEmail: 'pat.d@email.com',
         resourceId: 'cabin-1',
         resourceName: 'Cabin 1',
-        checkIn: new Date(now.getTime() - 3 * 24 * 60 * 60000).toISOString().split('T')[0],
-        checkOut: new Date(now.getTime() - 1 * 24 * 60 * 60000).toISOString().split('T')[0],
+        checkIn: new Date(now.getTime() - 3 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
+        checkOut: new Date(now.getTime() - 1 * 24 * 60 * 60000).toISOString().split('T')[0] ?? '',
         totalAmount: 300.00,
         status: 'cancelled',
         syncDirection: 'outbound',
@@ -218,9 +218,13 @@ export function saveChannelSettings(organizationId: string, channelType: string,
   const index = channels.findIndex(c => c.channelType === channelType);
 
   if (index >= 0) {
-    channels[index] = { ...channels[index], ...settings, updatedAt: new Date().toISOString() };
+    const current = channels[index];
+    if (!current) return saveChannelSettings(organizationId, channelType, settings);
+
+    const updated = { ...current, ...settings, updatedAt: new Date().toISOString() };
+    channels[index] = updated;
     channelSettingsStore.set(organizationId, channels);
-    return channels[index];
+    return updated;
   }
 
   const newChannel: ChannelSettings = {
@@ -283,9 +287,13 @@ export function saveResourceMapping(organizationId: string, mapping: Partial<Res
   const index = mappings.findIndex(m => m.id === mapping.id);
 
   if (index >= 0) {
-    mappings[index] = { ...mappings[index], ...mapping };
+    const current = mappings[index];
+    if (!current) return saveResourceMapping(organizationId, mapping);
+
+    const updated = { ...current, ...mapping };
+    mappings[index] = updated;
     resourceMappingsStore.set(organizationId, mappings);
-    return mappings[index];
+    return updated;
   }
 
   const newMapping: ResourceMapping = {
@@ -338,14 +346,18 @@ export function syncChannelBooking(organizationId: string, bookingId: string): C
   const index = bookings.findIndex(b => b.id === bookingId);
 
   if (index >= 0) {
-    bookings[index] = {
-      ...bookings[index],
-      status: 'synced',
+    const current = bookings[index];
+    if (!current) return null;
+
+    const updated = {
+      ...current,
+      status: 'synced' as const,
       localBookingId: 'BK-2026-' + Math.random().toString().substring(2, 5),
       syncedAt: new Date().toISOString(),
     };
+    bookings[index] = updated;
     channelBookingsStore.set(organizationId, bookings);
-    return bookings[index];
+    return updated;
   }
 
   return null;

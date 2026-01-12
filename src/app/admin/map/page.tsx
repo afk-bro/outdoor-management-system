@@ -22,7 +22,6 @@ import {
   RotateCcw,
   Layers,
   Link,
-  Link2Off,
   Save,
   Settings,
   Eye,

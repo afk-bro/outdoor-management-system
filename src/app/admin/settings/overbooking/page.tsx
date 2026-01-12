@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
-  Save,
   AlertTriangle,
   Settings2,
   Users,
@@ -12,8 +11,6 @@ import {
   Check,
   X,
   Edit,
-  Eye,
-  ChevronRight,
   TrendingUp,
   UserX,
   RefreshCw,
@@ -57,7 +54,6 @@ export default function OverbookingSettingsPage() {
 
   const [activeTab, setActiveTab] = useState<TabType>('settings');
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
 
   // Settings state
   const [settings, setSettings] = useState<OverbookingSettings | null>(null);

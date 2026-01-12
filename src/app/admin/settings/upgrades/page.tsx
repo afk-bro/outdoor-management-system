@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
-  Save,
   Settings2,
   ArrowUpRight,
   BarChart3,
@@ -18,7 +17,6 @@ import {
   DollarSign,
   Percent,
   Calendar,
-  Users,
   Crown,
   ChevronRight,
   TrendingUp,
@@ -33,12 +31,9 @@ import {
   updateUpgradeSettings,
   getUpgradeRules,
   createUpgradeRule,
-  updateUpgradeRule,
   deleteUpgradeRule,
   getUpgradeOffers,
   offerUpgrade,
-  acceptUpgrade,
-  declineUpgrade,
   getUpgradeReport,
   getAvailablePremiumResources,
   getResourceTypes,
@@ -63,14 +58,12 @@ export default function UpgradeRulesPage() {
 
   // Rules state
   const [rules, setRules] = useState<UpgradeRule[]>([]);
-  const [editingRule, setEditingRule] = useState<UpgradeRule | null>(null);
+  const [, setEditingRule] = useState<UpgradeRule | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Offers state
   const [pendingOffers, setPendingOffers] = useState<UpgradeOffer[]>([]);
   const [allOffers, setAllOffers] = useState<UpgradeOffer[]>([]);
-  const [selectedOffer, setSelectedOffer] = useState<UpgradeOffer | null>(null);
-  const [showOfferModal, setShowOfferModal] = useState(false);
 
   // Report state
   const [report, setReport] = useState<UpgradeReport | null>(null);
@@ -196,15 +189,6 @@ export default function UpgradeRulesPage() {
     toast.success('Upgrade rule created');
   };
 
-  const handleUpdateRule = (rule: UpgradeRule) => {
-    const updated = updateUpgradeRule(organizationId, rule.id, rule);
-    if (updated) {
-      setRules(rules.map(r => (r.id === rule.id ? updated : r)));
-      toast.success('Rule updated');
-    }
-    setEditingRule(null);
-  };
-
   const handleDeleteRule = (ruleId: string) => {
     if (confirm('Are you sure you want to delete this rule?')) {
       deleteUpgradeRule(organizationId, ruleId);
@@ -229,21 +213,13 @@ export default function UpgradeRulesPage() {
         organizationId,
         offerId,
         'admin@example.com',
-        resources[0].id,
-        resources[0].name
+        resources[0]?.id ?? '',
+        resources[0]?.name ?? ''
       );
       if (updated) {
         loadData();
         toast.success('Upgrade offered to guest');
       }
-    }
-  };
-
-  const handleAcceptUpgrade = (offerId: string) => {
-    const updated = acceptUpgrade(organizationId, offerId);
-    if (updated) {
-      loadData();
-      toast.success('Upgrade accepted - booking updated');
     }
   };
 

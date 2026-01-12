@@ -592,7 +592,7 @@ export function getAmenityStats(): {
 } {
   const amenities = getAmenities();
   const reservations = getAmenityReservations();
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toISOString().split('T')[0] ?? '';
 
   const activeAmenities = amenities.filter(a => a.isActive);
   const todayReservations = reservations.filter(r => r.date === today && r.status === 'confirmed');
@@ -647,7 +647,7 @@ export function getUsageByAmenityType(): { type: string; count: number; revenue:
 
 // Format time for display
 export function formatTimeDisplay(time: string): string {
-  const [hours, minutes] = time.split(':');
+  const [hours = '0', minutes = '00'] = time.split(':');
   const hour = parseInt(hours);
   const ampm = hour >= 12 ? 'PM' : 'AM';
   const displayHour = hour % 12 || 12;

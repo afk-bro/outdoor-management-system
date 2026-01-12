@@ -277,8 +277,11 @@ export function updateStaffMember(
   const index = staff.findIndex(s => s.id === staffId);
   if (index === -1) return null;
 
+  const current = staff[index];
+  if (!current) return null;
+
   const updated = {
-    ...staff[index],
+    ...current,
     ...updates,
     updatedAt: new Date().toISOString(),
   };
@@ -369,8 +372,11 @@ export function updateStaffAssignment(
   const index = assignments.findIndex(a => a.id === assignmentId);
   if (index === -1) return null;
 
+  const current = assignments[index];
+  if (!current) return null;
+
   const updated = {
-    ...assignments[index],
+    ...current,
     ...updates,
     updatedAt: new Date().toISOString(),
   };
@@ -426,8 +432,10 @@ export function getStaffWorkloadReport(organizationId: string): StaffWorkloadRep
     let hoursWorked = 0;
     staffAssignments.forEach(a => {
       if (a.startTime && a.endTime) {
-        const start = parseInt(a.startTime.split(':')[0]) + parseInt(a.startTime.split(':')[1]) / 60;
-        const end = parseInt(a.endTime.split(':')[0]) + parseInt(a.endTime.split(':')[1]) / 60;
+        const [startH = '0', startM = '0'] = a.startTime.split(':');
+        const [endH = '0', endM = '0'] = a.endTime.split(':');
+        const start = parseInt(startH) + parseInt(startM) / 60;
+        const end = parseInt(endH) + parseInt(endM) / 60;
         hoursWorked += end - start;
       } else if (a.status === 'completed') {
         hoursWorked += 2; // Default 2 hours per completed task
